@@ -75,7 +75,10 @@ class ProViewModel @Inject constructor(
 
     fun restore() {
         viewModelScope.launch {
-            _restoreResults.trySend(restoreResult(billing.restore(), isPro.value || hasRemoveAds.value))
+            val queried = billing.restore()
+            // Read DataStore directly: the stateIn flows may not have caught up with the write yet.
+            val ownsAnything = queried && (billing.isProStored() || billing.hasRemoveAdsStored())
+            _restoreResults.trySend(restoreResult(queried, ownsAnything))
         }
     }
 }
