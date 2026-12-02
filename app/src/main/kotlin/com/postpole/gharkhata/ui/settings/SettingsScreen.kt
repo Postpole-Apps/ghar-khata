@@ -87,6 +87,8 @@ import com.postpole.gharkhata.ui.provider.BadgeShape
 import com.postpole.gharkhata.ui.theme.GharShapesExtra
 import com.postpole.gharkhata.ui.theme.gharColors
 import com.postpole.gharkhata.widget.TodayWidgetReceiver
+import com.postpole.gharkhata.widget.TodayWidgetUpdater
+import androidx.appcompat.app.AppCompatDelegate
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -114,6 +116,8 @@ fun SettingsScreen(
 
     var showPro by rememberSaveable { mutableStateOf<String?>(null) }
     var showTheme by rememberSaveable { mutableStateOf(false) }
+    var showLanguage by rememberSaveable { mutableStateOf(false) }
+    var language by remember { mutableStateOf(AppLanguage.fromLocales(AppCompatDelegate.getApplicationLocales())) }
     var showReminderPicker by rememberSaveable { mutableStateOf(false) }
     var pendingReminder by rememberSaveable { mutableStateOf<Int?>(null) }
     var pendingImport by rememberSaveable { mutableStateOf<String?>(null) }
@@ -188,6 +192,8 @@ fun SettingsScreen(
             onReminder = { if (isPro) showReminderPicker = true else showPro = "reminder" },
             onTurnOffReminder = viewModel::clearReminder,
             onTheme = { showTheme = true },
+            language = language,
+            onLanguage = { showLanguage = true },
             onDynamicColor = viewModel::setDynamicColor,
             showPrivacyOptions = showPrivacyOptions,
             onPrivacyOptions = onPrivacyOptions,
@@ -276,6 +282,22 @@ fun SettingsScreen(
         }
     }
 
+    if (showLanguage) {
+        LanguageDialog(
+            current = language,
+            onDismiss = { showLanguage = false },
+            onChoose = { choice ->
+                showLanguage = false
+                if (viewModel.onLanguageChosen(language, choice)) {
+                    language = choice
+                    // Persisted by AppCompat's per-app locale store; AppCompatActivity recreates itself.
+                    AppCompatDelegate.setApplicationLocales(choice.toLocaleList())
+                    scope.launch { TodayWidgetUpdater.refresh(context) }
+                }
+            },
+        )
+    }
+
     pendingImport?.let { uriString ->
         AlertDialog(
             onDismissRequest = { pendingImport = null },
@@ -314,6 +336,8 @@ internal fun SettingsContent(
     onReminder: () -> Unit = {},
     onTurnOffReminder: () -> Unit = {},
     onTheme: () -> Unit = {},
+    language: AppLanguage = AppLanguage.SYSTEM,
+    onLanguage: () -> Unit = {},
     onDynamicColor: (Boolean) -> Unit = {},
     onPrivacy: () -> Unit = {},
     showPrivacyOptions: Boolean = false,
@@ -381,7 +405,8 @@ internal fun SettingsContent(
                 )
                 SettingsRow(
                     Icons.Outlined.Translate, stringResource(R.string.settings_language),
-                    stringResource(R.string.settings_language_value, java.util.Locale.getDefault().getDisplayLanguage(java.util.Locale.getDefault())),
+                    languageSubtitle(language),
+                    onClick = onLanguage,
                 )
                 if (showWidgetPin) {
                     SettingsRow(
@@ -575,6 +600,41 @@ private fun ChoiceDialog(title: Int, onDismiss: () -> Unit, content: @Composable
 
 private fun Modifier.fillMaxWidthClickable(onClick: () -> Unit): Modifier =
     fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp)
+
+@Composable
+internal fun LanguageDialog(current: AppLanguage, onDismiss: () -> Unit, onChoose: (AppLanguage) -> Unit) {
+    ChoiceDialog(title = R.string.settings_language, onDismiss = onDismiss) {
+        AppLanguage.entries.forEach { choice ->
+            Row(
+                Modifier.heightIn(min = 48.dp).fillMaxWidthClickable { onChoose(choice) },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(selected = choice == current, onClick = null)
+                Text(
+                    stringResource(choice.optionLabel()),
+                    Modifier.padding(start = 12.dp),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun languageSubtitle(language: AppLanguage): String = when (language) {
+    AppLanguage.SYSTEM -> {
+        val phone = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+        stringResource(R.string.settings_language_system, phone.getDisplayLanguage(phone))
+    }
+    else -> stringResource(R.string.settings_language_pinned, stringResource(language.optionLabel()))
+}
+
+private fun AppLanguage.optionLabel(): Int = when (this) {
+    AppLanguage.SYSTEM -> R.string.settings_language_system_option
+    AppLanguage.ENGLISH -> R.string.settings_language_english
+    AppLanguage.HINDI -> R.string.settings_language_hindi
+}
 
 private fun ThemeMode.label(): Int = when (this) {
     ThemeMode.SYSTEM -> R.string.theme_system

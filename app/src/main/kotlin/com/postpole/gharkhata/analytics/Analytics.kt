@@ -39,6 +39,9 @@ object AnalyticsEvents {
     const val REMOVE_ADS_PURCHASE_SUCCESS = "remove_ads_purchase_success"
     const val REMOVE_ADS_PURCHASE_FAIL = "remove_ads_purchase_fail"
     const val AD_PAYWALL_ENTRY = "ad_paywall_entry"
+
+    // Settings language picker. Enum-only param: language (system, en or hi).
+    const val SETTINGS_LANGUAGE_CHANGED = "settings_language_changed"
 }
 
 object AnalyticsParams {
@@ -69,6 +72,9 @@ object AnalyticsParams {
 
     /** Enum-only failure reason, see [PurchaseFailReasons]. */
     const val REASON = "reason"
+
+    /** Enum-only app language choice: `system`, `en` or `hi`. Never a locale tag or device language. */
+    const val LANGUAGE = "language"
 }
 
 object ReviewTriggers {

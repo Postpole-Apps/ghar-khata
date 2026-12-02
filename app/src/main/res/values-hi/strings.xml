@@ -366,7 +366,12 @@
     <string name="settings_reminder_turn_off">बंद करें</string>
     <string name="settings_reminder_save">तय करें</string>
     <string name="settings_language">भाषा</string>
-    <string name="settings_language_value">%1$s (आपके फ़ोन की भाषा के अनुसार)</string>
+    <!-- NEEDS NATIVE REVIEW -->
+    <string name="settings_language_system_option">सिस्टम डिफ़ॉल्ट</string>
+    <string name="settings_language_english">English</string>
+    <string name="settings_language_hindi">हिन्दी</string>
+    <string name="settings_language_system">सिस्टम डिफ़ॉल्ट · %1$s</string>
+    <string name="settings_language_pinned">%1$s</string>
     <string name="pro_reason_reminder">रोज़ का रिमाइंडर Pro में शामिल है।</string>
     <string name="reminder_channel_name">रोज़ का रिमाइंडर</string>
     <string name="reminder_notification_title">आज दर्ज करें</string>
