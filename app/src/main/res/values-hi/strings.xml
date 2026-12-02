@@ -144,6 +144,10 @@
     <string name="provider_archive">संग्रहित करें</string>
     <string name="provider_archive_title">इस सेवा को संग्रहित करें?</string>
     <string name="provider_archive_message">%1$s संग्रहित में चली जाएगी और एक जगह खाली होगी। पुराने महीने और बकाया सुरक्षित रहेंगे।</string>
+    <!-- NEEDS NATIVE REVIEW -->
+    <string name="provider_restore">फिर चालू करें</string>
+    <string name="provider_restore_cd">%1$s को चालू सेवाओं में वापस लाएँ</string>
+    <string name="provider_restored_toast">%1$s फिर से चालू है।</string>
     <string name="provider_delete">हटाएँ</string>
     <string name="provider_delete_title">इस सेवा को हटाएँ?</string>
     <string name="provider_delete_message">इससे %1$s और उनकी सभी दरें, हाज़िरी और भुगतान हमेशा के लिए हट जाएँगे। इसे वापस नहीं किया जा सकता।</string>

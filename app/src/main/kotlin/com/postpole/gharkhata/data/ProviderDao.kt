@@ -46,6 +46,13 @@ interface ProviderDao {
         idsInOrder.forEachIndexed { i, id -> setSortOrder(id, i) }
     }
 
+    /** Makes an archived provider active again, last in the active order. Rates, marks and settlements are untouched. */
+    @Transaction
+    suspend fun restore(id: Long) {
+        setArchived(id, false)
+        setSortOrder(id, maxSortOrder() + 1)
+    }
+
     @Query("SELECT COALESCE(MAX(sortOrder), -1) FROM providers")
     suspend fun maxSortOrder(): Int
 

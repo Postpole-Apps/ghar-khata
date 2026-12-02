@@ -75,7 +75,7 @@ const val STRIP_DAYS = 30
 @HiltViewModel
 class ProviderListViewModel @Inject constructor(
     private val repository: ProviderRepository,
-    proStatus: ProStatus,
+    private val proStatus: ProStatus,
     private val prompts: ProPrompts = NoProPrompts,
     private val analytics: Analytics = NoOpAnalytics,
 ) : ViewModel() {
@@ -91,6 +91,19 @@ class ProviderListViewModel @Inject constructor(
             repository.reorder(idsInOrder)
             analytics.logEvent(AnalyticsEvents.PROVIDERS_REORDERED)
         }
+    }
+
+    /** Restores an archived provider, last in the active order. Same free-limit gate as adding one. */
+    suspend fun restore(id: Long): RestoreResult {
+        val p = repository.getProvider(id)
+        if (p == null || !p.archived) return RestoreResult.NOT_ARCHIVED
+        if (!canAddActiveProvider(repository.countActive().first(), proStatus.isPro.value)) {
+            analytics.logEvent(AnalyticsEvents.PROVIDER_LIMIT_REACHED)
+            return RestoreResult.LIMIT_REACHED
+        }
+        repository.restoreProvider(id)
+        analytics.logEvent(AnalyticsEvents.PROVIDER_RESTORED, mapOf(AnalyticsParams.PROVIDER_TYPE to p.type.name))
+        return RestoreResult.RESTORED
     }
 
     private fun activeRows(today: Long): Flow<List<ProviderRow>> {

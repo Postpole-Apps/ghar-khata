@@ -224,6 +224,22 @@ class ProviderEditViewModel @Inject constructor(
         _archived.value = true
     }
 
+    /** Makes an archived provider active again (last in order). Same free-limit gate as adding one. */
+    suspend fun unarchive(): RestoreResult {
+        val id = existing?.id ?: return RestoreResult.NOT_ARCHIVED
+        val current = repository.getProvider(id)
+        if (current == null || !current.archived) return RestoreResult.NOT_ARCHIVED
+        if (!canAddActiveProvider(repository.countActive().first(), proStatus.isPro.value)) {
+            analytics.logEvent(AnalyticsEvents.PROVIDER_LIMIT_REACHED)
+            return RestoreResult.LIMIT_REACHED
+        }
+        repository.restoreProvider(id)
+        existing = current.copy(archived = false)
+        _archived.value = false
+        analytics.logEvent(AnalyticsEvents.PROVIDER_RESTORED, mapOf(AnalyticsParams.PROVIDER_TYPE to current.type.name))
+        return RestoreResult.RESTORED
+    }
+
     /** Permanently deletes the provider and (by cascade) its rates, marks and settlements. */
     suspend fun delete() {
         val p = existing ?: return
