@@ -5,6 +5,7 @@ import com.postpole.gharkhata.analytics.AnalyticsEvents
 import com.postpole.gharkhata.analytics.AnalyticsParams
 import com.postpole.gharkhata.data.BillingMode
 import com.postpole.gharkhata.data.ProviderType
+import com.postpole.gharkhata.data.RateChangeEntity
 import com.postpole.gharkhata.domain.Schedule
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -35,6 +36,22 @@ class ProviderEditViewModelTest {
 
     private fun vm(id: Long = NEW_PROVIDER_ID, pro: FakeProStatus = FakeProStatus()) =
         ProviderEditViewModel(SavedStateHandle(mapOf("id" to id)), db.repository, pro, analytics)
+
+    private fun vmToday(id: Long, today: Long) =
+        ProviderEditViewModel(SavedStateHandle(mapOf("id" to id)), db.repository, FakeProStatus(true), analytics) { today }
+
+    /** Provider "A" with rates 5000 from START, 6000 from START+30, 7000 from START+60. */
+    private suspend fun providerWithThreeRates(): Long {
+        val v = vm(pro = FakeProStatus(true))
+        v.fill("A", "50")
+        v.save()
+        val id = idOf("A")
+        db.repository.addRate(RateChangeEntity(providerId = id, effectiveFromEpochDay = START + 30, amountPaise = 6000))
+        db.repository.addRate(RateChangeEntity(providerId = id, effectiveFromEpochDay = START + 60, amountPaise = 7000))
+        return id
+    }
+
+    private fun rateIdAt(day: Long) = db.rates.all.value.first { it.effectiveFromEpochDay == day }.id
 
     private fun ProviderEditViewModel.fill(name: String, rate: String = "60", type: ProviderType = ProviderType.MILK) {
         selectType(type)
@@ -437,6 +454,80 @@ class ProviderEditViewModelTest {
         assertEquals(RestoreResult.NOT_ARCHIVED, vm(idOf("A"), pro).unarchive())
 
         assertTrue(analytics.events.none { it == AnalyticsEvents.PROVIDER_RESTORED })
+    }
+
+    // ---- rate history ----
+
+    @Test
+    fun currentRatePaise_isRateInForceToday_notScheduledOne() = runTest {
+        val id = providerWithThreeRates()
+        val v = vmToday(id, START + 40)
+        assertEquals(6000L, v.currentRatePaise)
+        assertEquals("60", v.form.value.rate)
+    }
+
+    @Test
+    fun saveUnchanged_withScheduledRate_doesNotAskEffectiveFrom() = runTest {
+        val id = providerWithThreeRates()
+        val v = vmToday(id, START + 40)
+        assertEquals(SaveResult.Saved, v.save())
+        assertEquals(3, db.rates.all.value.size)
+    }
+
+    @Test
+    fun removeRate_middle_removes_logsOneEvent() = runTest {
+        val id = providerWithThreeRates()
+        val v = vmToday(id, START + 40)
+        assertTrue(v.removeRate(rateIdAt(START + 60)))
+        assertEquals(listOf(START + 30, START), db.rates.all.value.map { it.effectiveFromEpochDay }.sortedDescending())
+        assertEquals(1, analytics.events.count { it == AnalyticsEvents.RATE_CHANGE_REMOVED })
+        assertEquals(2, v.rateHistory.value.size)
+    }
+
+    @Test
+    fun removeRate_earliest_refused_noEvent_ratesUnchanged() = runTest {
+        val id = providerWithThreeRates()
+        val v = vmToday(id, START + 40)
+        assertFalse(v.removeRate(rateIdAt(START)))
+        assertEquals(3, db.rates.all.value.size)
+        assertTrue(analytics.events.none { it == AnalyticsEvents.RATE_CHANGE_REMOVED })
+    }
+
+    @Test
+    fun removeRate_missingId_false_noEvent() = runTest {
+        val id = providerWithThreeRates()
+        val v = vmToday(id, START + 40)
+        val gone = rateIdAt(START + 60)
+        assertTrue(v.removeRate(gone))
+        assertFalse(v.removeRate(gone)) // double tap
+        assertFalse(v.removeRate(9_999L))
+        assertEquals(1, analytics.events.count { it == AnalyticsEvents.RATE_CHANGE_REMOVED })
+    }
+
+    @Test
+    fun removeRate_whenItWasCurrent_formRateFollows() = runTest {
+        val id = providerWithThreeRates()
+        val v = vmToday(id, START + 70)
+        assertEquals("70", v.form.value.rate)
+        assertTrue(v.removeRate(rateIdAt(START + 60)))
+        assertEquals("60", v.form.value.rate)
+        assertEquals(6000L, v.currentRatePaise)
+        // No rate change is detected on an unedited save.
+        assertEquals(SaveResult.Saved, v.save())
+    }
+
+    @Test
+    fun removeRate_whenRateFieldEdited_formRateKept() = runTest {
+        val id = providerWithThreeRates()
+        val v = vmToday(id, START + 70)
+        v.update { it.copy(rate = "75") }
+        assertTrue(v.removeRate(rateIdAt(START + 60)))
+        assertEquals("75", v.form.value.rate)
+    }
+
+    @Test
+    fun rateHistory_emptyForNewProvider() = runTest {
+        assertTrue(vm().rateHistory.value.isEmpty())
     }
 
     private companion object {

@@ -343,4 +343,45 @@ class BillCalculatorTest {
         assertEquals(100_000L, bill.previousBalancePaise)
         assertEquals(900_000L, bill.duePaise)
     }
+
+    // ---- days before the earliest rate use the earliest rate ----
+
+    @Test fun rateBeforeFirstRate_usesFirstRate() {
+        val bill = compute(provider(BillingMode.PER_UNIT, Schedule.ALL_DAYS, start = day(1)), listOf(rate(day(10), 6000)))
+        assertEquals(180_000L, bill.totalPaise)
+        val seg = bill.lines.filter { it.kind == BillLineKind.RATE_SEGMENT }
+        assertEquals(1, seg.size)
+        assertEquals(day(1), seg[0].fromEpochDay)
+        assertEquals(day(30), seg[0].toEpochDay)
+        assertEquals(6000L, seg[0].ratePaise)
+        assertEquals(30.0, seg[0].quantity, 0.0)
+    }
+
+    @Test fun rateBeforeFirstRate_thenChange() {
+        val bill = compute(
+            provider(BillingMode.PER_UNIT, Schedule.ALL_DAYS, start = day(1)),
+            listOf(rate(day(10), 6000), rate(day(20), 7000)),
+        )
+        assertEquals(191_000L, bill.totalPaise)
+        val seg = bill.lines.filter { it.kind == BillLineKind.RATE_SEGMENT }
+        assertEquals(2, seg.size)
+        assertEquals(day(1), seg[0].fromEpochDay)
+        assertEquals(day(19), seg[0].toEpochDay)
+        assertEquals(6000L, seg[0].ratePaise)
+        assertEquals(day(20), seg[1].fromEpochDay)
+        assertEquals(day(30), seg[1].toEpochDay)
+        assertEquals(7000L, seg[1].ratePaise)
+    }
+
+    @Test fun monthlyFixed_startBeforeFirstRate_billsFullSalary() {
+        val bill = compute(
+            provider(BillingMode.MONTHLY_FIXED, Schedule.ALL_DAYS, start = day(1)),
+            listOf(rate(day(10), 900_000)),
+        )
+        assertEquals(900_000L, bill.totalPaise)
+    }
+
+    @Test fun noRates_stillBillsZero() {
+        assertEquals(0L, compute(provider(BillingMode.PER_UNIT, Schedule.ALL_DAYS), emptyList()).totalPaise)
+    }
 }

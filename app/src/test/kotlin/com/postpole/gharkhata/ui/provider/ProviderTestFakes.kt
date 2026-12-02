@@ -63,9 +63,17 @@ class FakeRateDao : RateChangeDao {
     override fun observeFor(providerId: Long): Flow<List<RateChangeEntity>> =
         all.map { l -> l.filter { it.providerId == providerId }.sortedByDescending { it.effectiveFromEpochDay } }
 
+    private var nextId = 1L
+
     override suspend fun insert(rate: RateChangeEntity): Long {
-        all.value = all.value.filterNot { it.providerId == rate.providerId && it.effectiveFromEpochDay == rate.effectiveFromEpochDay } + rate
-        return 1
+        val id = if (rate.id == 0L) nextId++ else rate.id
+        all.value = all.value.filterNot { it.providerId == rate.providerId && it.effectiveFromEpochDay == rate.effectiveFromEpochDay } +
+            rate.copy(id = id)
+        return id
+    }
+
+    override suspend fun deleteById(providerId: Long, id: Long) {
+        all.value = all.value.filterNot { it.providerId == providerId && it.id == id }
     }
 
     override suspend fun rateOn(providerId: Long, epochDay: Long): Long? =

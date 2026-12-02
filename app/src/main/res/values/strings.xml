@@ -503,4 +503,15 @@
     <string name="household_card_continued">%1$s · continued</string>
     <string name="household_image_too_long">Too many bills for one image, so sharing a PDF instead.</string>
     <string name="pro_feature_household_pack">All bills as one image or PDF</string>
+    <string name="rate_history_title">Rate history</string>
+    <string name="rate_history_title_salary">Salary history</string>
+    <string name="rate_history_row_from">From %1$s</string>
+    <string name="rate_history_current">Current</string>
+    <string name="rate_history_scheduled">Scheduled</string>
+    <string name="rate_history_hint">The first rate can\'t be removed. To fix it, save a new rate from the same date.</string>
+    <string name="rate_history_remove_cd">Remove the rate from %1$s</string>
+    <string name="rate_history_remove_title">Remove this rate?</string>
+    <string name="rate_history_remove_message">Days from %1$s will use the earlier rate, %2$s. Bills for those days will change.</string>
+    <string name="rate_history_remove_settled">Some of these months are already marked paid. Their bills will change.</string>
+    <string name="rate_history_remove_action">Remove</string>
 </resources>

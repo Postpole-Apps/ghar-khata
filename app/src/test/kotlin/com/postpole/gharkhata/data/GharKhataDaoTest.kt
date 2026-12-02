@@ -58,6 +58,24 @@ class GharKhataDaoTest {
     }
 
     @Test
+    fun rateDeleteById_removesOnlyThatRate_forThatProvider() = runBlocking {
+        val a = newProvider("A")
+        val b = newProvider("B")
+        val dao = db.rateChangeDao()
+        val a1 = dao.insert(RateChangeEntity(providerId = a, effectiveFromEpochDay = 100, amountPaise = 5000))
+        val a2 = dao.insert(RateChangeEntity(providerId = a, effectiveFromEpochDay = 200, amountPaise = 6000))
+        val b1 = dao.insert(RateChangeEntity(providerId = b, effectiveFromEpochDay = 100, amountPaise = 9000))
+
+        // Wrong provider: nothing happens.
+        dao.deleteById(b, a2)
+        assertEquals(2, dao.observeFor(a).first().size)
+
+        dao.deleteById(a, a2)
+        assertEquals(listOf(a1), dao.observeFor(a).first().map { it.id })
+        assertEquals(listOf(b1), dao.observeFor(b).first().map { it.id })
+    }
+
+    @Test
     fun deletingProvider_cascadesToRatesMarksAndSettlements() = runBlocking {
         val id = newProvider()
         val other = newProvider("Other")

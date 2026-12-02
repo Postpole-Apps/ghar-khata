@@ -1,6 +1,7 @@
 package com.postpole.gharkhata.data
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -27,6 +28,16 @@ class ProviderRepository @Inject constructor(
 
     fun observeRates(providerId: Long): Flow<List<RateChangeEntity>> = rates.observeFor(providerId)
     suspend fun addRate(rate: RateChangeEntity): Long = rates.insert(rate)
+
+    /** Removes one rate change. Refuses (false) when it is missing or is the provider's earliest rate. */
+    suspend fun removeRate(providerId: Long, rateId: Long): Boolean {
+        val all = rates.observeFor(providerId).first()
+        val target = all.firstOrNull { it.id == rateId } ?: return false
+        if (all.minOf { it.effectiveFromEpochDay } == target.effectiveFromEpochDay) return false
+        rates.deleteById(providerId, rateId)
+        return true
+    }
+
     suspend fun rateOn(providerId: Long, epochDay: Long): Long? = rates.rateOn(providerId, epochDay)
 
     fun observeMarksForDay(epochDay: Long): Flow<List<DayMarkEntity>> = marks.observeForDay(epochDay)

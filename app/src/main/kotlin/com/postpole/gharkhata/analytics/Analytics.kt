@@ -17,6 +17,8 @@ object AnalyticsEvents {
     const val PROVIDER_LIMIT_REACHED = "provider_limit_reached"
     /** Param: provider_type (enum only). One per real restore of an archived provider. */
     const val PROVIDER_RESTORED = "provider_restored"
+    /** No params. One per successful removal of a rate change; never on a refused one. */
+    const val RATE_CHANGE_REMOVED = "rate_change_removed"
     /** No params. Fires on Save only, and only when the order actually changed. */
     const val PROVIDERS_REORDERED = "providers_reordered"
     const val DAY_MARKED ="day_marked"

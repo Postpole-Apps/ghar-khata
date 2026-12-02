@@ -15,6 +15,9 @@ interface RateChangeDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(rate: RateChangeEntity): Long
 
+    @Query("DELETE FROM rate_changes WHERE id = :id AND providerId = :providerId")
+    suspend fun deleteById(providerId: Long, id: Long)
+
     @Query(
         "SELECT amountPaise FROM rate_changes WHERE providerId = :providerId " +
             "AND effectiveFromEpochDay <= :epochDay ORDER BY effectiveFromEpochDay DESC LIMIT 1",

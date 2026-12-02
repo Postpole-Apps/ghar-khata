@@ -12,10 +12,13 @@ import com.postpole.gharkhata.data.ProviderRepository
 import com.postpole.gharkhata.data.ProviderType
 import com.postpole.gharkhata.data.RateChangeEntity
 import com.postpole.gharkhata.domain.Money
+import com.postpole.gharkhata.domain.RateHistory
+import com.postpole.gharkhata.domain.RateHistoryRow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -56,18 +59,27 @@ sealed interface SaveResult {
 }
 
 @HiltViewModel
-class ProviderEditViewModel @Inject constructor(
+class ProviderEditViewModel internal constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: ProviderRepository,
     private val proStatus: ProStatus,
     private val analytics: Analytics,
+    private val today: () -> Long,
 ) : ViewModel() {
+
+    @Inject
+    constructor(
+        savedStateHandle: SavedStateHandle,
+        repository: ProviderRepository,
+        proStatus: ProStatus,
+        analytics: Analytics,
+    ) : this(savedStateHandle, repository, proStatus, analytics, { LocalDate.now().toEpochDay() })
 
     val providerId: Long = savedStateHandle.get<Long>("id") ?: NEW_PROVIDER_ID
     val isNew: Boolean get() = providerId == NEW_PROVIDER_ID
 
     private val _form = MutableStateFlow(
-        ProviderForm(startEpochDay = LocalDate.now().toEpochDay()).applyPreset(
+        ProviderForm(startEpochDay = today()).applyPreset(
             savedStateHandle.get<String>("type")?.let { t -> ProviderType.entries.firstOrNull { it.name == t } }
                 ?: ProviderType.MILK,
         ),
@@ -90,7 +102,12 @@ class ProviderEditViewModel @Inject constructor(
     val currentRatePaise: Long? get() = originalRatePaise
 
     /** 1st of the current month: the default for "Effective from". */
-    val defaultEffectiveFrom: Long get() = LocalDate.now().withDayOfMonth(1).toEpochDay()
+    val defaultEffectiveFrom: Long get() = LocalDate.ofEpochDay(today()).withDayOfMonth(1).toEpochDay()
+
+    private val _rateHistory = MutableStateFlow<List<RateHistoryRow>>(emptyList())
+
+    /** Rates of this provider, newest first (empty for a new provider). */
+    val rateHistory: StateFlow<List<RateHistoryRow>> = _rateHistory.asStateFlow()
 
     init {
         if (!isNew) {
@@ -98,7 +115,7 @@ class ProviderEditViewModel @Inject constructor(
                 val p = repository.getProvider(providerId)
                 if (p != null) {
                     existing = p
-                    originalRatePaise = repository.observeRates(providerId).first().firstOrNull()?.amountPaise
+                    originalRatePaise = RateHistory.currentRatePaise(repository.observeRates(providerId).first(), today())
                     _archived.value = p.archived
                     _form.value = ProviderForm(
                         type = p.type,
@@ -116,6 +133,11 @@ class ProviderEditViewModel @Inject constructor(
                     )
                 }
                 _loaded.value = true
+            }
+            viewModelScope.launch {
+                combine(repository.observeRates(providerId), repository.observeSettlements(providerId)) { r, st ->
+                    RateHistory.rows(r, st, today())
+                }.collect { _rateHistory.value = it }
             }
         }
     }
@@ -212,9 +234,25 @@ class ProviderEditViewModel @Inject constructor(
         )
         if (rateChanged && effectiveFrom != null) {
             repository.addRate(RateChangeEntity(providerId = prev.id, effectiveFromEpochDay = effectiveFrom, amountPaise = paise))
-            originalRatePaise = paise
+            originalRatePaise = RateHistory.currentRatePaise(repository.observeRates(prev.id).first(), today())
         }
         return SaveResult.Saved
+    }
+
+    /**
+     * Removes a rate change (never the earliest). Returns false, logging nothing, when it was refused.
+     * An unedited rate field follows the rate now in force.
+     */
+    suspend fun removeRate(rateId: Long): Boolean {
+        if (!repository.removeRate(providerId, rateId)) return false
+        analytics.logEvent(AnalyticsEvents.RATE_CHANGE_REMOVED)
+        val before = originalRatePaise
+        val now = RateHistory.currentRatePaise(repository.observeRates(providerId).first(), today())
+        if (now != null && Money.parse(_form.value.rate) == before) {
+            _form.update { it.copy(rate = paiseToInput(now)) }
+        }
+        originalRatePaise = now
+        return true
     }
 
     /** Hides the provider from the active list; all its data stays for old months. Frees a free-tier slot. */
