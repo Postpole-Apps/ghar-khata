@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
@@ -227,5 +228,40 @@ class GharKhataDaoTest {
         db.rateChangeDao().insert(RateChangeEntity(providerId = id, effectiveFromEpochDay = 2, amountPaise = 20))
         val loaded = db.providerDao().observeActiveWithRates().first().single()
         assertEquals(2, loaded.rates.size)
+    }
+
+    @Test
+    fun restore_clearsArchived_andArchivedOn_andMovesToEnd() = runBlocking {
+        val dao = db.providerDao()
+        val a = dao.upsert(provider("A", sortOrder = 0))
+        val b = dao.upsert(provider("B", sortOrder = 1))
+        val c = dao.upsert(provider("C", sortOrder = 2))
+        dao.setArchived(a, true)
+        assertNotNull(dao.getById(a)!!.archivedOnEpochDay)
+
+        dao.restore(a)
+
+        val restored = dao.getById(a)!!
+        assertEquals(false, restored.archived)
+        assertNull(restored.archivedOnEpochDay)
+        assertEquals(3, restored.sortOrder)
+        assertEquals(1, dao.getById(b)!!.sortOrder)
+        assertEquals(2, dao.getById(c)!!.sortOrder)
+        assertEquals(listOf(b, c, a), dao.observeActive().first().map { it.id })
+    }
+
+    @Test
+    fun restore_keepsRatesMarksSettlements() = runBlocking {
+        val id = newProvider()
+        db.rateChangeDao().insert(RateChangeEntity(providerId = id, effectiveFromEpochDay = 1, amountPaise = 5000))
+        db.dayMarkDao().upsert(DayMarkEntity(id, 10, DayStatus.ABSENT, updatedAt = 1))
+        db.monthSettlementDao().upsert(MonthSettlementEntity(id, 202611, 100, 100, 5))
+        db.providerDao().setArchived(id, true)
+
+        db.providerDao().restore(id)
+
+        assertEquals(1, db.rateChangeDao().getAll().size)
+        assertEquals(1, db.dayMarkDao().getAll().size)
+        assertEquals(1, db.monthSettlementDao().getAll().size)
     }
 }

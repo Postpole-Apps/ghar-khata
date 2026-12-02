@@ -276,4 +276,49 @@ class ProviderListViewModelTest {
         assertEquals(-100_000L, row.previousBalancePaise)
         assertFalse(row.isCurrentMonthSettled)
     }
+
+    @Test
+    fun restore_underLimit_movesFromArchivedToActive() = runTest {
+        val pro = FakeProStatus(false)
+        add("A", pro)
+        add("B", pro)
+        val analytics = RecordingAnalytics()
+        val vm = ProviderListViewModel(db.repository, pro, analytics = analytics)
+        backgroundScope.launch(UnconfinedTestDispatcher()) { vm.state.collect { } }
+        val a = db.providers.all.value.first { it.name == "A" }.id
+        db.providers.setArchived(a, true)
+        assertEquals(1, vm.state.value.archived.size)
+
+        assertEquals(RestoreResult.RESTORED, vm.restore(a))
+
+        assertEquals(0, vm.state.value.archived.size)
+        assertEquals(listOf("B", "A"), vm.state.value.active.map { it.provider.name })
+        assertEquals(listOf(AnalyticsEvents.PROVIDER_RESTORED), analytics.events)
+    }
+
+    @Test
+    fun restore_atLimit_free_returnsLimitReached() = runTest {
+        val pro = FakeProStatus(false)
+        listOf("A", "B", "C").forEach { add(it, pro) }
+        val a = db.providers.all.value.first { it.name == "A" }.id
+        db.providers.setArchived(a, true)
+        add("D", pro)
+        val analytics = RecordingAnalytics()
+        val vm = ProviderListViewModel(db.repository, pro, analytics = analytics)
+
+        assertEquals(RestoreResult.LIMIT_REACHED, vm.restore(a))
+
+        assertTrue(db.providers.getById(a)!!.archived)
+        assertEquals(listOf(AnalyticsEvents.PROVIDER_LIMIT_REACHED), analytics.events)
+    }
+
+    @Test
+    fun restore_missingId_returnsNotArchived() = runTest {
+        val analytics = RecordingAnalytics()
+        val vm = ProviderListViewModel(db.repository, FakeProStatus(false), analytics = analytics)
+
+        assertEquals(RestoreResult.NOT_ARCHIVED, vm.restore(999))
+
+        assertTrue(analytics.events.isEmpty())
+    }
 }

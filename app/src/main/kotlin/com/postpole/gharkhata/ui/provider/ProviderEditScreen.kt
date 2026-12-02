@@ -73,6 +73,7 @@ import com.postpole.gharkhata.data.BillingMode
 import com.postpole.gharkhata.data.ProviderType
 import com.postpole.gharkhata.domain.Money
 import com.postpole.gharkhata.domain.Schedule
+import com.postpole.gharkhata.ui.pro.ProReason
 import com.postpole.gharkhata.ui.pro.ProSheet
 import com.postpole.gharkhata.ui.theme.GharNumerals
 import com.postpole.gharkhata.ui.theme.GharShapesExtra
@@ -118,6 +119,7 @@ fun ProviderEditScreen(onBack: () -> Unit, onDeleted: () -> Unit = onBack, viewM
     val scope = rememberCoroutineScope()
 
     var showProSheet by remember { mutableStateOf(false) }
+    var restoreLimitSheet by remember { mutableStateOf(false) }
     var showStartPicker by remember { mutableStateOf(false) }
     var askEffectiveFrom by remember { mutableStateOf(false) }
     var effectiveFrom by remember { mutableStateOf(viewModel.defaultEffectiveFrom) }
@@ -149,6 +151,15 @@ fun ProviderEditScreen(onBack: () -> Unit, onDeleted: () -> Unit = onBack, viewM
         onPickStart = { showStartPicker = true },
         onArchive = { confirmArchive = true },
         onDelete = { confirmDelete = true },
+        onRestore = {
+            scope.launch {
+                when (viewModel.unarchive()) {
+                    RestoreResult.RESTORED -> onBack()
+                    RestoreResult.LIMIT_REACHED -> restoreLimitSheet = true
+                    RestoreResult.NOT_ARCHIVED -> Unit
+                }
+            }
+        },
     )
 
     if (showStartPicker) {
@@ -220,6 +231,7 @@ fun ProviderEditScreen(onBack: () -> Unit, onDeleted: () -> Unit = onBack, viewM
         )
     }
     if (showProSheet) ProSheet(onDismiss = { showProSheet = false })
+    if (restoreLimitSheet) ProSheet(onDismiss = { restoreLimitSheet = false }, reason = ProReason.PROVIDER_LIMIT)
 }
 
 /** Stateless Add/Edit form (also used by the screenshot tests). */
@@ -237,6 +249,7 @@ internal fun ProviderEditContent(
     onPickStart: () -> Unit,
     onArchive: () -> Unit,
     onDelete: () -> Unit,
+    onRestore: () -> Unit = {},
 ) {
     val gk = MaterialTheme.gharColors
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).statusBarsPadding()) {
@@ -450,6 +463,11 @@ internal fun ProviderEditContent(
                             onClick = onArchive,
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                         ) { Text(stringResource(R.string.provider_archive)) }
+                    } else {
+                        OutlinedButton(
+                            onClick = onRestore,
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        ) { Text(stringResource(R.string.provider_restore), color = MaterialTheme.colorScheme.primary) }
                     }
                     OutlinedButton(
                         onClick = onDelete,

@@ -15,6 +15,8 @@ object AnalyticsEvents {
     const val BACKUP_IMPORT_REJECTED = "backup_import_rejected"
     const val PROVIDER_ADDED = "provider_added"
     const val PROVIDER_LIMIT_REACHED = "provider_limit_reached"
+    /** Param: provider_type (enum only). One per real restore of an archived provider. */
+    const val PROVIDER_RESTORED = "provider_restored"
     /** No params. Fires on Save only, and only when the order actually changed. */
     const val PROVIDERS_REORDERED = "providers_reordered"
     const val DAY_MARKED ="day_marked"
