@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -453,10 +454,11 @@ private fun Hero(state: TodayState, onSelectDate: (Long) -> Unit, onPickDate: ()
                 modifier = Modifier.padding(start = 8.dp, bottom = 8.dp),
             )
         }
-        Row(
+        // FlowRow: at large font scales on narrow screens the bills chip drops to its own line instead of being squeezed.
+        FlowRow(
             Modifier.padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
                 Modifier.height(PILL_HEIGHT).clip(CircleShape).background(gk.onHero.copy(alpha = 0.10f)).padding(horizontal = 14.dp),
@@ -471,8 +473,8 @@ private fun Hero(state: TodayState, onSelectDate: (Long) -> Unit, onPickDate: ()
                 )
             }
             val cue = state.prevBills
-            if (cue != null) PrevBillsChip(cue, onOpenBills, onOpenProviderMonth, Modifier.weight(1f, fill = false))
-            else NextBillsChip(state.todayEpochDay, onOpenBills, Modifier.weight(1f, fill = false))
+            if (cue != null) PrevBillsChip(cue, onOpenBills, onOpenProviderMonth)
+            else NextBillsChip(state.todayEpochDay, onOpenBills)
         }
         Text(
             stringResource(R.string.today_hint),
@@ -549,7 +551,8 @@ private fun NextBillsChip(todayEpochDay: Long, onClick: () -> Unit, modifier: Mo
         contentAlignment = Alignment.Center,
     ) {
         Row(
-            Modifier.height(PILL_HEIGHT).clip(CircleShape).background(gk.lime).padding(horizontal = 14.dp),
+            Modifier.heightIn(min = PILL_HEIGHT).clip(RoundedCornerShape(50)).background(gk.lime)
+                .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -558,7 +561,7 @@ private fun NextBillsChip(todayEpochDay: Long, onClick: () -> Unit, modifier: Mo
                 stringResource(R.string.today_next_bills, date),
                 style = MaterialTheme.typography.labelLarge,
                 color = gk.onLime,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
