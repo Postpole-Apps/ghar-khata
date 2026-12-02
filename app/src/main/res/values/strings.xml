@@ -267,6 +267,10 @@
     <string name="bill_share_header">SHARE BILL</string>
     <string name="bill_share_whatsapp">Send on WhatsApp</string>
     <string name="bill_share_text">Text</string>
+    <string name="bill_share_copy">Copy</string>
+    <string name="bill_copy_cd">Copy bill text</string>
+    <string name="bill_copy_clip_label">Ghar Khata bill</string>
+    <string name="bill_copied">Bill copied.</string>
     <string name="bill_share_chooser">Share bill</string>
     <string name="bill_share_failed">Couldn\'t open the share option.</string>
     <string name="bill_nothing_yet">Nothing to bill for this month yet.</string>

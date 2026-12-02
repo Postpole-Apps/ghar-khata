@@ -22,6 +22,8 @@ object AnalyticsEvents {
     /** No params. One per undo of "I was away". */
     const val AWAY_DAYS_UNDONE = "away_days_undone"
     const val BILL_SHARED = "bill_shared"
+    /** No params. Copy of the bill text to the clipboard; not a share milestone. */
+    const val BILL_COPIED = "bill_copied"
     const val SETTLEMENT_SAVED = "settlement_saved"
     const val PROVIDER_CALL_TAPPED = "provider_call_tapped"
     const val PROVIDER_WHATSAPP_TAPPED = "provider_whatsapp_tapped"

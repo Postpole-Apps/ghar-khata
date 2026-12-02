@@ -268,6 +268,11 @@
     <string name="bill_share_header">बिल शेयर करें</string>
     <string name="bill_share_whatsapp">WhatsApp पर भेजें</string>
     <string name="bill_share_text">टेक्स्ट</string>
+    <!-- NEEDS NATIVE REVIEW -->
+    <string name="bill_share_copy">कॉपी</string>
+    <string name="bill_copy_cd">बिल टेक्स्ट कॉपी करें</string>
+    <string name="bill_copy_clip_label">घर खाता बिल</string>
+    <string name="bill_copied">बिल कॉपी हो गया।</string>
     <string name="bill_share_chooser">बिल शेयर करें</string>
     <string name="bill_share_failed">शेयर विकल्प नहीं खुल पाया।</string>
     <string name="bill_nothing_yet">इस महीने का बिल बनाने के लिए अभी कुछ नहीं है।</string>

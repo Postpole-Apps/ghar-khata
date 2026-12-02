@@ -278,6 +278,9 @@ class ProviderMonthViewModel internal constructor(
         viewModelScope.launch { prompts.recordBillMilestone() }
     }
 
+    /** Copy to clipboard: not a share, so no BILL_SHARED and no milestone. */
+    fun onCopied() = analytics.logEvent(AnalyticsEvents.BILL_COPIED)
+
     companion object {
         /** What a day looks like in the calendar grid. */
         fun cellFor(p: ProviderEntity, epochDay: Long, mark: DayMarkEntity?, today: Long): DayCell {
