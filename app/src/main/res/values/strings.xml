@@ -91,6 +91,7 @@
     <string name="billing_monthly">Monthly</string>
     <string name="provider_unit">Unit</string>
     <string name="provider_default_qty">Usual qty / day</string>
+    <string name="provider_weekend_qty">Usual on Saturday and Sunday</string>
     <string name="provider_qty_invalid">Enter a quantity above 0</string>
     <string name="provider_rate">Rate</string>
     <string name="provider_monthly_amount">Monthly amount</string>

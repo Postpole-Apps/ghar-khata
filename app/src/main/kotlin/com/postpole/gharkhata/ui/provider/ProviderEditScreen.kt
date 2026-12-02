@@ -351,6 +351,19 @@ internal fun ProviderEditContent(
                 }
             }
 
+            if (form.billingMode == BillingMode.PER_UNIT) {
+                StepperField(
+                    label = stringResource(R.string.provider_weekend_qty),
+                    value = form.weekendQty,
+                    onValueChange = { v -> onUpdate { it.copy(weekendQty = v) } },
+                    onMinus = { onUpdate { it.copy(weekendQty = stepQty(it.weekendQty.ifBlank { it.defaultQty }, it.unitLabel, -1)) } },
+                    onPlus = { onUpdate { it.copy(weekendQty = stepQty(it.weekendQty.ifBlank { it.defaultQty }, it.unitLabel, +1)) } },
+                    error = if (FormError.WEEKEND_QTY_INVALID in errors) stringResource(R.string.provider_qty_invalid) else null,
+                    labelMaxLines = Int.MAX_VALUE,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
             val monthly = form.billingMode == BillingMode.MONTHLY_FIXED
             RateField(
                 label = stringResource(if (monthly) R.string.provider_monthly_amount else R.string.provider_rate),
@@ -496,6 +509,7 @@ private fun StepperField(
     error: String?,
     modifier: Modifier = Modifier,
     keyboardType: KeyboardType = KeyboardType.Decimal,
+    labelMaxLines: Int = 1,
 ) {
     val cs = MaterialTheme.colorScheme
     val gk = MaterialTheme.gharColors
@@ -505,7 +519,7 @@ private fun StepperField(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(label, style = MaterialTheme.typography.bodySmall, color = if (error != null) cs.error else cs.onSurfaceVariant, maxLines = 1)
+                Text(label, style = MaterialTheme.typography.bodySmall, color = if (error != null) cs.error else cs.onSurfaceVariant, maxLines = labelMaxLines)
                 BasicTextField(
                     value = value,
                     onValueChange = onValueChange,

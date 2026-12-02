@@ -82,7 +82,7 @@ class BackupRepositoryTest {
     fun export_isVersionedAndNamed() {
         val json = export()
         assertEquals(true, json.contains("\"format\": \"postpole-backup\""))
-        assertEquals(true, json.contains("\"version\": 2"))
+        assertEquals(true, json.contains("\"version\": 3"))
     }
 
     @Test
@@ -121,6 +121,26 @@ class BackupRepositoryTest {
         assertEquals("a", restored.name)
         assertEquals(true, restored.archived)
         assertEquals(null, restored.archivedOnEpochDay)
+    }
+
+    @Test
+    fun backup_v2WithoutWeekendQty_importsAsNull() = runBlocking {
+        val p = """{"id":1,"name":"a","type":"MILK","billingMode":"PER_UNIT","unitLabel":"L","defaultQty":1.0,""" +
+            """"scheduleMask":0,"paidLeavesPerMonth":0,"startEpochDay":1,"archived":false,"archivedOnEpochDay":null,""" +
+            """"phone":null,"note":null,"sortOrder":0,"createdAt":1}"""
+        val text = """{"format":"postpole-backup","version":2,"providers":[$p],""" +
+            """"rate_changes":[],"day_marks":[],"month_settlements":[]}"""
+        assertEquals(1, importText(text))
+        assertEquals(null, db.providerDao().getAll().single().weekendQty)
+    }
+
+    @Test
+    fun backup_roundTrip_preservesWeekendQty() = runBlocking {
+        db.providerDao().upsert(provider("Milk").copy(weekendQty = 2.5))
+        val json = export()
+        db.providerDao().deleteAll()
+        assertEquals(1, importText(json))
+        assertEquals(2.5, db.providerDao().getAll().single().weekendQty)
     }
 
     @Test

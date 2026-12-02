@@ -71,6 +71,8 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import com.postpole.gharkhata.data.BillingMode
 import com.postpole.gharkhata.domain.Money
+import com.postpole.gharkhata.domain.Schedule
+import com.postpole.gharkhata.domain.usualQty
 import com.postpole.gharkhata.ui.provider.ProviderAvatar
 import com.postpole.gharkhata.ui.provider.labelRes
 import com.postpole.gharkhata.ui.provider.scheduleLabel
@@ -447,8 +449,8 @@ private fun DailyBars(state: MonthState) {
     val days = state.cells.filter { it.epochDay >= p.startEpochDay && it.epochDay <= state.todayEpochDay }
     val qtys = days.map { c ->
         when (c.kind) {
-            DayCellKind.PRESENT -> p.defaultQty
-            DayCellKind.CHANGED, DayCellKind.EXTRA -> c.qty ?: p.defaultQty
+            DayCellKind.PRESENT -> Schedule.usualQty(p, c.epochDay)
+            DayCellKind.CHANGED, DayCellKind.EXTRA -> c.qty ?: Schedule.usualQty(p, c.epochDay)
             else -> 0.0
         }
     }

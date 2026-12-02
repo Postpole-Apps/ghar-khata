@@ -19,6 +19,7 @@ import com.postpole.gharkhata.domain.PrevBillsCue
 import com.postpole.gharkhata.domain.PreviousMonthBills
 import com.postpole.gharkhata.domain.ProviderBillInput
 import com.postpole.gharkhata.domain.Schedule
+import com.postpole.gharkhata.domain.usualQty
 import com.postpole.gharkhata.ui.provider.ProStatus
 import com.postpole.gharkhata.ui.provider.canAddActiveProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -42,10 +43,12 @@ data class TodayRow(
     val provider: ProviderEntity,
     val mark: DayMarkEntity?,
     val scheduled: Boolean,
+    /** The day's usual quantity (Schedule.usualQty); weekend amount on Saturday and Sunday when set. */
+    val usualQty: Double = provider.defaultQty,
 ) {
     /** What the household sees: a scheduled day with no mark is present; EXTRA counts as present. */
     val status: DayStatus get() = mark?.status ?: DayStatus.PRESENT
-    val qty: Double get() = mark?.qty ?: provider.defaultQty
+    val qty: Double get() = mark?.qty ?: usualQty
     val note: String? get() = mark?.note
 
     /** Half days exist only for per-visit and monthly providers. */
@@ -134,7 +137,7 @@ class TodayViewModel internal constructor(
         val rows = providers.mapNotNull { p ->
             val mark = byProvider[p.id]
             val scheduled = isScheduledOn(p, day)
-            if (scheduled || mark != null) TodayRow(p, mark, scheduled) else null
+            if (scheduled || mark != null) TodayRow(p, mark, scheduled, Schedule.usualQty(p, day)) else null
         }.sortedWith(compareBy({ it.provider.sortOrder }, { it.provider.id }))
         val shown = rows.map { it.provider.id }.toSet()
         TodayState(
@@ -348,14 +351,14 @@ class TodayViewModel internal constructor(
 
     /** Adds an EXTRA delivery (default qty) for a provider that isn't scheduled on the selected day. */
     fun addExtra(provider: ProviderEntity) {
-        write(provider, scheduled = false, DayStatus.EXTRA, provider.defaultQty, null, previous = null)
+        write(provider, scheduled = false, DayStatus.EXTRA, Schedule.usualQty(provider, selected.value), null, previous = null)
     }
 
     private fun write(provider: ProviderEntity, scheduled: Boolean, status: DayStatus, qty: Double?, note: String?, previous: DayMarkEntity?) {
         val day = selected.value
         viewModelScope.launch {
             val isDefault = scheduled && status == DayStatus.PRESENT &&
-                (qty == null || qty == provider.defaultQty) && note.isNullOrBlank()
+                (qty == null || qty == Schedule.usualQty(provider, day)) && note.isNullOrBlank()
             if (isDefault) {
                 repository.clearMark(provider.id, day)
             } else {

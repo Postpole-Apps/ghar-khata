@@ -7,6 +7,8 @@ import com.postpole.gharkhata.data.ProviderRepository
 import com.postpole.gharkhata.domain.PrevBillsCue
 import com.postpole.gharkhata.domain.PreviousMonthBills
 import com.postpole.gharkhata.domain.ProviderBillInput
+import com.postpole.gharkhata.domain.Schedule
+import com.postpole.gharkhata.domain.usualQty
 import com.postpole.gharkhata.ui.today.TodayRow
 import com.postpole.gharkhata.ui.today.TodayState
 import com.postpole.gharkhata.ui.today.TodayViewModel
@@ -29,7 +31,7 @@ object TodayWidgetState {
         val rows = providers.mapNotNull { p ->
             val mark = byProvider[p.id]
             val scheduled = TodayViewModel.isScheduledOn(p, epochDay)
-            if (scheduled || mark != null) TodayRow(p, mark, scheduled) else null
+            if (scheduled || mark != null) TodayRow(p, mark, scheduled, Schedule.usualQty(p, epochDay)) else null
         }.sortedWith(compareBy({ it.provider.sortOrder }, { it.provider.id }))
         return TodayState(
             epochDay = epochDay,
@@ -63,7 +65,7 @@ object TodayWidgetState {
         val qty = row.mark?.qty
         val note = row.mark?.note
         val isDefault = row.scheduled && stored == DayStatus.PRESENT &&
-            (qty == null || qty == p.defaultQty) && note.isNullOrBlank()
+            (qty == null || qty == Schedule.usualQty(p, epochDay)) && note.isNullOrBlank()
         return if (isDefault) {
             ChipWrite.Clear(p.id, epochDay)
         } else {

@@ -31,6 +31,8 @@ data class ProviderForm(
     val billingMode: BillingMode = BillingMode.PER_UNIT,
     val unitLabel: String = "L",
     val defaultQty: String = "1",
+    /** Blank = no special Saturday/Sunday amount. PER_UNIT only. */
+    val weekendQty: String = "",
     /** Rupees: rate per unit/visit, or the monthly amount for MONTHLY_FIXED. */
     val rate: String = "",
     val scheduleMask: Int = 0,
@@ -40,7 +42,7 @@ data class ProviderForm(
     val note: String = "",
 )
 
-enum class FormError { NAME_REQUIRED, RATE_INVALID, QTY_INVALID, LEAVES_INVALID }
+enum class FormError { NAME_REQUIRED, RATE_INVALID, QTY_INVALID, WEEKEND_QTY_INVALID, LEAVES_INVALID }
 
 sealed interface SaveResult {
     data object Saved : SaveResult
@@ -104,6 +106,7 @@ class ProviderEditViewModel @Inject constructor(
                         billingMode = p.billingMode,
                         unitLabel = p.unitLabel,
                         defaultQty = formatQty(p.defaultQty),
+                        weekendQty = p.weekendQty?.let(::formatQty).orEmpty(),
                         rate = originalRatePaise?.let(::paiseToInput).orEmpty(),
                         scheduleMask = p.scheduleMask,
                         paidLeaves = p.paidLeavesPerMonth.toString(),
@@ -135,6 +138,10 @@ class ProviderEditViewModel @Inject constructor(
             val qty = f.defaultQty.trim().toDoubleOrNull()
             if (qty == null || qty <= 0.0) add(FormError.QTY_INVALID)
         }
+        if (f.billingMode == BillingMode.PER_UNIT && f.weekendQty.isNotBlank()) {
+            val weekend = f.weekendQty.trim().toDoubleOrNull()
+            if (weekend == null || weekend <= 0.0) add(FormError.WEEKEND_QTY_INVALID)
+        }
         val leaves = f.paidLeaves.trim().ifEmpty { "0" }.toIntOrNull()
         if (leaves == null || leaves < 0) add(FormError.LEAVES_INVALID)
     }
@@ -151,6 +158,12 @@ class ProviderEditViewModel @Inject constructor(
         val paise = Money.parse(f.rate)!!
         val qty = f.defaultQty.trim().toDoubleOrNull() ?: 1.0
         val leaves = f.paidLeaves.trim().ifEmpty { "0" }.toInt()
+        // Only PER_UNIT has a weekend amount; blank or equal to the weekday usual means "no special amount".
+        val weekendQty = if (f.billingMode == BillingMode.PER_UNIT) {
+            f.weekendQty.trim().toDoubleOrNull()?.takeIf { it != qty }
+        } else {
+            null
+        }
         val prev = existing
 
         if (prev == null) {
@@ -165,6 +178,7 @@ class ProviderEditViewModel @Inject constructor(
                     billingMode = f.billingMode,
                     unitLabel = f.unitLabel.trim(),
                     defaultQty = qty,
+                    weekendQty = weekendQty,
                     scheduleMask = f.scheduleMask,
                     paidLeavesPerMonth = leaves,
                     startEpochDay = f.startEpochDay,
@@ -188,6 +202,7 @@ class ProviderEditViewModel @Inject constructor(
                 billingMode = f.billingMode,
                 unitLabel = f.unitLabel.trim(),
                 defaultQty = qty,
+                weekendQty = weekendQty,
                 scheduleMask = f.scheduleMask,
                 paidLeavesPerMonth = leaves,
                 startEpochDay = f.startEpochDay,
@@ -222,6 +237,7 @@ class ProviderEditViewModel @Inject constructor(
             billingMode = p.billingMode,
             unitLabel = p.unitLabel,
             defaultQty = formatQty(p.defaultQty),
+            weekendQty = "",
             scheduleMask = p.scheduleMask,
             paidLeaves = p.paidLeavesPerMonth.toString(),
         )
