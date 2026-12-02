@@ -89,7 +89,12 @@ import com.postpole.gharkhata.ui.theme.gharColors
 import com.postpole.gharkhata.widget.TodayWidgetReceiver
 import com.postpole.gharkhata.widget.TodayWidgetUpdater
 import androidx.appcompat.app.AppCompatDelegate
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -292,7 +297,11 @@ fun SettingsScreen(
                     language = choice
                     // Persisted by AppCompat's per-app locale store; AppCompatActivity recreates itself.
                     AppCompatDelegate.setApplicationLocales(choice.toLocaleList())
-                    scope.launch { TodayWidgetUpdater.refresh(context) }
+                    // Not on rememberCoroutineScope: the activity recreate would cancel it.
+                    val appContext = context.applicationContext
+                    CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+                        withContext(NonCancellable) { TodayWidgetUpdater.refresh(appContext) }
+                    }
                 }
             },
         )
