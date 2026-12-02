@@ -56,6 +56,19 @@ class ReminderCopyTest {
     @Test fun billsCopyOneProvider() =
         assertEquals(ReminderCopyResult.Show("Oct bills ready", "Ram's October 2026 bill"), select(prev = cue("Ram"), scheduled = 3))
 
+    @Test fun billsCopyAfterDay5_isShownWithoutAmount() {
+        val r = select(prev = PrevBillsCue(oct, listOf(DueProvider(1, "Ram")), stillDue = true), scheduled = 3)
+        assertEquals(ReminderCopyResult.Show("Oct bills ready", "Ram's October 2026 bill"), r)
+        assertEquals(false, (r as ReminderCopyResult.Show).let { "₹" in it.text || "₹" in it.title })
+    }
+
+    @Test fun skipRulesHoldAfterDay5() {
+        val late = PrevBillsCue(oct, listOf(DueProvider(1, "Ram")), stillDue = true)
+        assertEquals(ReminderCopyResult.Skip, select(isPro = false, prev = late))
+        assertEquals(ReminderCopyResult.Skip, select(permission = false, prev = late))
+        assertEquals(ReminderCopyResult.Skip, select(lastOpen = today, prev = late))
+    }
+
     @Test fun billsCopyManyProvidersHasCountOnly() =
         assertEquals(
             ReminderCopyResult.Show("Oct bills ready", "2 bills from October 2026"),

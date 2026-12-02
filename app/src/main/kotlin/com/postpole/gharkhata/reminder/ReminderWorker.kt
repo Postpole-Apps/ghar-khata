@@ -50,21 +50,17 @@ class ReminderWorker @AssistedInject constructor(
 
         val today = LocalDate.now().toEpochDay()
         val active = providers.observeActiveWithRates().first()
-        val prevBills = if (LocalDate.ofEpochDay(today).dayOfMonth in PreviousMonthBills.WINDOW_DAYS) {
-            PreviousMonthBills.compute(
-                today,
-                active.map { pr ->
-                    ProviderBillInput(
-                        pr,
-                        providers.observeMarks(pr.provider.id, pr.provider.startEpochDay, today).first(),
-                        providers.observeSettlements(pr.provider.id).first(),
-                        providers.observeAdjustments(pr.provider.id).first(),
-                    )
-                },
-            )
-        } else {
-            null
-        }
+        val prevBills = PreviousMonthBills.compute(
+            today,
+            active.map { pr ->
+                ProviderBillInput(
+                    pr,
+                    providers.observeMarks(pr.provider.id, pr.provider.startEpochDay, today).first(),
+                    providers.observeSettlements(pr.provider.id).first(),
+                    providers.observeAdjustments(pr.provider.id).first(),
+                )
+            },
+        )
         val locale = Locale.getDefault()
         val texts = object : ReminderTexts {
             override val defaultTitle = context.getString(R.string.reminder_notification_title)

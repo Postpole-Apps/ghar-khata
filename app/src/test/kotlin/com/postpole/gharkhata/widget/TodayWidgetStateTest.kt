@@ -189,13 +189,24 @@ class TodayWidgetStateTest {
     private fun cue(db: TestDb, today: Long) = runBlocking { TodayWidgetState.loadPrevBills(db.repository, today) }
 
     @Test
-    fun cueIsOnlyLoadedOnDaysOneToFive() {
+    fun cueUsesReadyCopyOnDaysOneToFive() {
         val db = TestDb()
         monthlyProvider(db, "Sunita")
         assertEquals(202611, cue(db, day(2026, 12, 1))!!.previousYearMonth)
         assertEquals(202611, cue(db, day(2026, 12, 5))!!.previousYearMonth)
-        assertNull(cue(db, day(2026, 12, 6)))
-        assertNull(cue(db, day(2026, 11, 30)))
+        assertEquals(false, cue(db, day(2026, 12, 5))!!.stillDue)
+    }
+
+    @Test
+    fun loadPrevBills_onDay7_returnsCueWhenDue() {
+        val db = TestDb()
+        val a = monthlyProvider(db, "Sunita")
+        val cue = cue(db, day(2026, 12, 7))!!
+        assertEquals(202611, cue.previousYearMonth)
+        assertEquals(true, cue.stillDue)
+        settle(db, a, 202610, 300_000)
+        settle(db, a, 202611, 300_000)
+        assertNull(cue(db, day(2026, 12, 7)))
     }
 
     @Test

@@ -26,7 +26,7 @@ object ReminderCopy {
         today: Long,
         lastTodayOpenEpochDay: Long?,
         scheduledCount: Int,
-        /** Non-null only on days 1–5 with at least one positive previous-month carry (see PreviousMonthBills). */
+        /** Non-null on any day with at least one positive previous-month carry (see PreviousMonthBills). */
         prevBills: PrevBillsCue?,
         texts: ReminderTexts,
         monthShort: (YearMonth) -> String,

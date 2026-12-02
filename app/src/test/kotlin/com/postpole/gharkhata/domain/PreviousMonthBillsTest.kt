@@ -66,12 +66,25 @@ class PreviousMonthBillsTest {
     }
 
     @Test
-    fun windowIsDays1to5Only() {
+    fun readyCopyDays1to5_stillDueAfter() {
         val inputs = listOf(input(1, "Sunita"))
         assertEquals(202611, PreviousMonthBills.compute(day(2026, 12, 1), inputs)!!.previousYearMonth)
         assertEquals(202611, PreviousMonthBills.compute(day(2026, 12, 5), inputs)!!.previousYearMonth)
-        assertNull(PreviousMonthBills.compute(day(2026, 12, 6), inputs))
-        assertNull(PreviousMonthBills.compute(day(2026, 11, 30), inputs))
+        assertEquals(false, PreviousMonthBills.compute(day(2026, 12, 5), inputs)!!.stillDue)
+        assertEquals(true, PreviousMonthBills.compute(day(2026, 12, 6), inputs)!!.stillDue)
+    }
+
+    @Test
+    fun day6_withPositiveCarry_returnsCue() {
+        val cue = PreviousMonthBills.compute(day(2026, 12, 6), listOf(input(1, "Sunita")))!!
+        assertEquals(202611, cue.previousYearMonth)
+        assertEquals(true, cue.stillDue)
+    }
+
+    @Test
+    fun day20_allSettled_returnsNull() {
+        val s = listOf(settled(1, 202610, 300_000, 300_000), settled(1, 202611, 300_000, 300_000))
+        assertNull(PreviousMonthBills.compute(day(2026, 12, 20), listOf(input(1, "Sunita", settlements = s))))
     }
 
     @Test

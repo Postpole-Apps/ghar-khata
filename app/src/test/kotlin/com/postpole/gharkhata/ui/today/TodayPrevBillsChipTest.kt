@@ -70,6 +70,22 @@ class TodayPrevBillsChipTest {
     }
 
     @Test
+    fun day7_singleProvider_usesStillDueCopy() {
+        show(PrevBillsCue(nov, listOf(DueProvider(7, "Raju")), stillDue = true))
+        compose.onNodeWithText("Raju · Nov bill is still due").assertExists()
+        compose.onNodeWithContentDescription("Open Raju monthly register for Nov, still due").assertHasClickAction().performClick()
+        assertEquals(listOf(7L to 202611), months)
+    }
+
+    @Test
+    fun day7_manyProviders_usesStillDueCopy() {
+        show(PrevBillsCue(nov, listOf(DueProvider(7, "Raju"), DueProvider(8, "Sunita")), stillDue = true))
+        compose.onNodeWithText("2 bills from Nov are still due").assertExists()
+        compose.onNodeWithContentDescription("Open Providers to see 2 bills from Nov that are still due").performClick()
+        assertEquals(listOf("bills"), bills)
+    }
+
+    @Test
     fun manyProviders_showsCount_andOpensProviders() {
         show(PrevBillsCue(nov, listOf(DueProvider(7, "Raju"), DueProvider(8, "Sunita"))))
         compose.onNodeWithText("2 bills from Nov are ready").assertExists()

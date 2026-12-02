@@ -523,7 +523,7 @@ private fun Hero(state: TodayState, onSelectDate: (Long) -> Unit, onPickDate: ()
 }
 
 /**
- * Saffron "bills are ready" chip for days 1–5: earlier months still have something due. Names the provider (one)
+ * Saffron "bills are ready" (days 1–5) / "still due" chip: earlier months still have something due. Names the provider (one)
  * or counts them (several), never a rupee total. Replaces [NextBillsChip] in the hero row.
  */
 @Composable
@@ -539,11 +539,11 @@ private fun PrevBillsChip(
     val label: String
     val desc: String
     if (single != null) {
-        label = stringResource(R.string.today_prev_bills_one, single.name, month)
-        desc = stringResource(R.string.today_prev_bills_cd_one, single.name, month)
+        label = stringResource(if (cue.stillDue) R.string.today_prev_bills_one_open else R.string.today_prev_bills_one, single.name, month)
+        desc = stringResource(if (cue.stillDue) R.string.today_prev_bills_cd_one_open else R.string.today_prev_bills_cd_one, single.name, month)
     } else {
-        label = stringResource(R.string.today_prev_bills_many, cue.providers.size, month)
-        desc = stringResource(R.string.today_prev_bills_cd_many, cue.providers.size, month)
+        label = stringResource(if (cue.stillDue) R.string.today_prev_bills_many_open else R.string.today_prev_bills_many, cue.providers.size, month)
+        desc = stringResource(if (cue.stillDue) R.string.today_prev_bills_cd_many_open else R.string.today_prev_bills_cd_many, cue.providers.size, month)
     }
     // The pill is 32 dp tall (grows when text wraps); the clickable box keeps a 48 dp touch target.
     Box(
