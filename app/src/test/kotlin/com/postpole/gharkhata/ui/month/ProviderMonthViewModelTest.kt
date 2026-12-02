@@ -292,4 +292,77 @@ class ProviderMonthViewModelTest {
         assertEquals(listOf(AnalyticsEvents.BILL_COPIED), analytics.events.toList())
         assertEquals(emptyMap<String, Any>(), analytics.params.single().second)
     }
+
+    private fun TestScope.vmWith(p: ProviderEntity, ym: Int, prompts: com.postpole.gharkhata.pro.ProPrompts): ProviderMonthViewModel {
+        val vm = ProviderMonthViewModel(
+            SavedStateHandle(mapOf("id" to p.id, "yyyymm" to ym)), db.repository, analytics, { today }, prompts,
+        )
+        backgroundScope.launch(UnconfinedTestDispatcher()) { vm.state.collect { } }
+        return vm
+    }
+
+    private class CountingPrompts : com.postpole.gharkhata.pro.ProPrompts by com.postpole.gharkhata.pro.NoProPrompts {
+        var milestones = 0
+        var reserved = 0
+        override suspend fun recordBillMilestone() { milestones++ }
+        override suspend fun reserve(
+            trigger: com.postpole.gharkhata.pro.ProPromptTrigger,
+            screen: com.postpole.gharkhata.pro.ProPromptScreen,
+            freeLimitCardShowing: Boolean,
+        ): Boolean { reserved++; return true }
+    }
+
+    @Test fun save_upsertsRow_recomputesDue_logsEvent_recordsMilestone() = runTest {
+        val p = milk()
+        val prompts = CountingPrompts()
+        val oct = vmWith(p, 202610, prompts)
+        assertTrue(oct.saveAlreadyGiven(50_000, " advance "))
+        val row = db.adjustments.all.value.single()
+        assertEquals(50_000L, row.amountPaise)
+        assertEquals("advance", row.note)
+        assertEquals(105_000L, oct.state.value.bill!!.duePaise)
+        assertEquals(listOf(AnalyticsEvents.ALREADY_GIVEN_SAVED), analytics.events.toList())
+        assertEquals(emptyMap<String, Any>(), analytics.params.single().second)
+        assertEquals(1, prompts.milestones)
+        assertEquals(0, prompts.reserved)
+        assertFalse(oct.autoProSheet.value)
+
+        // Edit replaces the row (still one) and counts as a real save.
+        assertTrue(oct.saveAlreadyGiven(60_000, "advance"))
+        assertEquals(60_000L, db.adjustments.all.value.single().amountPaise)
+        assertEquals(2, prompts.milestones)
+        // Same values again: no-op.
+        assertTrue(oct.saveAlreadyGiven(60_000, "advance"))
+        assertEquals(2, prompts.milestones)
+        assertEquals(2, analytics.events.size)
+        assertFalse(analytics.events.contains(AnalyticsEvents.SETTLEMENT_SAVED))
+        assertFalse(oct.saveAlreadyGiven(0, null))
+        assertFalse(oct.saveAlreadyGiven(-5, null))
+    }
+
+    @Test fun clear_deletesRow_noEvent_noMilestone() = runTest {
+        val p = milk()
+        val prompts = CountingPrompts()
+        val oct = vmWith(p, 202610, prompts)
+        oct.saveAlreadyGiven(50_000, null)
+        val events = analytics.events.size
+        oct.clearAlreadyGiven()
+        assertTrue(db.adjustments.all.value.isEmpty())
+        assertNull(oct.state.value.alreadyGiven)
+        assertEquals(155_000L, oct.state.value.bill!!.duePaise)
+        assertEquals(events, analytics.events.size)
+        assertEquals(1, prompts.milestones)
+        assertEquals(0, prompts.reserved)
+    }
+
+    @Test fun markPaid_defaultsToReducedDue() = runTest {
+        val p = milk()
+        val oct = vm(p, 202610)
+        oct.saveAlreadyGiven(50_000, null)
+        assertEquals(105_000L, oct.state.value.bill!!.duePaise)
+        oct.markPaid(105_000, day(11, 2), null)
+        val s = db.settlements.all.value.single()
+        assertEquals(105_000L, s.billedPaise)
+        assertEquals(0L, vm(p, 202611).state.value.bill!!.previousBalancePaise)
+    }
 }

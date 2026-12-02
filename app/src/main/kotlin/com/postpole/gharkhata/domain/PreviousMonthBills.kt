@@ -1,6 +1,7 @@
 package com.postpole.gharkhata.domain
 
 import com.postpole.gharkhata.data.DayMarkEntity
+import com.postpole.gharkhata.data.MonthAdjustmentEntity
 import com.postpole.gharkhata.data.MonthSettlementEntity
 import com.postpole.gharkhata.data.ProviderWithRates
 import java.time.LocalDate
@@ -20,6 +21,7 @@ class ProviderBillInput(
     val provider: ProviderWithRates,
     val marks: List<DayMarkEntity>,
     val settlements: List<MonthSettlementEntity>,
+    val adjustments: List<MonthAdjustmentEntity> = emptyList(),
 )
 
 object PreviousMonthBills {
@@ -33,7 +35,7 @@ object PreviousMonthBills {
         val current = date.year * 100 + date.monthValue
         val due = inputs.mapNotNull { i ->
             val p = i.provider.provider
-            val bill = BillCalculator.compute(p, i.provider.rates, i.marks, current, today, i.settlements)
+            val bill = BillCalculator.compute(p, i.provider.rates, i.marks, current, today, i.settlements, i.adjustments)
             if (bill.previousBalancePaise > 0L) DueProvider(p.id, p.name) else null
         }
         if (due.isEmpty()) return null

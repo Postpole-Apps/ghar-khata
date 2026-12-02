@@ -12,4 +12,7 @@ class Converters {
 
     @TypeConverter fun dayStatusToString(v: DayStatus): String = v.name
     @TypeConverter fun stringToDayStatus(v: String): DayStatus = DayStatus.valueOf(v)
+
+    @TypeConverter fun adjustmentKindToString(v: AdjustmentKind): String = v.name
+    @TypeConverter fun stringToAdjustmentKind(v: String): AdjustmentKind = AdjustmentKind.valueOf(v)
 }

@@ -473,4 +473,15 @@
     <string name="household_billtext_grand_due">सभी सेवाएँ, कुल बकाया: %1$s</string>
     <string name="household_bills_empty">उस महीने के लिए भेजने को अभी कुछ नहीं है।</string>
     <string name="billtext_footer_play">https://play.google.com/store/apps/details?id=com.postpole.gharkhata</string>
+    <!-- NEEDS NATIVE REVIEW -->
+    <string name="month_already_given">पहले दी गई राशि</string>
+    <string name="month_already_given_title">पहले दी गई राशि</string>
+    <string name="month_already_given_amount">राशि</string>
+    <string name="month_already_given_note">नोट (वैकल्पिक)</string>
+    <string name="already_given_disclaimer">यह केवल आपके लिए एक रिकॉर्ड है। ऐप से कोई पैसे नहीं जाते।</string>
+    <string name="month_already_given_clear">हटाएँ</string>
+    <string name="month_already_given_clear_title">यह राशि हटाएँ?</string>
+    <string name="month_already_given_clear_message">%2$s में %1$s के लिए पहले दी गई राशि हट जाएगी। बिल फिर पूरी बकाया दिखाएगा। यह केवल आपके लिए एक रिकॉर्ड है। ऐप से कोई पैसे नहीं जाते।</string>
+    <string name="billtext_already_given">पहले दी गई राशि: %1$s</string>
+    <string name="bill_line_already_given">पहले दी गई राशि</string>
 </resources>

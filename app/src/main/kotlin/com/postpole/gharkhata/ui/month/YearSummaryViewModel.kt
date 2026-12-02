@@ -53,15 +53,15 @@ class YearSummaryViewModel internal constructor(
         repository.observeAll().map { all -> all.firstOrNull { it.id == providerId } },
         repository.observeRates(providerId),
         repository.observeMarks(providerId, Long.MIN_VALUE, Long.MAX_VALUE),
-        repository.observeSettlements(providerId),
-    ) { year, provider, rates, marks, settlements ->
+        combine(repository.observeSettlements(providerId), repository.observeAdjustments(providerId)) { s, a -> s to a },
+    ) { year, provider, rates, marks, (settlements, adjustments) ->
         if (provider == null) return@combine YearState(year, loaded = true)
         val startYear = LocalDate.ofEpochDay(provider.startEpochDay).year
         YearState(
             year = year,
             loaded = true,
             provider = provider,
-            summary = YearSummaryBuilder.build(provider, rates, marks, settlements, year, today),
+            summary = YearSummaryBuilder.build(provider, rates, marks, settlements, year, today, adjustments),
             canGoPrevious = year > startYear,
             canGoNext = year < currentYear,
         )

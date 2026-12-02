@@ -8,6 +8,7 @@ import com.postpole.gharkhata.analytics.AnalyticsParams
 import com.postpole.gharkhata.analytics.NoOpAnalytics
 import com.postpole.gharkhata.data.DayMarkEntity
 import com.postpole.gharkhata.data.DayStatus
+import com.postpole.gharkhata.data.MonthAdjustmentEntity
 import com.postpole.gharkhata.data.MonthSettlementEntity
 import com.postpole.gharkhata.data.ProviderEntity
 import com.postpole.gharkhata.data.ProviderRepository
@@ -106,7 +107,8 @@ class ProviderListViewModel @Inject constructor(
                         combine(
                             repository.observeMarks(pr.provider.id, from, today),
                             repository.observeSettlements(pr.provider.id),
-                        ) { marks, settlements -> row(pr, marks, settlements, yearMonth, today) }
+                            repository.observeAdjustments(pr.provider.id),
+                        ) { marks, settlements, adjustments -> row(pr, marks, settlements, adjustments, yearMonth, today) }
                     },
                 ) { it.toList() }
             }
@@ -117,10 +119,11 @@ class ProviderListViewModel @Inject constructor(
         pr: ProviderWithRates,
         marks: List<DayMarkEntity>,
         settlements: List<MonthSettlementEntity>,
+        adjustments: List<MonthAdjustmentEntity>,
         yearMonth: Int,
         today: Long,
     ): ProviderRow {
-        val bill = BillCalculator.compute(pr.provider, pr.rates, marks, yearMonth, today, settlements)
+        val bill = BillCalculator.compute(pr.provider, pr.rates, marks, yearMonth, today, settlements, adjustments)
         val rate = pr.rates.filter { it.effectiveFromEpochDay <= today }.maxByOrNull { it.effectiveFromEpochDay }?.amountPaise
         val current = settlements.firstOrNull { it.yearMonth == yearMonth }
         val netDue = bill.totalPaise + bill.previousBalancePaise - (current?.paidPaise ?: 0L)
@@ -151,9 +154,10 @@ class ProviderListViewModel @Inject constructor(
         val items = repository.observeActiveWithRates().first().map { pr ->
             val marks = repository.observeMarks(pr.provider.id, Long.MIN_VALUE, Long.MAX_VALUE).first()
             val settlements = repository.observeSettlements(pr.provider.id).first()
+            val adjustments = repository.observeAdjustments(pr.provider.id).first()
             HouseholdBillItem(
                 pr.provider,
-                BillCalculator.compute(pr.provider, pr.rates, marks, yearMonth, today, settlements),
+                BillCalculator.compute(pr.provider, pr.rates, marks, yearMonth, today, settlements, adjustments),
                 settlements.firstOrNull { it.yearMonth == yearMonth },
             )
         }

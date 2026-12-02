@@ -13,6 +13,9 @@ enum class BillLineKind {
     /** MONTHLY_FIXED: negative amount for absences beyond the paid-leave allowance. */
     DEDUCTION,
 
+    /** Negative amount: money the household already gave against this month's bill. */
+    ALREADY_GIVEN,
+
     PREVIOUS_BALANCE,
 }
 

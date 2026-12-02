@@ -27,6 +27,8 @@ object AnalyticsEvents {
     /** No params. Copy of the bill text to the clipboard; not a share milestone. */
     const val BILL_COPIED = "bill_copied"
     const val SETTLEMENT_SAVED = "settlement_saved"
+    /** No params. One per save of an "already given" amount that inserts or changes the row (not Clear, not a no-op). */
+    const val ALREADY_GIVEN_SAVED = "already_given_saved"
     const val PROVIDER_CALL_TAPPED = "provider_call_tapped"
     const val PROVIDER_WHATSAPP_TAPPED = "provider_whatsapp_tapped"
 

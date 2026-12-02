@@ -54,4 +54,16 @@ class BillImageRendererTest {
         assertTrue(Color.green(bmp.getPixel(10, 40)) < 100)
         assertTrue(Color.green(bmp.getPixel(10, bmp.height - 2)) > 200)
     }
+
+    @Test fun card_includesAlreadyGivenLine() {
+        val given = com.postpole.gharkhata.data.MonthAdjustmentEntity(
+            providerId = 1, yearMonth = 202610, kind = com.postpole.gharkhata.data.AdjustmentKind.ALREADY_GIVEN,
+            amountPaise = 50_000, recordedOnEpochDay = 0,
+        )
+        val b = BillCalculator.compute(milk, rates, emptyList(), 202610, day(12, 1), emptyList(), listOf(given))
+        val data = builder.build(milk, b, null)
+        assertEquals("Already given", data.lines.last().label)
+        assertEquals("-₹500", data.lines.last().value.replace("−", "-"))
+        assertEquals("₹1,360", data.dueText)
+    }
 }
