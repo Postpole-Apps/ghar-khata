@@ -111,4 +111,11 @@ class BillTextFormatterTest {
         assertEquals("1700.5", plainAmount(170_050))
         assertEquals("1700.05", plainAmount(170_005))
     }
+
+    @Test fun whatsAppChatUrl_hasNoTextQuery() {
+        assertEquals("https://wa.me/919876543210", BillTextFormatter.whatsAppChatUrl("+91 98765-43210"))
+        assertEquals("https://wa.me/919876543210", BillTextFormatter.whatsAppChatUrl("09876543210"))
+        assertEquals("https://wa.me/919876543210", BillTextFormatter.whatsAppChatUrl("9876543210"))
+        assertEquals(null, BillTextFormatter.whatsAppChatUrl("12"))
+    }
 }

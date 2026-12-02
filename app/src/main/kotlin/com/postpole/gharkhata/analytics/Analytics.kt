@@ -24,6 +24,7 @@ object AnalyticsEvents {
     const val BILL_SHARED = "bill_shared"
     const val SETTLEMENT_SAVED = "settlement_saved"
     const val PROVIDER_CALL_TAPPED = "provider_call_tapped"
+    const val PROVIDER_WHATSAPP_TAPPED = "provider_whatsapp_tapped"
 
     // Automatic Pro prompts. Enum-only params: trigger, surface, method.
     const val PRO_PROMPT_SHOWN = "pro_prompt_shown"

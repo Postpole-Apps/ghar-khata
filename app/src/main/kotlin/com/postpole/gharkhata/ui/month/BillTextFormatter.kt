@@ -120,6 +120,9 @@ class BillTextFormatter(private val strings: StringSource, private val locale: L
             }
         }
 
+        /** `https://wa.me/<digits>` (a plain chat, no text); null when [phone] is unusable. */
+        fun whatsAppChatUrl(phone: String?): String? = whatsAppNumber(phone)?.let { "https://wa.me/$it" }
+
         /** `https://wa.me/<digits>?text=<encoded>`; null when [phone] is unusable. */
         fun whatsAppUrl(phone: String?, text: String): String? {
             val number = whatsAppNumber(phone) ?: return null

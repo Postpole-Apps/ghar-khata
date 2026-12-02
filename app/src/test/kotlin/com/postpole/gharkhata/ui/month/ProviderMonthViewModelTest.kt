@@ -266,6 +266,16 @@ class ProviderMonthViewModelTest {
         assertEquals(1.0, s.paidLeavesUsed, 0.0)
     }
 
+    @Test fun onWhatsAppTapped_logsProviderWhatsappTapped_withProviderTypeOnly() = runTest {
+        val p = milk()
+        db.providers.upsert(p.copy(phone = "+91 98765-43210"))
+        val v = vm(db.providers.getById(p.id)!!, 202611)
+        v.onWhatsAppTapped()
+        val logged = analytics.params.filter { it.first == AnalyticsEvents.PROVIDER_WHATSAPP_TAPPED }
+        assertEquals(1, logged.size)
+        assertEquals(mapOf<String, Any>("provider_type" to ProviderType.MILK.name), logged.single().second)
+    }
+
     @Test fun onCallTapped_logsProviderCallTapped_withProviderTypeOnly() = runTest {
         val p = milk()
         db.providers.upsert(p.copy(phone = "+91 98765-43210"))
