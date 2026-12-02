@@ -31,6 +31,11 @@
     <string name="settings_privacy_options_hint">Change your ad and data consent choices</string>
     <string name="settings_feedback">Send feedback</string>
     <string name="settings_feedback_subject">%1$s feedback</string>
+    <string name="settings_share_app">Share Ghar Khata</string>
+    <string name="settings_share_app_sub">Send the Play Store link</string>
+    <string name="settings_share_app_chooser">Share Ghar Khata</string>
+    <string name="settings_share_app_text">Ghar Khata — mark milk, maid and newspaper days and get the monthly bill in one tap. Your data stays on your device.\nhttps://play.google.com/store/apps/details?id=com.postpole.gharkhata</string>
+    <string name="settings_share_app_failed">Couldn\'t open the share option.</string>
     <string name="backup_export_json">Back up to file</string>
     <string name="backup_export_json_hint">Saves all your data as a JSON file you choose</string>
     <string name="backup_import_json">Restore from backup file</string>

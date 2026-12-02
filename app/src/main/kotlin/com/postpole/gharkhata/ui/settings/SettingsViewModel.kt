@@ -89,6 +89,9 @@ class SettingsViewModel @Inject constructor(
     /** Returns true when [chosen] is a real change (and logs it); see [logLanguageChange]. */
     fun onLanguageChosen(current: AppLanguage, chosen: AppLanguage): Boolean = logLanguageChange(analytics, current, chosen)
 
+    /** Logs [AnalyticsEvents.APP_SHARED] (no params); call only after the chooser launched. */
+    fun onAppShared() = analytics.logEvent(AnalyticsEvents.APP_SHARED, emptyMap())
+
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { settings.setThemeMode(mode) }
     }
