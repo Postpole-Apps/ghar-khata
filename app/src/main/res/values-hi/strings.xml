@@ -491,4 +491,15 @@
     <string name="month_already_given_clear_message">%2$s में %1$s के लिए पहले दी गई राशि हट जाएगी। बिल फिर पूरी बकाया दिखाएगा। यह केवल आपके लिए एक रिकॉर्ड है। ऐप से कोई पैसे नहीं जाते।</string>
     <string name="billtext_already_given">पहले दी गई राशि: %1$s</string>
     <string name="bill_line_already_given">पहले दी गई राशि</string>
+    <!-- NEEDS NATIVE REVIEW -->
+    <string name="bill_compare_title">पिछले महीने से तुलना</string>
+    <string name="bill_compare_more">%2$s से %1$s अधिक</string>
+    <string name="bill_compare_less">%2$s से %1$s कम</string>
+    <string name="bill_compare_same">%1$s जितना ही</string>
+    <string name="bill_compare_reason_qty_up">%1$s अधिक %2$s</string>
+    <string name="bill_compare_reason_qty_down">%1$s कम %2$s</string>
+    <string name="bill_compare_reason_absences_up">%1$s अधिक अनुपस्थिति</string>
+    <string name="bill_compare_reason_absences_down">%1$s कम अनुपस्थिति</string>
+    <string name="bill_compare_reason_rate">दर बदली</string>
+    <string name="bill_compare_cd">%1$s से तुलना: %2$s</string>
 </resources>

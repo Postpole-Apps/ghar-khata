@@ -17,6 +17,7 @@ import com.postpole.gharkhata.data.ProviderRepository
 import com.postpole.gharkhata.domain.BillCalculator
 import com.postpole.gharkhata.domain.BillLineKind
 import com.postpole.gharkhata.domain.MonthBill
+import com.postpole.gharkhata.domain.MonthComparison
 import com.postpole.gharkhata.domain.Schedule
 import com.postpole.gharkhata.domain.usualQty
 import com.postpole.gharkhata.pro.NoProPrompts
@@ -37,6 +38,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 enum class DayCellKind { BEFORE_START, FUTURE, UNSCHEDULED, PRESENT, ABSENT, HALF, CHANGED, EXTRA }
@@ -76,6 +78,8 @@ data class MonthState(
     val canGoNext: Boolean = false,
     /** Rate or salary in force today, for the header subtitle. Null before any rate exists. */
     val ratePaise: Long? = null,
+    /** This month's attendance total against last calendar month's; null hides the Bill preview card. */
+    val comparison: MonthComparison? = null,
 ) {
     /** A past month ([canGoNext] means it is before the current one) in which the user marked a day. */
     val isClosedWithMarks: Boolean
@@ -165,6 +169,12 @@ class ProviderMonthViewModel internal constructor(
         val inRange = cells.filter { it.epochDay >= provider.startEpochDay && it.epochDay <= todayEpochDay }
         val counted = inRange.filter { it.scheduled || it.mark != null }
         val startMonth = YearMonth.from(LocalDate.ofEpochDay(provider.startEpochDay))
+        val lastMonth = month.minusMonths(1)
+        // Full last month against month-to-date this month; computed from the marks already in memory.
+        val comparison = if (lastMonth < startMonth) null else MonthComparison.compute(
+            provider, bill,
+            BillCalculator.compute(provider, rates, marks, lastMonth.year * 100 + lastMonth.monthValue, todayEpochDay, settlements, adjustments),
+        )
         return MonthState(
             yearMonth = ym,
             todayEpochDay = todayEpochDay,
@@ -184,6 +194,7 @@ class ProviderMonthViewModel internal constructor(
             canGoNext = ym < currentMonth,
             ratePaise = rates.filter { it.effectiveFromEpochDay <= todayEpochDay }
                 .maxByOrNull { it.effectiveFromEpochDay }?.amountPaise,
+            comparison = comparison,
         )
     }
 
@@ -322,10 +333,24 @@ class ProviderMonthViewModel internal constructor(
         viewModelScope.launch { prompts.recordBillMilestone() }
     }
 
+    /**
+     * Bill preview showed a non-null comparison card. Records one bill milestone per process, the first time
+     * only. No Pro sheet or `reserve` here: the Month screen's policy owns the automatic sheet.
+     */
+    fun onComparisonShown() {
+        if (!comparisonMilestoneRecorded.compareAndSet(false, true)) return
+        viewModelScope.launch { prompts.recordBillMilestone() }
+    }
+
     /** Copy to clipboard: not a share, so no BILL_SHARED and no milestone. */
     fun onCopied() = analytics.logEvent(AnalyticsEvents.BILL_COPIED)
 
     companion object {
+        private val comparisonMilestoneRecorded = AtomicBoolean(false)
+
+        /** Tests only: forget that this process already recorded the comparison milestone. */
+        internal fun resetComparisonMilestoneForTest() = comparisonMilestoneRecorded.set(false)
+
         /** What a day looks like in the calendar grid. */
         fun cellFor(p: ProviderEntity, epochDay: Long, mark: DayMarkEntity?, today: Long): DayCell {
             val scheduled = TodayViewModel.isScheduledOn(p, epochDay)
