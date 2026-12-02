@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,6 +31,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CurrencyRupee
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -39,6 +42,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -48,6 +52,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,15 +77,19 @@ import com.postpole.gharkhata.R
 import com.postpole.gharkhata.data.BillingMode
 import com.postpole.gharkhata.data.ProviderType
 import com.postpole.gharkhata.domain.Money
+import com.postpole.gharkhata.domain.RateHistoryRow
+import com.postpole.gharkhata.domain.RateStatus
 import com.postpole.gharkhata.domain.Schedule
 import com.postpole.gharkhata.ui.pro.ProReason
 import com.postpole.gharkhata.ui.pro.ProSheet
 import com.postpole.gharkhata.ui.theme.GharNumerals
+import com.postpole.gharkhata.ui.theme.GharShapes
 import com.postpole.gharkhata.ui.theme.GharShapesExtra
 import com.postpole.gharkhata.ui.theme.gharColors
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 @StringRes
 internal fun ProviderType.labelRes(): Int = when (this) {
@@ -116,6 +125,7 @@ fun ProviderEditScreen(onBack: () -> Unit, onDeleted: () -> Unit = onBack, viewM
     val form by viewModel.form.collectAsStateWithLifecycle()
     val errors by viewModel.errors.collectAsStateWithLifecycle()
     val archived by viewModel.archived.collectAsStateWithLifecycle()
+    val rateHistory by viewModel.rateHistory.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
     var showProSheet by remember { mutableStateOf(false) }
@@ -151,6 +161,8 @@ fun ProviderEditScreen(onBack: () -> Unit, onDeleted: () -> Unit = onBack, viewM
         onPickStart = { showStartPicker = true },
         onArchive = { confirmArchive = true },
         onDelete = { confirmDelete = true },
+        rateHistory = rateHistory,
+        onRemoveRate = { id -> scope.launch { viewModel.removeRate(id) } },
         onRestore = {
             scope.launch {
                 when (viewModel.unarchive()) {
@@ -250,6 +262,8 @@ internal fun ProviderEditContent(
     onArchive: () -> Unit,
     onDelete: () -> Unit,
     onRestore: () -> Unit = {},
+    rateHistory: List<RateHistoryRow> = emptyList(),
+    onRemoveRate: (Long) -> Unit = {},
 ) {
     val gk = MaterialTheme.gharColors
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).statusBarsPadding()) {
@@ -390,6 +404,15 @@ internal fun ProviderEditContent(
                 error = if (FormError.RATE_INVALID in errors) stringResource(R.string.provider_rate_invalid) else null,
             )
 
+            if (!isNew) {
+                RateHistorySection(
+                    rows = rateHistory,
+                    monthly = monthly,
+                    unitLabel = form.unitLabel.trim(),
+                    onRemove = onRemoveRate,
+                )
+            }
+
             if (form.billingMode != BillingMode.PER_UNIT) {
                 StepperField(
                     label = stringResource(R.string.provider_paid_leaves),
@@ -513,6 +536,127 @@ private fun RateField(label: String, value: String, onValueChange: (String) -> U
             )
         }
         if (error != null) Text(error, style = MaterialTheme.typography.bodySmall, color = cs.error)
+    }
+}
+
+private val HISTORY_DATE_FORMAT: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+private fun historyDate(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).format(HISTORY_DATE_FORMAT)
+
+/** "Rate history": shown only with 2+ rates. Each row but the earliest can be removed after a confirm dialog. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun RateHistorySection(
+    rows: List<RateHistoryRow>,
+    monthly: Boolean,
+    unitLabel: String,
+    onRemove: (Long) -> Unit,
+) {
+    if (rows.size < 2) return
+    val cs = MaterialTheme.colorScheme
+    var confirmId by rememberSaveable { mutableStateOf<Long?>(null) }
+    SectionLabel(if (monthly) R.string.rate_history_title_salary else R.string.rate_history_title)
+    Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(cs.surfaceContainerHigh)) {
+        rows.forEach { row ->
+            val date = historyDate(row.effectiveFromEpochDay)
+            val from = stringResource(R.string.rate_history_row_from, date)
+            val amount = if (monthly) {
+                stringResource(R.string.providers_rate_monthly, Money.format(row.amountPaise))
+            } else {
+                stringResource(R.string.providers_rate_per_unit, Money.format(row.amountPaise), unitLabel)
+            }
+            val statusText = when (row.status) {
+                RateStatus.CURRENT -> stringResource(R.string.rate_history_current)
+                RateStatus.SCHEDULED -> stringResource(R.string.rate_history_scheduled)
+                RateStatus.PAST -> null
+            }
+            val removeCd = stringResource(R.string.rate_history_remove_cd, date)
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(
+                    Modifier.weight(1f).semantics(mergeDescendants = true) {},
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(from, style = MaterialTheme.typography.bodyLarge, color = cs.onSurface, maxLines = 2)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(amount, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+                        if (statusText != null) {
+                            val current = row.status == RateStatus.CURRENT
+                            Surface(
+                                shape = CircleShape,
+                                color = if (current) cs.primaryContainer else cs.tertiaryContainer,
+                                contentColor = if (current) cs.onPrimaryContainer else cs.onTertiaryContainer,
+                            ) {
+                                Text(
+                                    statusText,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+                if (row.removable) {
+                    IconButton(onClick = { confirmId = row.id }, modifier = Modifier.size(48.dp).semantics { contentDescription = removeCd }) {
+                        Icon(Icons.Outlined.Delete, contentDescription = null, tint = cs.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+    }
+    Text(
+        stringResource(R.string.rate_history_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = cs.onSurfaceVariant,
+    )
+
+    val target = confirmId?.let { id -> rows.firstOrNull { it.id == id } }
+    if (confirmId != null && (target == null || !target.removable)) confirmId = null
+    if (target != null) {
+        val gk = MaterialTheme.gharColors
+        val previous = target.previousAmountPaise?.let { Money.format(it) }.orEmpty()
+        AlertDialog(
+            onDismissRequest = { confirmId = null },
+            containerColor = cs.surfaceContainerHigh,
+            title = { Text(stringResource(R.string.rate_history_remove_title)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        stringResource(R.string.rate_history_remove_message, historyDate(target.effectiveFromEpochDay), previous),
+                    )
+                    if (target.affectsSettledMonth) {
+                        Surface(color = gk.saffronContainer, shape = GharShapes.medium) {
+                            Text(
+                                stringResource(R.string.rate_history_remove_settled),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = gk.onSaffronContainer,
+                                modifier = Modifier.padding(12.dp),
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val id = target.id
+                        confirmId = null
+                        onRemove(id)
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text(stringResource(R.string.rate_history_remove_action), color = cs.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmId = null }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
     }
 }
 

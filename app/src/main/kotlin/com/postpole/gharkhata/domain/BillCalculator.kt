@@ -98,7 +98,9 @@ object BillCalculator {
 
         var d = start
         while (d <= end) {
-            val rate = sortedRates.lastOrNull { it.effectiveFromEpochDay <= d }?.amountPaise ?: 0L
+            val rate = sortedRates.lastOrNull { it.effectiveFromEpochDay <= d }?.amountPaise
+                ?: sortedRates.firstOrNull()?.amountPaise
+                ?: 0L
             var seg = segs.lastOrNull()
             if (seg == null || seg.rate != rate) {
                 seg = Seg(rate, d)
