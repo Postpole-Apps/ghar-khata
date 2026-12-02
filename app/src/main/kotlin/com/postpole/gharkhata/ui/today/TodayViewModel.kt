@@ -197,6 +197,7 @@ class TodayViewModel internal constructor(
         if (epochDay <= todayEpochDay && epochDay != selected.value) {
             _pendingUndo.value = null
             _pendingAwayUndo.value = emptyList()
+            _pendingUsualUndo.value = emptyList()
             selected.value = epochDay
         }
     }
@@ -230,6 +231,43 @@ class TodayViewModel internal constructor(
         _pendingAwayUndo.value = emptyList()
     }
 
+    private val _pendingUsualUndo = MutableStateFlow<List<DayMarkEntity>>(emptyList())
+
+    /** The stored marks the last "Mark all as usual" cleared, so Undo can put each back exactly. */
+    val pendingUsualUndo: StateFlow<List<DayMarkEntity>> = _pendingUsualUndo
+
+    /** The "back to usual" snackbar timed out or was dismissed. */
+    fun clearUsualUndo() {
+        _pendingUsualUndo.value = emptyList()
+    }
+
+    /** Clears every stored mark on the selected day (no new rows) and offers one Undo for the batch. */
+    fun markAllUsual() {
+        val day = selected.value
+        viewModelScope.launch {
+            val previous = repository.observeMarksForDay(day).first()
+            if (previous.isEmpty()) return@launch
+            repository.clearMarks(previous.map { it.providerId to day })
+            if (selected.value == day) {
+                _pendingUndo.value = null
+                _pendingAwayUndo.value = emptyList()
+                _pendingUsualUndo.value = previous
+            }
+            analytics.logEvent(AnalyticsEvents.TODAY_MARKED_ALL_USUAL)
+        }
+    }
+
+    /** Puts back every mark the last "Mark all as usual" cleared. */
+    fun undoAllUsual() {
+        val marks = _pendingUsualUndo.value
+        if (marks.isEmpty()) return
+        _pendingUsualUndo.value = emptyList()
+        viewModelScope.launch {
+            marks.forEach { repository.setMark(it) }
+            analytics.logEvent(AnalyticsEvents.DAY_MARK_UNDONE, mapOf(AnalyticsParams.STATUS to UNDO_DEFAULT))
+        }
+    }
+
     /** What "I was away" would write for [providerIds] over [fromDay]..[toDay], without writing anything. */
     suspend fun previewAway(fromDay: Long, toDay: Long, providerIds: Set<Long>): AwayPreview {
         val ready = when (val plan = planAway(fromDay, toDay, providerIds)) {
@@ -249,6 +287,7 @@ class TodayViewModel internal constructor(
             val inserted = repository.markAway(plan.marks)
             if (inserted.isEmpty()) return@launch
             _pendingUndo.value = null
+            _pendingUsualUndo.value = emptyList()
             _pendingAwayUndo.value = inserted.map { it.providerId to it.epochDay }
             analytics.logEvent(
                 AnalyticsEvents.AWAY_DAYS_MARKED,
@@ -340,6 +379,7 @@ class TodayViewModel internal constructor(
     private fun publishUndo(undo: UndoableMark) {
         if (selected.value == undo.epochDay) {
             _pendingAwayUndo.value = emptyList()
+            _pendingUsualUndo.value = emptyList()
             _pendingUndo.value = undo
         }
     }

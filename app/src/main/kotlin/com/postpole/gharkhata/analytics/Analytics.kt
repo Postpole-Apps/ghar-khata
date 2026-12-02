@@ -21,6 +21,8 @@ object AnalyticsEvents {
     const val AWAY_DAYS_MARKED = "away_days_marked"
     /** No params. One per undo of "I was away". */
     const val AWAY_DAYS_UNDONE = "away_days_undone"
+    /** No params. One per "Mark all as usual" that cleared at least one mark. */
+    const val TODAY_MARKED_ALL_USUAL = "today_marked_all_usual"
     const val BILL_SHARED = "bill_shared"
     /** No params. Copy of the bill text to the clipboard; not a share milestone. */
     const val BILL_COPIED = "bill_copied"
