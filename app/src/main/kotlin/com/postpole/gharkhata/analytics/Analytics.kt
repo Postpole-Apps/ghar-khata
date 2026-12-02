@@ -11,6 +11,8 @@ object AnalyticsEvents {
     const val PURCHASE_RESTORED = "purchase_restored"
     const val BACKUP_EXPORTED = "backup_exported"
     const val BACKUP_IMPORTED = "backup_imported"
+    /** Param: reason (enum only). One per rejected restore; never message text, names, sizes or counts. */
+    const val BACKUP_IMPORT_REJECTED = "backup_import_rejected"
     const val PROVIDER_ADDED = "provider_added"
     const val PROVIDER_LIMIT_REACHED = "provider_limit_reached"
     /** No params. Fires on Save only, and only when the order actually changed. */

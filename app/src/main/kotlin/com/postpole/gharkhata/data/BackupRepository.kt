@@ -4,13 +4,27 @@ import androidx.room.withTransaction
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.OutputStream
+import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** The backup file is not valid, or was written by a newer app version. */
-class InvalidBackupException(message: String, cause: Throwable? = null) : Exception(message, cause)
+/** Why a backup file was rejected; [analytics] is the enum-only value logged with `backup_import_rejected`. */
+enum class BackupRejectReason(val analytics: String) {
+    NOT_BACKUP("not_backup"),
+    NEWER_VERSION("newer_version"),
+    INVALID_DATA("invalid_data"),
+    TOO_LARGE("too_large"),
+}
+
+/** The backup file is not valid, is too large, or was written by a newer app version. */
+class InvalidBackupException(
+    message: String,
+    cause: Throwable? = null,
+    val reason: BackupRejectReason = BackupRejectReason.INVALID_DATA,
+) : Exception(message, cause)
 
 /** Everything a backup file contains. */
 internal data class BackupData(
@@ -67,7 +81,7 @@ class BackupRepository @Inject constructor(
      * validated first, so an invalid file leaves existing data untouched. Returns the provider count.
      */
     suspend fun importJson(input: InputStream): Int {
-        val data = parse(input.readBytes().toString(Charsets.UTF_8))
+        val data = parse(readBounded(input).toString(Charsets.UTF_8))
         db.withTransaction {
             // Deleting providers cascades to rates, marks and settlements.
             db.providerDao().deleteAll()
@@ -102,18 +116,100 @@ class BackupRepository @Inject constructor(
         return data.providers.size
     }
 
+    /** Reads at most [MAX_BYTES]; a longer stream is rejected before any parsing. */
+    private fun readBounded(input: InputStream): ByteArray {
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(8 * 1024)
+        var total = 0L
+        while (true) {
+            val n = input.read(buffer)
+            if (n < 0) break
+            total += n
+            if (total > MAX_BYTES) {
+                throw InvalidBackupException("Backup file is too large", reason = BackupRejectReason.TOO_LARGE)
+            }
+            out.write(buffer, 0, n)
+        }
+        return out.toByteArray()
+    }
+
+    private fun invalid(message: String): Nothing = throw InvalidBackupException(message)
+
+    private fun checkDay(day: Long, what: String) {
+        if (day !in MIN_EPOCH_DAY..MAX_EPOCH_DAY) invalid("$what out of range")
+    }
+
+    private fun checkYearMonth(yearMonth: Int, what: String) {
+        if (yearMonth / 100 !in MIN_YEAR..MAX_YEAR || yearMonth % 100 !in 1..12) invalid("$what has an invalid month")
+    }
+
+    private fun checkQty(qty: Double, what: String, min: Double) {
+        if (!qty.isFinite() || qty < min || qty > MAX_QTY) invalid("$what out of range")
+    }
+
+    private fun ProviderEntity.validated(): ProviderEntity {
+        if (id < 1) invalid("Provider id must be positive")
+        checkQty(defaultQty, "Default quantity", Double.MIN_VALUE)
+        weekendQty?.let { checkQty(it, "Weekend quantity", Double.MIN_VALUE) }
+        if (scheduleMask !in 0..127) invalid("Invalid schedule")
+        if (paidLeavesPerMonth !in 0..MAX_PAID_LEAVES) invalid("Invalid paid leaves")
+        checkDay(startEpochDay, "Start date")
+        archivedOnEpochDay?.let { checkDay(it, "Archived date") }
+        if (createdAt < 0) invalid("Invalid creation time")
+        return this
+    }
+
+    private fun RateChangeEntity.validated(): RateChangeEntity {
+        if (id < 1) invalid("Rate id must be positive")
+        checkDay(effectiveFromEpochDay, "Rate date")
+        if (amountPaise !in 0..MAX_PAISE) invalid("Rate amount out of range")
+        return this
+    }
+
+    private fun DayMarkEntity.validated(): DayMarkEntity {
+        checkDay(epochDay, "Day mark date")
+        qty?.let { checkQty(it, "Day mark quantity", 0.0) }
+        if (updatedAt < 0) invalid("Invalid update time")
+        return this
+    }
+
+    private fun MonthSettlementEntity.validated(): MonthSettlementEntity {
+        checkYearMonth(yearMonth, "Settlement")
+        if (billedPaise !in -MAX_PAISE..MAX_PAISE) invalid("Billed amount out of range")
+        if (paidPaise !in 0..MAX_PAISE) invalid("Paid amount out of range")
+        checkDay(paidOnEpochDay, "Paid date")
+        return this
+    }
+
+    private fun MonthAdjustmentEntity.validated(): MonthAdjustmentEntity {
+        if (id < 1) invalid("Adjustment id must be positive")
+        checkYearMonth(yearMonth, "Adjustment")
+        if (amountPaise !in 1..MAX_PAISE) invalid("Adjustment amount out of range")
+        checkDay(recordedOnEpochDay, "Adjustment date")
+        return this
+    }
+
     internal fun parse(text: String): BackupData {
         try {
-            val root = JSONObject(text)
-            if (root.optString("format") != FORMAT_NAME) throw InvalidBackupException("Not a backup file")
+            val root = try {
+                JSONObject(text)
+            } catch (e: StackOverflowError) {
+                throw InvalidBackupException("Malformed backup file", e)
+            }
+            if (root.optString("format") != FORMAT_NAME) {
+                throw InvalidBackupException("Not a backup file", reason = BackupRejectReason.NOT_BACKUP)
+            }
             val version = root.getInt("version")
-            if (version < MIN_READABLE_VERSION || version > FORMAT_VERSION) throw InvalidBackupException("Unsupported backup version $version")
+            if (version > FORMAT_VERSION) {
+                throw InvalidBackupException("Backup version $version is newer", reason = BackupRejectReason.NEWER_VERSION)
+            }
+            if (version < MIN_READABLE_VERSION) throw InvalidBackupException("Unsupported backup version $version")
 
-            val providers = root.getJSONArray("providers").map { it.toProvider() }
+            val providers = root.getJSONArray("providers").map { it.toProvider().validated() }
             val providerIds = HashSet<Long>()
             providers.forEach { if (!providerIds.add(it.id)) throw InvalidBackupException("Duplicate provider id ${it.id}") }
 
-            val rates = root.getJSONArray("rate_changes").map { it.toRate() }
+            val rates = root.getJSONArray("rate_changes").map { it.toRate().validated() }
             val rateIds = HashSet<Long>()
             val rateKeys = HashSet<Pair<Long, Long>>()
             rates.forEach {
@@ -124,14 +220,14 @@ class BackupRepository @Inject constructor(
                 if (it.providerId !in providerIds) throw InvalidBackupException("Rate for unknown provider ${it.providerId}")
             }
 
-            val marks = root.getJSONArray("day_marks").map { it.toMark() }
+            val marks = root.getJSONArray("day_marks").map { it.toMark().validated() }
             val markKeys = HashSet<Pair<Long, Long>>()
             marks.forEach {
                 if (!markKeys.add(it.providerId to it.epochDay)) throw InvalidBackupException("Duplicate day mark")
                 if (it.providerId !in providerIds) throw InvalidBackupException("Mark for unknown provider ${it.providerId}")
             }
 
-            val settlements = root.getJSONArray("month_settlements").map { it.toSettlement() }
+            val settlements = root.getJSONArray("month_settlements").map { it.toSettlement().validated() }
             val settlementKeys = HashSet<Pair<Long, Int>>()
             settlements.forEach {
                 if (!settlementKeys.add(it.providerId to it.yearMonth)) throw InvalidBackupException("Duplicate settlement")
@@ -139,7 +235,7 @@ class BackupRepository @Inject constructor(
                     throw InvalidBackupException("Settlement for unknown provider ${it.providerId}")
                 }
             }
-            val adjustments = (root.optJSONArray("month_adjustments") ?: JSONArray()).map { it.toAdjustment() }
+            val adjustments = (root.optJSONArray("month_adjustments") ?: JSONArray()).map { it.toAdjustment().validated() }
             val adjustmentIds = HashSet<Long>()
             val adjustmentKeys = HashSet<Triple<Long, Int, AdjustmentKind>>()
             adjustments.forEach {
@@ -273,5 +369,29 @@ class BackupRepository @Inject constructor(
         const val FORMAT_NAME = "postpole-backup"
         const val FORMAT_VERSION = 4
         private const val MIN_READABLE_VERSION = 2
+
+        /** Largest backup file read (20 MiB); about ten times a heavy household's file. */
+        const val MAX_BYTES = 20 * 1024 * 1024
+
+        /** Earliest date the date pickers allow (their default year range is 1900..2100). */
+        val MIN_EPOCH_DAY = LocalDate.of(1900, 1, 1).toEpochDay()
+
+        /** Latest date the date pickers allow. */
+        val MAX_EPOCH_DAY = LocalDate.of(2100, 12, 31).toEpochDay()
+
+        /** Earliest year of a settlement or adjustment month. */
+        const val MIN_YEAR = 1900
+
+        /** Latest year of a settlement or adjustment month. */
+        const val MAX_YEAR = 2100
+
+        /** ₹10 billion; keeps qty × rate × 31 days far below Long.MAX. */
+        const val MAX_PAISE = 1_000_000_000_000L
+
+        /** Largest quantity per day. */
+        const val MAX_QTY = 10_000.0
+
+        /** A month has at most 31 days, so no more paid leaves. */
+        const val MAX_PAID_LEAVES = 31
     }
 }

@@ -49,6 +49,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.postpole.gharkhata.BuildConfig
 import com.postpole.gharkhata.R
+import com.postpole.gharkhata.data.BackupRejectReason
 import com.postpole.gharkhata.data.ThemeMode
 import com.postpole.gharkhata.ui.pro.ProBadge
 import com.postpole.gharkhata.ui.pro.ProReason
@@ -694,13 +695,22 @@ private fun Context.openLink(intent: Intent) {
     }
 }
 
+/** The snackbar text for each reason a restore can be rejected. */
+@androidx.annotation.StringRes
+internal fun importRejectedMessageRes(reason: BackupRejectReason): Int = when (reason) {
+    BackupRejectReason.NOT_BACKUP -> R.string.backup_import_invalid
+    BackupRejectReason.NEWER_VERSION -> R.string.backup_import_newer
+    BackupRejectReason.INVALID_DATA -> R.string.backup_import_corrupt
+    BackupRejectReason.TOO_LARGE -> R.string.backup_import_too_large
+}
+
 /** Resolves [SettingsEvent]s to localized text. */
 @Composable
 private fun rememberEventMessages(): (SettingsEvent) -> String {
     val exported = stringResource(R.string.backup_exported_generic)
     val exportFailed = stringResource(R.string.backup_export_failed)
     val imported = stringResource(R.string.backup_imported_generic)
-    val importInvalid = stringResource(R.string.backup_import_invalid)
+    val rejected = BackupRejectReason.entries.associateWith { stringResource(importRejectedMessageRes(it)) }
     val importFailed = stringResource(R.string.backup_import_failed)
     val restoreChecked = stringResource(R.string.restore_checked)
     val restoreFailed = stringResource(R.string.restore_failed)
@@ -709,7 +719,7 @@ private fun rememberEventMessages(): (SettingsEvent) -> String {
             is SettingsEvent.Exported -> exported
             SettingsEvent.ExportFailed -> exportFailed
             is SettingsEvent.Imported -> imported
-            SettingsEvent.ImportInvalid -> importInvalid
+            is SettingsEvent.ImportRejected -> rejected.getValue(event.reason)
             SettingsEvent.ImportFailed -> importFailed
             SettingsEvent.RestoreChecked -> restoreChecked
             SettingsEvent.RestoreFailed -> restoreFailed

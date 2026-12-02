@@ -11,6 +11,7 @@ import com.postpole.gharkhata.analytics.AnalyticsEvents
 import com.postpole.gharkhata.analytics.AnalyticsParams
 import com.postpole.gharkhata.billing.BillingRepository
 import com.postpole.gharkhata.billing.Product
+import com.postpole.gharkhata.data.BackupRejectReason
 import com.postpole.gharkhata.data.BackupRepository
 import com.postpole.gharkhata.data.InvalidBackupException
 import com.postpole.gharkhata.data.SettingsRepository
@@ -33,7 +34,7 @@ sealed interface SettingsEvent {
     data class Exported(val count: Int) : SettingsEvent
     data object ExportFailed : SettingsEvent
     data class Imported(val count: Int) : SettingsEvent
-    data object ImportInvalid : SettingsEvent
+    data class ImportRejected(val reason: BackupRejectReason) : SettingsEvent
     data object ImportFailed : SettingsEvent
     data object RestoreChecked : SettingsEvent
     data object RestoreFailed : SettingsEvent
@@ -165,7 +166,8 @@ class SettingsViewModel @Inject constructor(
                 throw e
             } catch (e: InvalidBackupException) {
                 // User picked a wrong/newer file: expected, not a crash-worthy event.
-                _events.trySend(SettingsEvent.ImportInvalid)
+                logImportRejected(analytics, e.reason)
+                _events.trySend(SettingsEvent.ImportRejected(e.reason))
             } catch (e: Exception) {
                 analytics.recordNonFatal(BackupException("Import failed", e))
                 _events.trySend(SettingsEvent.ImportFailed)
@@ -185,4 +187,9 @@ internal fun logLanguageChange(analytics: Analytics, current: AppLanguage, chose
         mapOf(AnalyticsParams.LANGUAGE to chosen.analyticsValue),
     )
     return true
+}
+
+/** Logs one enum-only `backup_import_rejected` per rejected restore. */
+internal fun logImportRejected(analytics: Analytics, reason: BackupRejectReason) {
+    analytics.logEvent(AnalyticsEvents.BACKUP_IMPORT_REJECTED, mapOf(AnalyticsParams.REASON to reason.analytics))
 }
