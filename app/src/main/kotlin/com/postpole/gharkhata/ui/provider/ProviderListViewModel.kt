@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.postpole.gharkhata.analytics.Analytics
 import com.postpole.gharkhata.analytics.AnalyticsEvents
+import com.postpole.gharkhata.analytics.AnalyticsParams
 import com.postpole.gharkhata.analytics.NoOpAnalytics
 import com.postpole.gharkhata.data.DayMarkEntity
 import com.postpole.gharkhata.data.DayStatus
@@ -12,7 +13,10 @@ import com.postpole.gharkhata.data.ProviderEntity
 import com.postpole.gharkhata.data.ProviderRepository
 import com.postpole.gharkhata.data.ProviderWithRates
 import com.postpole.gharkhata.domain.BillCalculator
+import com.postpole.gharkhata.domain.PreviousMonthBills
 import com.postpole.gharkhata.domain.Schedule
+import com.postpole.gharkhata.ui.month.HouseholdBillItem
+import com.postpole.gharkhata.ui.month.HouseholdBillTextFormatter
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import com.postpole.gharkhata.pro.NoProPrompts
@@ -32,6 +36,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import java.time.LocalDate
+import java.time.YearMonth
 import javax.inject.Inject
 
 /** One cell of the per-provider 30-day delivery strip. */
@@ -137,6 +142,30 @@ class ProviderListViewModel @Inject constructor(
     ) { active, archived, isPro -> ProviderListState(active, archived, isPro, loaded = true) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProviderListState())
 
+    /**
+     * The text of every active provider's bill for [yearMonth] (yyyymm), or null when there is nothing to
+     * share (the screen then shows a Toast). Archived providers are not included.
+     */
+    suspend fun buildShareText(yearMonth: Int, formatter: HouseholdBillTextFormatter): String? {
+        val today = LocalDate.now().toEpochDay()
+        val items = repository.observeActiveWithRates().first().map { pr ->
+            val marks = repository.observeMarks(pr.provider.id, Long.MIN_VALUE, Long.MAX_VALUE).first()
+            val settlements = repository.observeSettlements(pr.provider.id).first()
+            HouseholdBillItem(
+                pr.provider,
+                BillCalculator.compute(pr.provider, pr.rates, marks, yearMonth, today, settlements),
+                settlements.firstOrNull { it.yearMonth == yearMonth },
+            )
+        }
+        return formatter.format(yearMonth, items)
+    }
+
+    /** The share sheet was launched: one `bill_shared` (format=text_all, no names or amounts) and one milestone. */
+    fun onBillsShared() {
+        analytics.logEvent(AnalyticsEvents.BILL_SHARED, mapOf(AnalyticsParams.FORMAT to "text_all"))
+        viewModelScope.launch { prompts.recordBillMilestone() }
+    }
+
     /** Play Billing price for the card; null until loaded. */
     val price: StateFlow<String?> = prompts.price
 
@@ -179,6 +208,16 @@ class ProviderListViewModel @Inject constructor(
     }
 
     companion object {
+        /** yyyymm of the month the share sheet starts on: last month on days 1–5, else this month. */
+        fun defaultShareYearMonth(today: LocalDate): Int {
+            val ym = if (today.dayOfMonth in PreviousMonthBills.WINDOW_DAYS) YearMonth.from(today).minusMonths(1) else YearMonth.from(today)
+            return ym.year * 100 + ym.monthValue
+        }
+
+        /** yyyymm of the calendar month before [yearMonth]'s today. */
+        fun previousYearMonth(today: LocalDate): Int =
+            YearMonth.from(today).minusMonths(1).let { it.year * 100 + it.monthValue }
+
         internal fun strip(provider: ProviderEntity, marks: List<DayMarkEntity>, today: Long): List<StripDay> {
             val byDay = marks.associateBy { it.epochDay }
             return (today - (STRIP_DAYS - 1)..today).map { d ->

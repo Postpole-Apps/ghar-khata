@@ -30,6 +30,7 @@ class BillTextFormatter(private val strings: StringSource, private val locale: L
         provider: ProviderEntity,
         bill: MonthBill,
         settlement: MonthSettlementEntity? = null,
+        includeFooter: Boolean = true,
     ): String = buildString {
         val ym = YearMonth.of(bill.yearMonth / 100, bill.yearMonth % 100)
         appendLine(s(R.string.billtext_title, provider.name, monthLabel(ym, locale)))
@@ -46,8 +47,10 @@ class BillTextFormatter(private val strings: StringSource, private val locale: L
             val left = settlement.billedPaise - settlement.paidPaise
             if (left != 0L) appendLine(s(R.string.billtext_balance_left, money(left)))
         }
-        appendLine()
-        append(s(R.string.billtext_footer))
+        if (includeFooter) {
+            appendLine()
+            append(s(R.string.billtext_footer))
+        }
     }
 
     private fun lineText(p: ProviderEntity, line: BillLine): String? = when (line.kind) {
