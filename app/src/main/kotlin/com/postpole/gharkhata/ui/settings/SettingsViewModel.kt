@@ -63,6 +63,14 @@ class SettingsViewModel @Inject constructor(
         paywallViewLogger.onOfferShown()
     }
 
+    private val reminderBlockedHintLogger = ReminderBlockedHintLogger(analytics)
+
+    /** Logged once per Settings visit, the first time the "Notifications are off" row is on screen. */
+    fun onReminderBlockedHintShown() = reminderBlockedHintLogger.onShown()
+
+    /** Logged on every tap of the "Notifications are off" row, before the system screen opens. */
+    fun onOpenNotificationSettings() = analytics.logEvent(AnalyticsEvents.REMINDER_NOTIFICATION_SETTINGS_OPENED, emptyMap())
+
     fun buyRemoveAds(activity: Activity) {
         analytics.logEvent(
             AnalyticsEvents.AD_PAYWALL_ENTRY,

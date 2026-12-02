@@ -394,6 +394,10 @@
     <string name="settings_section_reminder">रिमाइंडर और भाषा</string>
     <string name="settings_reminder">रोज़ रिमाइंडर का समय</string>
     <string name="settings_reminder_off">बंद · आज की हाज़िरी भरने की याद दिलाता है</string>
+    <!-- NEEDS NATIVE REVIEW -->
+    <string name="settings_reminder_blocked_title">सूचनाएँ बंद हैं</string>
+    <string name="settings_reminder_blocked_hint">Ghar Khata आपका रोज़ का रिमाइंडर नहीं दिखा सकता। सूचनाएँ चालू करने के लिए टैप करें।</string>
+    <string name="settings_notification_settings_unavailable">सेटिंग खुल नहीं सकी। अपने फ़ोन की सेटिंग खोलें, फिर ऐप्स, फिर Ghar Khata, फिर सूचनाएँ।</string>
     <string name="settings_reminder_turn_off">बंद करें</string>
     <string name="settings_reminder_save">तय करें</string>
     <string name="settings_language">भाषा</string>

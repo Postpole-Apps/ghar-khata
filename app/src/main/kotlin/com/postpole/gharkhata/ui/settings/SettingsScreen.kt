@@ -46,6 +46,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.postpole.gharkhata.BuildConfig
 import com.postpole.gharkhata.R
@@ -73,6 +75,7 @@ import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Mail
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.Restore
@@ -83,6 +86,7 @@ import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.Icon
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import com.postpole.gharkhata.ui.pro.CrownIcon
@@ -129,6 +133,10 @@ fun SettingsScreen(
     var showReminderPicker by rememberSaveable { mutableStateOf(false) }
     var pendingReminder by rememberSaveable { mutableStateOf<Int?>(null) }
     var pendingImport by rememberSaveable { mutableStateOf<String?>(null) }
+    // Recomputed on resume, so it is never saved.
+    var reminderBlocked by remember { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { reminderBlocked = readReminderBlocked(context) }
+    LaunchedEffect(reminderMinutes, isPro) { reminderBlocked = readReminderBlocked(context) }
 
     // Storage Access Framework: the system picker grants access to the one chosen file, so no
     // storage permission is needed.
@@ -149,6 +157,7 @@ fun SettingsScreen(
     ) { _ ->
         pendingReminder?.let(viewModel::setReminder)
         pendingReminder = null
+        reminderBlocked = readReminderBlocked(context)
     }
     fun confirmReminder(minutes: Int) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -171,6 +180,9 @@ fun SettingsScreen(
         unavailable = removeAdsUnavailable,
     ) is RemoveAdsOffer.Price
     LaunchedEffect(offerShown) { if (offerShown) viewModel.onRemoveAdsOfferShown() }
+
+    val reminderHintShown = isPro && reminderMinutes != null && reminderBlocked
+    LaunchedEffect(reminderHintShown) { if (reminderHintShown) viewModel.onReminderBlockedHintShown() }
 
     val messages = rememberEventMessages()
     LaunchedEffect(viewModel) {
@@ -199,6 +211,11 @@ fun SettingsScreen(
             onExportCsv = { if (isPro) exportCsv.launch(backupFileName("csv")) else showPro = "csv" },
             onReminder = { if (isPro) showReminderPicker = true else showPro = "reminder" },
             onTurnOffReminder = viewModel::clearReminder,
+            reminderBlocked = reminderBlocked,
+            onOpenNotificationSettings = {
+                viewModel.onOpenNotificationSettings()
+                context.openNotificationSettings()
+            },
             onTheme = { showTheme = true },
             language = language,
             onLanguage = { showLanguage = true },
@@ -348,6 +365,8 @@ internal fun SettingsContent(
     onExportCsv: () -> Unit = {},
     onReminder: () -> Unit = {},
     onTurnOffReminder: () -> Unit = {},
+    reminderBlocked: Boolean = false,
+    onOpenNotificationSettings: () -> Unit = {},
     onTheme: () -> Unit = {},
     language: AppLanguage = AppLanguage.SYSTEM,
     onLanguage: () -> Unit = {},
@@ -417,6 +436,14 @@ internal fun SettingsContent(
                     },
                     onClick = onReminder,
                 )
+                if (isPro && reminderMinutes != null && reminderBlocked) {
+                    SettingsRow(
+                        Icons.Outlined.NotificationsOff, stringResource(R.string.settings_reminder_blocked_title),
+                        stringResource(R.string.settings_reminder_blocked_hint),
+                        onClick = onOpenNotificationSettings,
+                        iconTint = MaterialTheme.colorScheme.error,
+                    )
+                }
                 SettingsRow(
                     Icons.Outlined.Translate, stringResource(R.string.settings_language),
                     languageSubtitle(language),
@@ -574,6 +601,7 @@ private fun SettingsRow(
     subtitle: String?,
     trailing: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
+    iconTint: Color? = null,
 ) {
     val cs = MaterialTheme.colorScheme
     Row(
@@ -584,7 +612,7 @@ private fun SettingsRow(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(cs.surfaceContainerHighest), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, tint = cs.onSurface, modifier = Modifier.size(24.dp))
+            Icon(icon, contentDescription = null, tint = iconTint ?: cs.onSurface, modifier = Modifier.size(24.dp))
         }
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = cs.onSurface)
@@ -685,6 +713,20 @@ internal fun Context.shareApp(onShared: () -> Unit) {
     } catch (_: ActivityNotFoundException) {
         Toast.makeText(this, R.string.settings_share_app_failed, Toast.LENGTH_SHORT).show()
     }
+}
+
+/** Opens the notification settings that match what is blocked; falls back to app details, then a Toast. */
+private fun Context.openNotificationSettings() {
+    val newTask = if (findActivity() == null) Intent.FLAG_ACTIVITY_NEW_TASK else 0
+    for (intent in listOf(NotificationSettingsIntent.build(this), NotificationSettingsIntent.appDetails(this))) {
+        try {
+            startActivity(intent.addFlags(newTask))
+            return
+        } catch (_: ActivityNotFoundException) {
+            // Try the next screen.
+        }
+    }
+    Toast.makeText(this, R.string.settings_notification_settings_unavailable, Toast.LENGTH_LONG).show()
 }
 
 private fun Context.openLink(intent: Intent) {

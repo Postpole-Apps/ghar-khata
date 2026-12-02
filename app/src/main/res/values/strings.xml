@@ -388,6 +388,9 @@
     <string name="settings_section_reminder">Reminder &amp; language</string>
     <string name="settings_reminder">Daily reminder time</string>
     <string name="settings_reminder_off">Off · reminds you to mark today</string>
+    <string name="settings_reminder_blocked_title">Notifications are off</string>
+    <string name="settings_reminder_blocked_hint">Ghar Khata can\'t show your daily reminder. Tap to turn notifications on.</string>
+    <string name="settings_notification_settings_unavailable">Couldn\'t open settings. Open Settings on your phone, then Apps, then Ghar Khata, then Notifications.</string>
     <string name="settings_reminder_turn_off">Turn off</string>
     <string name="settings_reminder_save">Set</string>
     <string name="settings_language">Language</string>
