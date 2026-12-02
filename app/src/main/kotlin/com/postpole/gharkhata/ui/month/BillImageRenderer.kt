@@ -30,17 +30,17 @@ data class BillCardData(
  * Layout is arithmetic on [width], so [heightFor] is exact and the same drawing serves bitmap and PDF.
  */
 object BillImageRenderer {
-    private const val BASE_WIDTH = 1080f
-    private const val HERO = 0xFF1E3527.toInt()
-    private const val ON_HERO = 0xFFDCF8E2.toInt()
-    private const val ON_HERO_VARIANT = 0xFFC0DBC6.toInt()
-    private const val LIME = 0xFFCDEA2B.toInt()
-    private const val ON_LIME = 0xFF222900.toInt()
-    private const val SURFACE = 0xFFF8FBE4.toInt()
-    private const val CARD = 0xFFE7EAD4.toInt()
-    private const val INK = 0xFF191D0F.toInt()
-    private const val INK_VARIANT = 0xFF3F4A38.toInt()
-    private const val SAFFRON = 0xFF944A00.toInt()
+    internal const val BASE_WIDTH = 1080f
+    internal const val HERO = 0xFF1E3527.toInt()
+    internal const val ON_HERO = 0xFFDCF8E2.toInt()
+    internal const val ON_HERO_VARIANT = 0xFFC0DBC6.toInt()
+    internal const val LIME = 0xFFCDEA2B.toInt()
+    internal const val ON_LIME = 0xFF222900.toInt()
+    internal const val SURFACE = 0xFFF8FBE4.toInt()
+    internal const val CARD = 0xFFE7EAD4.toInt()
+    internal const val INK = 0xFF191D0F.toInt()
+    internal const val INK_VARIANT = 0xFF3F4A38.toInt()
+    internal const val SAFFRON = 0xFF944A00.toInt()
 
     private const val HERO_H = 420f
     private const val ROW_H = 96f

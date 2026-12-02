@@ -190,6 +190,60 @@ class ProviderListViewModelTest {
         assertEquals(1, milestones)
     }
 
+    private val cardBuilder = com.postpole.gharkhata.ui.month.HouseholdBillCardBuilder(
+        com.postpole.gharkhata.ui.month.StringSource { _, _ -> "x" },
+    )
+
+    private fun countingPrompts(counter: IntArray) = object : com.postpole.gharkhata.pro.ProPrompts by com.postpole.gharkhata.pro.NoProPrompts {
+        override suspend fun recordBillMilestone() { counter[0]++ }
+    }
+
+    @Test
+    fun image_notPro_opensHardGate_noShareEvent() = runTest {
+        addFixed(LocalDate.now().withDayOfMonth(1))
+        val analytics = RecordingAnalytics()
+        val milestones = IntArray(1)
+        val vm = ProviderListViewModel(db.repository, FakeProStatus(false), countingPrompts(milestones), analytics)
+        // The screen opens ProSheet(BILL_IMAGE) (a hard gate) when this is false, and builds nothing.
+        assertFalse(vm.canShareFile())
+        assertTrue(com.postpole.gharkhata.ui.pro.ProReason.BILL_IMAGE.isHardGate)
+        assertTrue(analytics.events.isEmpty())
+        assertEquals(0, milestones[0])
+    }
+
+    @Test
+    fun pdf_pro_logsBillSharedPdfAll_andRecordsMilestone() = runTest {
+        addFixed(LocalDate.now().withDayOfMonth(1))
+        val analytics = RecordingAnalytics()
+        val milestones = IntArray(1)
+        val vm = ProviderListViewModel(db.repository, FakeProStatus(true), countingPrompts(milestones), analytics)
+        val ym = LocalDate.now().let { it.year * 100 + it.monthValue }
+        assertTrue(vm.canShareFile())
+        assertTrue(vm.buildShareCard(ym, cardBuilder) != null)
+        assertTrue(analytics.events.isEmpty())
+        vm.onBillsFileShared("pdf_all")
+        assertEquals(listOf(AnalyticsEvents.BILL_SHARED), analytics.events.toList())
+        assertEquals(mapOf<String, Any>("format" to "pdf_all"), analytics.params.single().second)
+        assertEquals(1, milestones[0])
+    }
+
+    @Test
+    fun image_empty_noEvent() = runTest {
+        addFixed(LocalDate.now().withDayOfMonth(1))
+        val analytics = RecordingAnalytics()
+        val vm = ProviderListViewModel(db.repository, FakeProStatus(true), analytics = analytics)
+        assertEquals(null, vm.buildShareCard(ProviderListViewModel.previousYearMonth(LocalDate.now()), cardBuilder))
+        assertTrue(analytics.events.isEmpty())
+    }
+
+    @Test
+    fun text_share_still_formatTextAll() = runTest {
+        val analytics = RecordingAnalytics()
+        val vm = ProviderListViewModel(db.repository, FakeProStatus(false), analytics = analytics)
+        vm.onBillsShared()
+        assertEquals(mapOf<String, Any>("format" to "text_all"), analytics.params.single().second)
+    }
+
     @Test
     fun share_empty_noEvent() = runTest {
         // Provider starts this month, so the previous month bills nothing.

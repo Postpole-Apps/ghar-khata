@@ -506,4 +506,10 @@
     <string name="bill_compare_reason_absences_down">%1$s कम अनुपस्थिति</string>
     <string name="bill_compare_reason_rate">दर बदली</string>
     <string name="bill_compare_cd">%1$s से तुलना: %2$s</string>
+    <!-- NEEDS NATIVE REVIEW -->
+    <string name="household_card_continued">%1$s · जारी</string>
+    <!-- NEEDS NATIVE REVIEW -->
+    <string name="household_image_too_long">एक इमेज के लिए बिल बहुत ज़्यादा हैं, इसलिए PDF भेज रहे हैं।</string>
+    <!-- NEEDS NATIVE REVIEW -->
+    <string name="pro_feature_household_pack">सभी बिल एक छवि या PDF में</string>
 </resources>

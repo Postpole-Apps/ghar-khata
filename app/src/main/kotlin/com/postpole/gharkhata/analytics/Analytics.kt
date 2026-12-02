@@ -62,6 +62,7 @@ object AnalyticsParams {
     const val CURRENCY = "currency"
     const val ITEM_ID = "item_id"
     const val ITEM_COUNT = "item_count"
+    /** Enum-only: text, text_all, image, pdf, whatsapp, image_all or pdf_all (the *_all ones are the household pack). */
     const val FORMAT = "format"
     const val PROVIDER_TYPE = "provider_type"
     const val STATUS = "status"

@@ -59,7 +59,11 @@ import com.postpole.gharkhata.data.ProviderEntity
 import com.postpole.gharkhata.domain.Money
 import com.postpole.gharkhata.pro.ProDismissMethod
 import com.postpole.gharkhata.pro.ProPromptTrigger
+import com.postpole.gharkhata.ui.month.BillFileFormat
+import com.postpole.gharkhata.ui.month.HouseholdBillCardBuilder
 import com.postpole.gharkhata.ui.month.HouseholdBillTextFormatter
+import com.postpole.gharkhata.ui.month.HouseholdShareResult
+import com.postpole.gharkhata.ui.month.shareHouseholdFile
 import com.postpole.gharkhata.ui.month.StringSource
 import com.postpole.gharkhata.ui.pro.ProInlineCard
 import com.postpole.gharkhata.ui.pro.ProReason
@@ -92,6 +96,9 @@ fun ProviderListScreen(
     val householdFormatter = remember(context) {
         HouseholdBillTextFormatter(StringSource { id, args -> context.getString(id, *args) })
     }
+    val cardBuilder = remember(context) {
+        HouseholdBillCardBuilder(StringSource { id, args -> context.getString(id, *args) })
+    }
     ProviderListContent(
         state = state,
         proCard = if (showCard) {
@@ -115,6 +122,32 @@ fun ProviderListScreen(
                     Toast.makeText(context, R.string.household_bills_empty, Toast.LENGTH_SHORT).show()
                 } else if (shareBillsText(context, text)) {
                     viewModel.onBillsShared()
+                }
+            }
+        },
+        onShareBillsFile = { ym, format ->
+            scope.launch {
+                // Image and PDF are Pro: free users get the existing bill image/PDF hard gate, nothing is built.
+                if (!viewModel.canShareFile()) {
+                    showPro = ProReason.BILL_IMAGE
+                    return@launch
+                }
+                val card = viewModel.buildShareCard(ym, cardBuilder)
+                if (card == null) {
+                    Toast.makeText(context, R.string.household_bills_empty, Toast.LENGTH_SHORT).show()
+                    return@launch
+                }
+                var actual = format
+                var result = shareHouseholdFile(context, card, actual, "household-bills-$ym")
+                if (result == HouseholdShareResult.TOO_LONG_FOR_IMAGE) {
+                    Toast.makeText(context, R.string.household_image_too_long, Toast.LENGTH_LONG).show()
+                    actual = BillFileFormat.PDF
+                    result = shareHouseholdFile(context, card, actual, "household-bills-$ym")
+                }
+                when (result) {
+                    HouseholdShareResult.SHARED ->
+                        viewModel.onBillsFileShared(if (actual == BillFileFormat.IMAGE) "image_all" else "pdf_all")
+                    else -> Toast.makeText(context, R.string.bill_share_failed, Toast.LENGTH_SHORT).show()
                 }
             }
         },
@@ -162,6 +195,7 @@ internal fun ProviderListContent(
     today: LocalDate = LocalDate.now(),
     onSaveOrder: (List<Long>) -> Unit = {},
     onShareBills: (Int) -> Unit = {},
+    onShareBillsFile: (Int, BillFileFormat) -> Unit = { _, _ -> },
 ) {
     val gk = MaterialTheme.gharColors
     var showArchived by remember { mutableStateOf(showArchivedInitially) }
@@ -180,7 +214,10 @@ internal fun ProviderListContent(
         ShareBillsSheet(
             options = listOf(ProviderListViewModel.previousYearMonth(today), today.year * 100 + today.monthValue),
             initial = ProviderListViewModel.defaultShareYearMonth(today),
+            isPro = state.isPro,
             onShare = { showShare = false; onShareBills(it) },
+            onShareImage = { showShare = false; onShareBillsFile(it, BillFileFormat.IMAGE) },
+            onSharePdf = { showShare = false; onShareBillsFile(it, BillFileFormat.PDF) },
             onDismiss = { showShare = false },
         )
     }

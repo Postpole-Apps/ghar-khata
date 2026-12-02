@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.CalendarViewMonth
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.TableChart
@@ -253,6 +254,7 @@ internal fun ProSheetContent(
                 BenefitCard(Icons.Outlined.NotificationsActive, cs.primaryContainer, cs.onPrimaryContainer, stringResource(R.string.pro_benefit_reminder), null, Modifier.weight(1f))
             }
             BenefitCard(Icons.Outlined.CalendarViewMonth, gk.hero, gk.lime, stringResource(R.string.pro_benefit_year), null, Modifier.fillMaxWidth(), wide = true)
+            BenefitCard(Icons.Outlined.PictureAsPdf, gk.saffronContainer, gk.onSaffronContainer, stringResource(R.string.pro_feature_household_pack), null, Modifier.fillMaxWidth(), wide = true)
             if (state.showNoAds) {
                 BenefitCard(Icons.Outlined.Block, cs.secondaryContainer, cs.onSecondaryContainer, stringResource(R.string.pro_benefit_no_ads), null, Modifier.fillMaxWidth(), wide = true)
             }

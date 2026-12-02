@@ -78,23 +78,64 @@ enum class BillFileFormat(val extension: String, val mime: String, val analytics
  * app could handle the share.
  */
 suspend fun shareBillFile(context: Context, data: BillCardData, format: BillFileFormat, name: String): Boolean {
-    val file = withContext(Dispatchers.IO) {
-        val dir = File(context.cacheDir, "shared").apply { mkdirs() }
-        // Only the newest few files are kept; they are regenerated on every share.
-        dir.listFiles()?.sortedBy { it.lastModified() }?.dropLast(8)?.forEach { it.delete() }
-        File(dir, "$name.${format.extension}").also { f ->
-            f.outputStream().use { out ->
-                when (format) {
-                    BillFileFormat.IMAGE -> {
-                        val bmp = BillImageRenderer.toBitmap(data)
-                        bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
-                        bmp.recycle()
-                    }
-                    BillFileFormat.PDF -> BillImageRenderer.writePdf(data, out)
-                }
+    val file = writeShareFile(context, name, format) { out ->
+        when (format) {
+            BillFileFormat.IMAGE -> {
+                val bmp = BillImageRenderer.toBitmap(data)
+                bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+                bmp.recycle()
             }
+            BillFileFormat.PDF -> BillImageRenderer.writePdf(data, out)
         }
     }
+    return launchFileShare(context, file, format, context.getString(R.string.bill_share_chooser))
+}
+
+/** Result of [shareHouseholdFile]. */
+enum class HouseholdShareResult { SHARED, NO_APP, TOO_LONG_FOR_IMAGE }
+
+/**
+ * Household pack as one PNG or PDF. When the PNG cannot fit its height cap at a readable size, no PNG is
+ * written and [HouseholdShareResult.TOO_LONG_FOR_IMAGE] is returned so the caller can fall back to the PDF.
+ */
+suspend fun shareHouseholdFile(
+    context: Context, data: HouseholdBillCardData, format: BillFileFormat, name: String,
+): HouseholdShareResult {
+    if (format == BillFileFormat.IMAGE && HouseholdBillImageRenderer.pngScale(data.blocks.size) == null) {
+        return HouseholdShareResult.TOO_LONG_FOR_IMAGE
+    }
+    val file = writeShareFile(context, name, format) { out ->
+        when (format) {
+            BillFileFormat.IMAGE -> {
+                val bmp = HouseholdBillImageRenderer.toBitmap(data)!!
+                bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+                bmp.recycle()
+            }
+            BillFileFormat.PDF -> HouseholdBillImageRenderer.writePdf(data, out)
+        }
+    }
+    val ok = launchFileShare(context, file, format, context.getString(R.string.household_bill_share_chooser))
+    return if (ok) HouseholdShareResult.SHARED else HouseholdShareResult.NO_APP
+}
+
+private suspend fun writeShareFile(
+    context: Context, name: String, format: BillFileFormat, write: (java.io.OutputStream) -> Unit,
+): File = withContext(Dispatchers.IO) {
+    val dir = File(context.cacheDir, "shared").apply { mkdirs() }
+    // Only the newest few files are kept; they are regenerated on every share.
+    dir.listFiles()?.sortedBy { it.lastModified() }?.dropLast(8)?.forEach { it.delete() }
+    val target = File(dir, "$name.${format.extension}")
+    val partial = File(dir, "$name.${format.extension}.tmp")
+    try {
+        partial.outputStream().use(write)
+        if (!partial.renameTo(target)) error("rename failed")
+    } finally {
+        partial.delete() // no half-built file is left behind
+    }
+    target
+}
+
+private fun launchFileShare(context: Context, file: File, format: BillFileFormat, chooserTitle: String): Boolean {
     val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
     val send = Intent(Intent.ACTION_SEND).apply {
         type = format.mime
@@ -102,7 +143,7 @@ suspend fun shareBillFile(context: Context, data: BillCardData, format: BillFile
         clipData = ClipData.newRawUri(null, uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    val chooser = Intent.createChooser(send, context.getString(R.string.bill_share_chooser)).apply {
+    val chooser = Intent.createChooser(send, chooserTitle).apply {
         if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
     return try {
