@@ -27,6 +27,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.Chat
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Receipt
@@ -122,6 +123,7 @@ fun ProviderMonthScreen(
         onYearSummary = { if (isPro) onOpenYear(viewModel.providerId, state.yearMonth) else showPro = true },
         isPro = isPro,
         onCallTapped = viewModel::onCallTapped,
+        onWhatsAppTapped = viewModel::onWhatsAppTapped,
         onDialError = viewModel::onDialFailed,
     )
     if (showPro) ProSheet(onDismiss = { showPro = false }, reason = ProReason.YEAR_SUMMARY)
@@ -172,6 +174,7 @@ internal fun ProviderMonthContent(
     onYearSummary: () -> Unit = {},
     isPro: Boolean = true,
     onCallTapped: () -> Unit = {},
+    onWhatsAppTapped: () -> Unit = {},
     onDialError: (Exception) -> Unit = {},
 ) {
     val gk = MaterialTheme.gharColors
@@ -180,7 +183,7 @@ internal fun ProviderMonthContent(
         Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(gk.hero, gk.heroVariant))).statusBarsPadding(),
     ) {
         if (provider == null) {
-            TopBar(null, null, onBack, onEdit, onYearSummary, isPro, onCallTapped, onDialError)
+            TopBar(null, null, onBack, onEdit, onYearSummary, isPro, onCallTapped, onWhatsAppTapped, onDialError)
             if (state.loaded) {
                 Text(
                     stringResource(R.string.month_not_found),
@@ -191,7 +194,7 @@ internal fun ProviderMonthContent(
             return@Column
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            TopBar(provider, state.ratePaise, onBack, onEdit, onYearSummary, isPro, onCallTapped, onDialError)
+            TopBar(provider, state.ratePaise, onBack, onEdit, onYearSummary, isPro, onCallTapped, onWhatsAppTapped, onDialError)
             Hero(state)
             Column(
                 Modifier.fillMaxWidth().heightIn(min = 560.dp).clip(GharShapesExtra.SheetTop)
@@ -226,6 +229,7 @@ private fun TopBar(
     onYearSummary: () -> Unit,
     isPro: Boolean,
     onCallTapped: () -> Unit,
+    onWhatsAppTapped: () -> Unit,
     onDialError: (Exception) -> Unit,
 ) {
     val context = LocalContext.current
@@ -253,6 +257,15 @@ private fun TopBar(
             }
             IconButton(onClick = onEdit) {
                 Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.month_edit_provider), tint = gk.onHero)
+            }
+            val chatUrl = BillTextFormatter.whatsAppChatUrl(provider.phone)
+            if (chatUrl != null) {
+                IconButton(onClick = {
+                    onWhatsAppTapped()
+                    launchWhatsAppChat(context, chatUrl, onDialError)
+                }) {
+                    Icon(Icons.Outlined.Chat, contentDescription = stringResource(R.string.month_whatsapp_cd, provider.name), tint = gk.onHero)
+                }
             }
             val callUri = provider.phone?.let { dialUri(it) }
             if (callUri != null) {

@@ -265,6 +265,12 @@ class ProviderMonthViewModel internal constructor(
         analytics.logEvent(AnalyticsEvents.PROVIDER_CALL_TAPPED, mapOf(AnalyticsParams.PROVIDER_TYPE to type.name))
     }
 
+    /** Logs the tap (type only, never the number, name or any text) before the screen opens the chat. */
+    fun onWhatsAppTapped() {
+        val type = state.value.provider?.type ?: return
+        analytics.logEvent(AnalyticsEvents.PROVIDER_WHATSAPP_TAPPED, mapOf(AnalyticsParams.PROVIDER_TYPE to type.name))
+    }
+
     fun onDialFailed(e: Exception) = analytics.recordNonFatal(e)
 
     fun onShared(channel: String) {
