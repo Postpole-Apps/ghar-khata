@@ -37,4 +37,4 @@ Unlimited providers, bill as image or PDF, CSV export, year summary, a daily "ma
 REMOVE ADS (ONE-TIME PURCHASE)
 Just want the ads gone? Remove ads hides them. Pro features stay locked.
 
-Available in English and Hindi (follows your phone's language).
+Available in English and Hindi (follows your phone's language by default; you can change it in Settings).

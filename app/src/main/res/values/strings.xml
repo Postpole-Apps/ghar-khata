@@ -366,7 +366,13 @@
     <string name="settings_reminder_turn_off">Turn off</string>
     <string name="settings_reminder_save">Set</string>
     <string name="settings_language">Language</string>
-    <string name="settings_language_value">%1$s (follows your phone\'s language)</string>
+    <string name="settings_language_system_option">System default</string>
+    <string name="settings_language_english">English</string>
+    <string name="settings_language_hindi">Hindi</string>
+    <!-- %1$s = current display language name, e.g. English. -->
+    <string name="settings_language_system">System default · %1$s</string>
+    <!-- %1$s = English or Hindi. -->
+    <string name="settings_language_pinned">%1$s</string>
     <string name="pro_reason_reminder">The daily reminder is part of Pro.</string>
     <string name="reminder_channel_name">Daily reminder</string>
     <string name="reminder_notification_title">Mark today</string>

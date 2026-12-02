@@ -86,6 +86,9 @@ class SettingsViewModel @Inject constructor(
     private val _events = Channel<SettingsEvent>(Channel.BUFFERED)
     val events: Flow<SettingsEvent> = _events.receiveAsFlow()
 
+    /** Returns true when [chosen] is a real change (and logs it); see [logLanguageChange]. */
+    fun onLanguageChosen(current: AppLanguage, chosen: AppLanguage): Boolean = logLanguageChange(analytics, current, chosen)
+
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { settings.setThemeMode(mode) }
     }
@@ -170,3 +173,13 @@ class SettingsViewModel @Inject constructor(
 
 /** Wraps a backup I/O failure so Crashlytics groups them as one non-fatal type. */
 class BackupException(message: String, cause: Throwable) : Exception(message, cause)
+
+/** Logs one enum-only `settings_language_changed` per real change; returns false and logs nothing when unchanged. */
+internal fun logLanguageChange(analytics: Analytics, current: AppLanguage, chosen: AppLanguage): Boolean {
+    if (chosen == current) return false
+    analytics.logEvent(
+        AnalyticsEvents.SETTINGS_LANGUAGE_CHANGED,
+        mapOf(AnalyticsParams.LANGUAGE to chosen.analyticsValue),
+    )
+    return true
+}
