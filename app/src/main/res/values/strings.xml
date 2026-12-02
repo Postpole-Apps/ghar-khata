@@ -437,6 +437,9 @@
     <string name="today_undo_marked">%1$s · %2$s</string>
     <!-- %1$s = provider name. -->
     <string name="today_undo_reset">Back to usual · %1$s</string>
+    <string name="today_mark_all_usual">Mark all as usual</string>
+    <!-- %1$d = number of providers reset. -->
+    <string name="today_undo_all_usual">Back to usual · %1$d providers</string>
     <string name="today_undo_action">Undo</string>
     <string name="today_away">I was away…</string>
     <string name="today_away_pick_title">Which days were you away?</string>

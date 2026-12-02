@@ -87,6 +87,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.postpole.gharkhata.R
+import com.postpole.gharkhata.data.DayMarkEntity
 import com.postpole.gharkhata.data.BillingMode
 import com.postpole.gharkhata.data.DayStatus
 import com.postpole.gharkhata.data.ProviderEntity
@@ -128,6 +129,7 @@ fun TodayScreen(
     var showPro by remember { mutableStateOf<ProReason?>(null) }
     val pendingUndo by viewModel.pendingUndo.collectAsStateWithLifecycle()
     val pendingAwayUndo by viewModel.pendingAwayUndo.collectAsStateWithLifecycle()
+    val pendingUsualUndo by viewModel.pendingUsualUndo.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { viewModel.recordTodayOpened() }
     TodayContent(
         state = state,
@@ -152,6 +154,10 @@ fun TodayScreen(
         onApplyAway = viewModel::applyAway,
         onUndoAway = viewModel::undoAway,
         onClearAwayUndo = viewModel::clearAwayUndo,
+        pendingUsualUndo = pendingUsualUndo,
+        onMarkAllUsual = viewModel::markAllUsual,
+        onUndoAllUsual = viewModel::undoAllUsual,
+        onClearUsualUndo = viewModel::clearUsualUndo,
     )
     showPro?.let { ProSheet(onDismiss = { showPro = null }, reason = it) }
 }
@@ -182,9 +188,31 @@ internal fun TodayContent(
     onApplyAway: (Long, Long, Set<Long>) -> Unit = { _, _, _ -> },
     onUndoAway: () -> Unit = {},
     onClearAwayUndo: () -> Unit = {},
+    pendingUsualUndo: List<DayMarkEntity> = emptyList(),
+    onMarkAllUsual: () -> Unit = {},
+    onUndoAllUsual: () -> Unit = {},
+    onClearUsualUndo: () -> Unit = {},
 ) {
     val gk = MaterialTheme.gharColors
     val snackbarHostState = remember { SnackbarHostState() }
+    val awayUndoLabelFor = stringResource(R.string.today_undo_action)
+    val usualMessage = stringResource(R.string.today_undo_all_usual, pendingUsualUndo.size)
+    val currentOnUndoUsual by rememberUpdatedState(onUndoAllUsual)
+    val currentOnClearUsual by rememberUpdatedState(onClearUsualUndo)
+    LaunchedEffect(pendingUsualUndo) {
+        if (pendingUsualUndo.isNotEmpty()) {
+            val result = snackbarHostState.showSnackbar(
+                message = usualMessage,
+                actionLabel = awayUndoLabelFor,
+                withDismissAction = true,
+                duration = SnackbarDuration.Long,
+            )
+            when (result) {
+                SnackbarResult.ActionPerformed -> currentOnUndoUsual()
+                SnackbarResult.Dismissed -> currentOnClearUsual()
+            }
+        }
+    }
     val awayCount = pendingAwayUndo.size
     val awayMessage = pluralStringResource(R.plurals.today_away_done, awayCount, awayCount)
     val awayUndoLabel = stringResource(R.string.today_undo_action)
@@ -243,6 +271,8 @@ internal fun TodayContent(
             onAddExtra = { showExtra = true },
             canMarkAway = state.activeCount > 0,
             onMarkAway = { showAway = true },
+            canMarkAllUsual = state.changes > 0,
+            onMarkAllUsual = onMarkAllUsual,
         )
         if (state.noProviders) {
             EmptyHero(state)
@@ -380,6 +410,8 @@ private fun TopRow(
     onAddExtra: () -> Unit,
     canMarkAway: Boolean,
     onMarkAway: () -> Unit,
+    canMarkAllUsual: Boolean,
+    onMarkAllUsual: () -> Unit,
 ) {
     val gk = MaterialTheme.gharColors
     var menu by remember { mutableStateOf(false) }
@@ -414,6 +446,11 @@ private fun TopRow(
                     text = { Text(stringResource(R.string.today_away)) },
                     enabled = canMarkAway,
                     onClick = { menu = false; onMarkAway() },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.today_mark_all_usual)) },
+                    enabled = canMarkAllUsual,
+                    onClick = { menu = false; onMarkAllUsual() },
                 )
             }
         }
