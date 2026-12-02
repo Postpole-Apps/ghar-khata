@@ -50,6 +50,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -61,6 +62,7 @@ import com.postpole.gharkhata.ui.pro.rememberIsPro
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
@@ -82,6 +84,8 @@ import com.postpole.gharkhata.data.BillingMode
 import com.postpole.gharkhata.data.ProviderEntity
 import com.postpole.gharkhata.domain.BillLine
 import com.postpole.gharkhata.domain.BillLineKind
+import com.postpole.gharkhata.domain.ComparisonReason
+import com.postpole.gharkhata.domain.MonthComparison
 import com.postpole.gharkhata.domain.Money
 import com.postpole.gharkhata.ui.provider.labelRes
 import com.postpole.gharkhata.ui.theme.GharNumerals
@@ -107,6 +111,8 @@ fun BillPreviewScreen(
     val scope = rememberCoroutineScope()
     val provider = state.provider
     val bill = state.bill
+    val comparisonShown = state.comparison != null
+    LaunchedEffect(comparisonShown) { if (comparisonShown) viewModel.onComparisonShown() }
     val formatter = remember(context) { BillTextFormatter(StringSource { id, args -> context.getString(id, *args) }) }
     val shareText = remember(provider, bill, state.settlement) {
         if (provider != null && bill != null) formatter.format(provider, bill, state.settlement) else ""
@@ -307,6 +313,8 @@ internal fun BillPreviewContent(
                     }
                 }
 
+                state.comparison?.let { CompareCard(it, provider, state.yearMonthValue) }
+
                 Text(
                     stringResource(R.string.bill_share_header),
                     style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant,
@@ -356,6 +364,39 @@ internal fun BillPreviewContent(
         }
     }
     SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).padding(16.dp))
+    }
+}
+
+/** "Compared with last month": one headline and at most one line of reasons. Not a button. */
+@Composable
+private fun CompareCard(comparison: MonthComparison, provider: ProviderEntity, month: YearMonth) {
+    val cs = MaterialTheme.colorScheme
+    val locale = Locale.getDefault()
+    val lastName = BillTextFormatter.monthName(month.minusMonths(1), locale)
+    val delta = comparison.deltaTotalPaise
+    val headline = when {
+        delta > 0 -> stringResource(R.string.bill_compare_more, BillTextFormatter.money(delta), lastName)
+        delta < 0 -> stringResource(R.string.bill_compare_less, BillTextFormatter.money(-delta), lastName)
+        else -> stringResource(R.string.bill_compare_same, lastName)
+    }
+    val reasons = comparison.reasons.map {
+        when (it) {
+            ComparisonReason.RATE_CHANGED -> stringResource(R.string.bill_compare_reason_rate)
+            ComparisonReason.QTY_UP -> stringResource(R.string.bill_compare_reason_qty_up, formatQty(comparison.deltaQuantity), provider.unitLabel)
+            ComparisonReason.QTY_DOWN -> stringResource(R.string.bill_compare_reason_qty_down, formatQty(-comparison.deltaQuantity), provider.unitLabel)
+            ComparisonReason.ABSENCES_UP -> stringResource(R.string.bill_compare_reason_absences_up, formatQty(comparison.deltaAbsences))
+            ComparisonReason.ABSENCES_DOWN -> stringResource(R.string.bill_compare_reason_absences_down, formatQty(-comparison.deltaAbsences))
+        }
+    }.joinToString(" · ")
+    val cd = stringResource(R.string.bill_compare_cd, lastName, if (reasons.isEmpty()) headline else "$headline. $reasons")
+    Column(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(cs.surfaceContainerHigh)
+            .padding(16.dp).clearAndSetSemantics { contentDescription = cd },
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(stringResource(R.string.bill_compare_title), style = MaterialTheme.typography.titleSmall, color = cs.onSurface)
+        Text(headline, style = MaterialTheme.typography.bodyMedium, color = cs.onSurface)
+        if (reasons.isNotEmpty()) Text(reasons, style = MaterialTheme.typography.bodyMedium, color = cs.onSurface)
     }
 }
 

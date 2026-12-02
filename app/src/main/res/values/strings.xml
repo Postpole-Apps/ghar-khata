@@ -484,4 +484,14 @@
     <string name="month_already_given_clear_message">This removes the amount already given for %1$s in %2$s. The bill goes back to the full due. This is only a record for you. No money moves through the app.</string>
     <string name="billtext_already_given">Already given: %1$s</string>
     <string name="bill_line_already_given">Already given</string>
+    <string name="bill_compare_title">Compared with last month</string>
+    <string name="bill_compare_more">%1$s more than %2$s</string>
+    <string name="bill_compare_less">%1$s less than %2$s</string>
+    <string name="bill_compare_same">Same as %1$s</string>
+    <string name="bill_compare_reason_qty_up">%1$s more %2$s</string>
+    <string name="bill_compare_reason_qty_down">%1$s fewer %2$s</string>
+    <string name="bill_compare_reason_absences_up">%1$s more absences</string>
+    <string name="bill_compare_reason_absences_down">%1$s fewer absences</string>
+    <string name="bill_compare_reason_rate">The rate changed</string>
+    <string name="bill_compare_cd">Compared with %1$s: %2$s</string>
 </resources>
