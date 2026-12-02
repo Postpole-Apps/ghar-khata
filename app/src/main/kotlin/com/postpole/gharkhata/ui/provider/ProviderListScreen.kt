@@ -1,5 +1,9 @@
 package com.postpole.gharkhata.ui.provider
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +38,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -41,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,6 +59,8 @@ import com.postpole.gharkhata.data.ProviderEntity
 import com.postpole.gharkhata.domain.Money
 import com.postpole.gharkhata.pro.ProDismissMethod
 import com.postpole.gharkhata.pro.ProPromptTrigger
+import com.postpole.gharkhata.ui.month.HouseholdBillTextFormatter
+import com.postpole.gharkhata.ui.month.StringSource
 import com.postpole.gharkhata.ui.pro.ProInlineCard
 import com.postpole.gharkhata.ui.pro.ProReason
 import com.postpole.gharkhata.ui.pro.ProSheet
@@ -63,6 +71,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 /** Providers list: active first, then archived. Rows show this month's per-provider total only. */
 @Composable
@@ -78,6 +87,11 @@ fun ProviderListScreen(
     val showCard by viewModel.showCard.collectAsStateWithLifecycle()
     val price by viewModel.price.collectAsStateWithLifecycle()
     LaunchedEffect(showCard) { if (showCard) viewModel.onCardShown() }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val householdFormatter = remember(context) {
+        HouseholdBillTextFormatter(StringSource { id, args -> context.getString(id, *args) })
+    }
     ProviderListContent(
         state = state,
         proCard = if (showCard) {
@@ -94,10 +108,37 @@ fun ProviderListScreen(
         onSeePro = { showPro = if (state.canAdd) ProReason.GENERAL else ProReason.PROVIDER_LIMIT },
         onOpenSettings = onOpenSettings,
         onSaveOrder = viewModel::saveOrder,
+        onShareBills = { ym ->
+            scope.launch {
+                val text = viewModel.buildShareText(ym, householdFormatter)
+                if (text == null) {
+                    Toast.makeText(context, R.string.household_bills_empty, Toast.LENGTH_SHORT).show()
+                } else if (shareBillsText(context, text)) {
+                    viewModel.onBillsShared()
+                }
+            }
+        },
     )
     showPro?.let { ProSheet(onDismiss = { showPro = null }, reason = it) }
     if (showCardPro) {
         ProSheet(onDismiss = { showCardPro = false }, reason = ProReason.GENERAL, attribution = ProPromptTrigger.MARKED_DAYS_MILESTONE)
+    }
+}
+
+/** Plain text via the system share sheet; false (after a Toast) when nothing can handle it. */
+private fun shareBillsText(context: Context, text: String): Boolean {
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, text)
+    }
+    val chooser = Intent.createChooser(send, context.getString(R.string.household_bill_share_chooser))
+    return try {
+        if (context !is android.app.Activity) chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(chooser)
+        true
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, R.string.bill_share_failed, Toast.LENGTH_SHORT).show()
+        false
     }
 }
 
@@ -120,6 +161,7 @@ internal fun ProviderListContent(
     showArchivedInitially: Boolean = true,
     today: LocalDate = LocalDate.now(),
     onSaveOrder: (List<Long>) -> Unit = {},
+    onShareBills: (Int) -> Unit = {},
 ) {
     val gk = MaterialTheme.gharColors
     var showArchived by remember { mutableStateOf(showArchivedInitially) }
@@ -130,6 +172,16 @@ internal fun ProviderListContent(
             providers = state.active.map { it.provider },
             onSave = { showReorder = false; onSaveOrder(it) },
             onDismiss = { showReorder = false },
+        )
+    }
+
+    var showShare by rememberSaveable { mutableStateOf(false) }
+    if (showShare && state.active.isNotEmpty()) {
+        ShareBillsSheet(
+            options = listOf(ProviderListViewModel.previousYearMonth(today), today.year * 100 + today.monthValue),
+            initial = ProviderListViewModel.defaultShareYearMonth(today),
+            onShare = { showShare = false; onShareBills(it) },
+            onDismiss = { showShare = false },
         )
     }
 
@@ -157,6 +209,11 @@ internal fun ProviderListContent(
                         text = { Text(stringResource(R.string.providers_reorder)) },
                         enabled = state.active.size >= 2,
                         onClick = { menu = false; showReorder = true },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.providers_share_bills)) },
+                        enabled = state.active.isNotEmpty(),
+                        onClick = { menu = false; showShare = true },
                     )
                     DropdownMenuItem(
                         text = {

@@ -152,6 +152,65 @@ class ProviderListViewModelTest {
         assertEquals(row.monthTotalPaise + 200_000L, row.netDuePaise)
     }
 
+    private val stubFormatter = com.postpole.gharkhata.ui.month.HouseholdBillTextFormatter(
+        com.postpole.gharkhata.ui.month.StringSource { id, args -> "s$id:" + args.joinToString("|") },
+        java.util.Locale.ENGLISH,
+    )
+
+    @Test
+    fun defaultMonth_onDays1to5_isPreviousMonth() {
+        assertEquals(202612, ProviderListViewModel.defaultShareYearMonth(LocalDate.of(2027, 1, 1)))
+        assertEquals(202611, ProviderListViewModel.defaultShareYearMonth(LocalDate.of(2026, 12, 5)))
+        assertEquals(202611, ProviderListViewModel.defaultShareYearMonth(LocalDate.of(2026, 12, 2)))
+    }
+
+    @Test
+    fun defaultMonth_onDay6_isCurrentMonth() {
+        assertEquals(202612, ProviderListViewModel.defaultShareYearMonth(LocalDate.of(2026, 12, 6)))
+        assertEquals(202612, ProviderListViewModel.defaultShareYearMonth(LocalDate.of(2026, 12, 31)))
+    }
+
+    @Test
+    fun share_logsBillSharedTextAll_once_andRecordsMilestone() = runTest {
+        addFixed(LocalDate.now().withDayOfMonth(1))
+        val analytics = RecordingAnalytics()
+        var milestones = 0
+        val prompts = object : com.postpole.gharkhata.pro.ProPrompts by com.postpole.gharkhata.pro.NoProPrompts {
+            override suspend fun recordBillMilestone() { milestones++ }
+        }
+        val vm = ProviderListViewModel(db.repository, FakeProStatus(true), prompts, analytics)
+        val ym = LocalDate.now().let { it.year * 100 + it.monthValue }
+
+        assertTrue(vm.buildShareText(ym, stubFormatter) != null)
+        assertTrue(analytics.events.isEmpty())
+        vm.onBillsShared()
+
+        assertEquals(listOf(AnalyticsEvents.BILL_SHARED), analytics.events.toList())
+        assertEquals(mapOf<String, Any>("format" to "text_all"), analytics.params.single().second)
+        assertEquals(1, milestones)
+    }
+
+    @Test
+    fun share_empty_noEvent() = runTest {
+        // Provider starts this month, so the previous month bills nothing.
+        addFixed(LocalDate.now().withDayOfMonth(1))
+        val analytics = RecordingAnalytics()
+        val vm = ProviderListViewModel(db.repository, FakeProStatus(true), analytics = analytics)
+        val prev = ProviderListViewModel.previousYearMonth(LocalDate.now())
+
+        assertEquals(null, vm.buildShareText(prev, stubFormatter))
+        assertTrue(analytics.events.isEmpty())
+    }
+
+    @Test
+    fun share_omitsArchivedProviders() = runTest {
+        val id = addFixed(LocalDate.now().withDayOfMonth(1))
+        db.providers.setArchived(id, true)
+        val vm = ProviderListViewModel(db.repository, FakeProStatus(true))
+        val ym = LocalDate.now().let { it.year * 100 + it.monthValue }
+        assertEquals(null, vm.buildShareText(ym, stubFormatter))
+    }
+
     @Test
     fun overpaidPreviousMonth_showsCredit() = runTest {
         val prev = LocalDate.now().withDayOfMonth(1).minusMonths(1)

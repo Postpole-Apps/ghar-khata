@@ -447,4 +447,12 @@
         <item quantity="other">%d days marked absent</item>
     </plurals>
     <string name="today_undo_dismiss_cd">Dismiss</string>
+    <string name="providers_share_bills">Share this month\'s bills</string>
+    <string name="providers_share_bills_title">Share bills for which month?</string>
+    <string name="providers_share_bills_confirm">Share</string>
+    <string name="household_bill_share_chooser">Share bills</string>
+    <string name="household_billtext_title">Ghar Khata · %1$s</string>
+    <string name="household_billtext_grand_due">All providers, total due: %1$s</string>
+    <string name="household_bills_empty">Nothing to share for that month yet.</string>
+    <string name="billtext_footer_play">https://play.google.com/store/apps/details?id=com.postpole.gharkhata</string>
 </resources>
