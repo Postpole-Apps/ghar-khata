@@ -285,4 +285,11 @@ class ProviderMonthViewModelTest {
         assertEquals(1, logged.size)
         assertEquals(mapOf<String, Any>("provider_type" to ProviderType.MILK.name), logged.single().second)
     }
+
+    @Test fun copy_logsBillCopied_noParams_andDoesNotRecordMilestone() = runTest {
+        val v = vm(milk(), 202611)
+        v.onCopied()
+        assertEquals(listOf(AnalyticsEvents.BILL_COPIED), analytics.events.toList())
+        assertEquals(emptyMap<String, Any>(), analytics.params.single().second)
+    }
 }

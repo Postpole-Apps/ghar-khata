@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
@@ -43,6 +44,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -108,6 +111,9 @@ fun BillPreviewScreen(
     val shareText = remember(provider, bill, state.settlement) {
         if (provider != null && bill != null) formatter.format(provider, bill, state.settlement) else ""
     }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val copiedMessage = stringResource(R.string.bill_copied)
+    val copyLabel = stringResource(R.string.bill_copy_clip_label)
     val cardBuilder = remember(context) { BillCardBuilder(StringSource { id, args -> context.getString(id, *args) }) }
     fun shareFile(format: BillFileFormat) {
         if (!isPro) { showPro = true; return }
@@ -130,6 +136,16 @@ fun BillPreviewScreen(
         onShareImage = { shareFile(BillFileFormat.IMAGE) },
         onSharePdf = { shareFile(BillFileFormat.PDF) },
         onShareText = { shareAsText(context, shareText); viewModel.onShared("text") },
+        onCopy = {
+            if (copyToClipboard(context, copyLabel, shareText)) {
+                viewModel.onCopied()
+                scope.launch {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    snackbarHostState.showSnackbar(copiedMessage)
+                }
+            }
+        },
+        snackbarHostState = snackbarHostState,
         onShareWhatsApp = {
             BillTextFormatter.whatsAppUrl(provider?.phone, shareText)?.let {
                 openUrl(context, it); viewModel.onShared("whatsapp")
@@ -163,6 +179,17 @@ private fun shareAsText(context: Context, text: String) {
     startSafely(context, Intent.createChooser(send, context.getString(R.string.bill_share_chooser)))
 }
 
+/** Puts [text] on the clipboard as plain text. Needs no permission. Returns false if the clipboard is unavailable. */
+internal fun copyToClipboard(context: Context, label: String, text: String): Boolean {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager ?: return false
+    return try {
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText(label, text))
+        true
+    } catch (_: RuntimeException) {
+        false
+    }
+}
+
 private fun openUrl(context: Context, url: String) =
     startSafely(context, Intent(Intent.ACTION_VIEW, Uri.parse(url)))
 
@@ -187,12 +214,15 @@ internal fun BillPreviewContent(
     onShareText: () -> Unit,
     onShareWhatsApp: () -> Unit,
     onMarkPaid: () -> Unit,
+    onCopy: () -> Unit = {},
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val gk = MaterialTheme.gharColors
     val cs = MaterialTheme.colorScheme
     val provider = state.provider
     val bill = state.bill
     val locale = Locale.getDefault()
+    Box(Modifier.fillMaxSize()) {
     Column(
         Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(gk.hero, gk.heroVariant))).statusBarsPadding(),
     ) {
@@ -282,7 +312,10 @@ internal fun BillPreviewContent(
                     style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant,
                     modifier = Modifier.padding(start = 4.dp, top = 8.dp),
                 )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                     if (BillTextFormatter.whatsAppNumber(provider.phone) != null) {
                         BigButton(
                             stringResource(R.string.bill_share_whatsapp), Icons.AutoMirrored.Outlined.Chat,
@@ -293,6 +326,14 @@ internal fun BillPreviewContent(
                         stringResource(R.string.bill_share_text), Icons.Outlined.Share,
                         container = cs.surfaceContainerHigh, content = cs.onSurface, modifier = Modifier.weight(1f), onClick = onShareText,
                     )
+                    if (!(segments.isEmpty() && bill.duePaise == 0L)) {
+                        val copyCd = stringResource(R.string.bill_copy_cd)
+                        BigButton(
+                            stringResource(R.string.bill_share_copy), Icons.Outlined.ContentCopy,
+                            container = cs.surfaceContainerHigh, content = cs.onSurface,
+                            modifier = Modifier.weight(1f).semantics { contentDescription = copyCd }, onClick = onCopy,
+                        )
+                    }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     BigButton(
@@ -313,6 +354,8 @@ internal fun BillPreviewContent(
                 )
             }
         }
+    }
+    SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).padding(16.dp))
     }
 }
 
