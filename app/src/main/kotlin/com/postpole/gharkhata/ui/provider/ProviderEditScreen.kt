@@ -111,7 +111,7 @@ private val DAYS = listOf(
 )
 
 @Composable
-fun ProviderEditScreen(onBack: () -> Unit, viewModel: ProviderEditViewModel = hiltViewModel()) {
+fun ProviderEditScreen(onBack: () -> Unit, onDeleted: () -> Unit = onBack, viewModel: ProviderEditViewModel = hiltViewModel()) {
     val form by viewModel.form.collectAsStateWithLifecycle()
     val errors by viewModel.errors.collectAsStateWithLifecycle()
     val archived by viewModel.archived.collectAsStateWithLifecycle()
@@ -212,7 +212,7 @@ fun ProviderEditScreen(onBack: () -> Unit, viewModel: ProviderEditViewModel = hi
                     confirmDelete = false
                     scope.launch {
                         viewModel.delete()
-                        onBack()
+                        onDeleted()
                     }
                 }) { Text(stringResource(R.string.provider_delete), color = MaterialTheme.colorScheme.error) }
             },

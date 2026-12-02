@@ -10,9 +10,12 @@ object BackupNudge {
         lastBackupAtMillis: Long?,
         dismissedAtMillis: Long?,
         hasProviders: Boolean,
+        firstDataAtMillis: Long? = null,
     ): Boolean {
         if (!hasProviders) return false
-        val backupDue = lastBackupAtMillis == null || nowMillis - lastBackupAtMillis >= INTERVAL_MILLIS
+        // With no backup yet, the clock starts at the first data, so a new install is not nudged at once.
+        val since = lastBackupAtMillis ?: firstDataAtMillis
+        val backupDue = since == null || nowMillis - since >= INTERVAL_MILLIS
         val dismissDue = dismissedAtMillis == null || nowMillis - dismissedAtMillis >= INTERVAL_MILLIS
         return backupDue && dismissDue
     }

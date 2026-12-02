@@ -8,8 +8,12 @@ class BackupNudgeTest {
     private val day = 24L * 60 * 60 * 1000
     private val now = 100 * day
 
-    private fun show(last: Long? = null, dismissed: Long? = null, providers: Boolean = true) =
-        BackupNudge.shouldShow(now, last, dismissed, providers)
+    private fun show(last: Long? = null, dismissed: Long? = null, providers: Boolean = true, first: Long? = null) =
+        BackupNudge.shouldShow(now, last, dismissed, providers, first)
+
+    @Test fun newInstall_firstDataJustNow_hidden() = assertFalse(show(first = now))
+    @Test fun firstData14DaysAgo_noBackup_shown() = assertTrue(show(first = now - 14 * day))
+    @Test fun firstData30DaysAgo_recentBackup_hidden() = assertFalse(show(last = now - day, first = now - 30 * day))
 
     @Test fun noProviders_hidden() = assertFalse(show(providers = false))
     @Test fun neverBackedUp_shown() = assertTrue(show())

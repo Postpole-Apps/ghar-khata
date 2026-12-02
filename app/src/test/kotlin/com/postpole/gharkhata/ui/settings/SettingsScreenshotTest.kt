@@ -52,7 +52,7 @@ class SettingsScreenshotTest {
                     removeAds = removeAds,
                     themeMode = ThemeMode.SYSTEM,
                     dynamicColor = false,
-                    currency = "INR",
+                   
                     reminderMinutes = if (isPro) 8 * 60 else null,
                 )
             }

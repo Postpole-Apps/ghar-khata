@@ -23,7 +23,7 @@ class SettingsWidgetRowTest {
     private fun show(supported: Boolean, onPin: () -> Unit = {}) = compose.setContent {
         GharKhataTheme(dynamicColor = false) {
             SettingsContent(
-                isPro = true, themeMode = ThemeMode.SYSTEM, dynamicColor = false, currency = "INR",
+                isPro = true, themeMode = ThemeMode.SYSTEM, dynamicColor = false,
                 reminderMinutes = null, showWidgetPin = supported, onWidgetPin = onPin,
             )
         }

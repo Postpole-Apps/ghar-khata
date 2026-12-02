@@ -266,7 +266,13 @@ fun AppNavHost(
                     navArgument("type") { type = NavType.StringType; nullable = true; defaultValue = null },
                 ),
             ) {
-                ProviderEditScreen(onBack = { navController.popBackStack() })
+                ProviderEditScreen(
+                    onBack = { navController.popBackStack() },
+                    // The deleted provider's month screen is below us on the stack; skip past it to the list.
+                    onDeleted = {
+                        if (!navController.popBackStack(Routes.PROVIDERS, inclusive = false)) switchTab(Routes.PROVIDERS)
+                    },
+                )
             }
             composable(
                 Routes.PROVIDER_MONTH,

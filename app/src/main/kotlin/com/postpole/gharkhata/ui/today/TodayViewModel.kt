@@ -139,6 +139,7 @@ class TodayViewModel internal constructor(
                 lastBackupAtMillis = backup.first,
                 dismissedAtMillis = backup.second,
                 hasProviders = providers.isNotEmpty(),
+                firstDataAtMillis = providers.minOfOrNull { it.createdAt },
             ),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayState(todayEpochDay, todayEpochDay))

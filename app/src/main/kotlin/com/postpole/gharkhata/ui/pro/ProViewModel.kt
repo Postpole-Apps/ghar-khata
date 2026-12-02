@@ -13,7 +13,9 @@ import com.postpole.gharkhata.pro.ProDismissMethod
 import com.postpole.gharkhata.pro.ProPromptTrigger
 import com.postpole.gharkhata.pro.ProPrompts
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -66,7 +68,23 @@ class ProViewModel @Inject constructor(
         billing.launchPurchase(activity, Product.REMOVE_ADS)
     }
 
+    private val _restoreResults = Channel<RestoreResult>(Channel.BUFFERED)
+
+    /** One-shot outcome of the user's "Restore purchases" tap, so the sheet can say what happened. */
+    val restoreResults: Flow<RestoreResult> = _restoreResults.receiveAsFlow()
+
     fun restore() {
-        viewModelScope.launch { billing.restore() }
+        viewModelScope.launch {
+            _restoreResults.trySend(restoreResult(billing.restore(), isPro.value || hasRemoveAds.value))
+        }
     }
+}
+
+enum class RestoreResult { RESTORED, NOTHING_TO_RESTORE, ERROR }
+
+/** [queried] is whether Play answered; [ownsAnything] is read after the query has been applied. */
+internal fun restoreResult(queried: Boolean, ownsAnything: Boolean): RestoreResult = when {
+    !queried -> RestoreResult.ERROR
+    ownsAnything -> RestoreResult.RESTORED
+    else -> RestoreResult.NOTHING_TO_RESTORE
 }
