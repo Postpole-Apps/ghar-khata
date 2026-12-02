@@ -18,16 +18,18 @@ internal data class BackupData(
     val rateChanges: List<RateChangeEntity>,
     val dayMarks: List<DayMarkEntity>,
     val settlements: List<MonthSettlementEntity>,
+    val adjustments: List<MonthAdjustmentEntity> = emptyList(),
 ) {
-    val rowCount: Int get() = providers.size + rateChanges.size + dayMarks.size + settlements.size
+    val rowCount: Int get() = providers.size + rateChanges.size + dayMarks.size + settlements.size + adjustments.size
 }
 
 /**
  * Versioned JSON backup of all Room data. Works on plain streams; the UI supplies them from the
  * Storage Access Framework, so no storage permission is needed.
  *
- * Format v2: `{"format":"postpole-backup","version":2,"exportedAt":<ms>,"providers":[…],
- * "rate_changes":[…],"day_marks":[…],"month_settlements":[…]}`; each row object uses the entity's
+ * Format v4 (v2 and v3 are still read; `month_adjustments` is absent before v4 and reads as empty):
+ * `{"format":"postpole-backup","version":2,"exportedAt":<ms>,"providers":[…],
+ * "rate_changes":[…],"day_marks":[…],"month_settlements":[…],"month_adjustments":[…]}`; each row object uses the entity's
  * field names, enums as their names. Add new tables as new top-level arrays and bump
  * [FORMAT_VERSION]; keep reading older versions once the app is released.
  */
@@ -43,6 +45,7 @@ class BackupRepository @Inject constructor(
                 rateChanges = db.rateChangeDao().getAll(),
                 dayMarks = db.dayMarkDao().getAll(),
                 settlements = db.monthSettlementDao().getAll(),
+                adjustments = db.monthAdjustmentDao().getAll(),
             )
         }
         val json = JSONObject()
@@ -53,6 +56,7 @@ class BackupRepository @Inject constructor(
             .put("rate_changes", JSONArray().apply { data.rateChanges.forEach { put(it.toJson()) } })
             .put("day_marks", JSONArray().apply { data.dayMarks.forEach { put(it.toJson()) } })
             .put("month_settlements", JSONArray().apply { data.settlements.forEach { put(it.toJson()) } })
+            .put("month_adjustments", JSONArray().apply { data.adjustments.forEach { put(it.toJson()) } })
         out.write(json.toString(2).toByteArray(Charsets.UTF_8))
         out.flush()
         return data.providers.size
@@ -71,6 +75,7 @@ class BackupRepository @Inject constructor(
             db.rateChangeDao().insertAll(data.rateChanges)
             db.dayMarkDao().insertAll(data.dayMarks)
             db.monthSettlementDao().insertAll(data.settlements)
+            db.monthAdjustmentDao().insertAll(data.adjustments)
         }
         return data.providers.size
     }
@@ -86,10 +91,11 @@ class BackupRepository @Inject constructor(
                 rateChanges = db.rateChangeDao().getAll(),
                 dayMarks = db.dayMarkDao().getAll(),
                 settlements = db.monthSettlementDao().getAll(),
+                adjustments = db.monthAdjustmentDao().getAll(),
             )
         }
         val csv = com.postpole.gharkhata.domain.AttendanceCsv.build(
-            data.providers, data.rateChanges, data.dayMarks, data.settlements, today,
+            data.providers, data.rateChanges, data.dayMarks, data.settlements, today, data.adjustments,
         )
         out.write(csv.toByteArray(Charsets.UTF_8))
         out.flush()
@@ -133,7 +139,20 @@ class BackupRepository @Inject constructor(
                     throw InvalidBackupException("Settlement for unknown provider ${it.providerId}")
                 }
             }
-            return BackupData(providers, rates, marks, settlements)
+            val adjustments = (root.optJSONArray("month_adjustments") ?: JSONArray()).map { it.toAdjustment() }
+            val adjustmentIds = HashSet<Long>()
+            val adjustmentKeys = HashSet<Triple<Long, Int, AdjustmentKind>>()
+            adjustments.forEach {
+                if (!adjustmentIds.add(it.id)) throw InvalidBackupException("Duplicate adjustment id ${it.id}")
+                if (!adjustmentKeys.add(Triple(it.providerId, it.yearMonth, it.kind))) {
+                    throw InvalidBackupException("Duplicate adjustment")
+                }
+                if (it.providerId !in providerIds) {
+                    throw InvalidBackupException("Adjustment for unknown provider ${it.providerId}")
+                }
+                if (it.amountPaise <= 0L) throw InvalidBackupException("Adjustment amount must be positive")
+            }
+            return BackupData(providers, rates, marks, settlements, adjustments)
         } catch (e: JSONException) {
             throw InvalidBackupException("Malformed backup file", e)
         } catch (e: IllegalArgumentException) {
@@ -231,9 +250,28 @@ class BackupRepository @Inject constructor(
         note = optNullableString("note"),
     )
 
+    private fun MonthAdjustmentEntity.toJson() = JSONObject()
+        .put("id", id)
+        .put("providerId", providerId)
+        .put("yearMonth", yearMonth)
+        .put("kind", kind.name)
+        .put("amountPaise", amountPaise)
+        .put("note", note ?: JSONObject.NULL)
+        .put("recordedOnEpochDay", recordedOnEpochDay)
+
+    private fun JSONObject.toAdjustment() = MonthAdjustmentEntity(
+        id = getLong("id"),
+        providerId = getLong("providerId"),
+        yearMonth = getInt("yearMonth"),
+        kind = AdjustmentKind.valueOf(getString("kind")),
+        amountPaise = getLong("amountPaise"),
+        note = optNullableString("note"),
+        recordedOnEpochDay = getLong("recordedOnEpochDay"),
+    )
+
     companion object {
         const val FORMAT_NAME = "postpole-backup"
-        const val FORMAT_VERSION = 3
+        const val FORMAT_VERSION = 4
         private const val MIN_READABLE_VERSION = 2
     }
 }

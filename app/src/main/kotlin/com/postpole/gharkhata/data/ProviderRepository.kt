@@ -11,6 +11,7 @@ class ProviderRepository @Inject constructor(
     private val rates: RateChangeDao,
     private val marks: DayMarkDao,
     private val settlements: MonthSettlementDao,
+    private val adjustments: MonthAdjustmentDao,
 ) {
     fun observeActive(): Flow<List<ProviderEntity>> = providers.observeActive()
     fun observeAll(): Flow<List<ProviderEntity>> = providers.observeAll()
@@ -49,4 +50,11 @@ class ProviderRepository @Inject constructor(
         settlements.get(providerId, yyyymm)
     suspend fun saveSettlement(s: MonthSettlementEntity) = settlements.upsert(s)
     suspend fun deleteSettlement(providerId: Long, yyyymm: Int) = settlements.delete(providerId, yyyymm)
+
+    fun observeAdjustments(providerId: Long): Flow<List<MonthAdjustmentEntity>> = adjustments.observeFor(providerId)
+    suspend fun getAlreadyGiven(providerId: Long, yyyymm: Int): MonthAdjustmentEntity? =
+        adjustments.get(providerId, yyyymm, AdjustmentKind.ALREADY_GIVEN)
+    suspend fun saveAdjustment(a: MonthAdjustmentEntity) { adjustments.upsert(a) }
+    suspend fun deleteAlreadyGiven(providerId: Long, yyyymm: Int) =
+        adjustments.delete(providerId, yyyymm, AdjustmentKind.ALREADY_GIVEN)
 }

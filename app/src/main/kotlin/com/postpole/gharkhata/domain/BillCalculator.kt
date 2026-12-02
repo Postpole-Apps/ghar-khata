@@ -2,7 +2,9 @@ package com.postpole.gharkhata.domain
 
 import com.postpole.gharkhata.data.BillingMode
 import com.postpole.gharkhata.data.DayMarkEntity
+import com.postpole.gharkhata.data.AdjustmentKind
 import com.postpole.gharkhata.data.DayStatus
+import com.postpole.gharkhata.data.MonthAdjustmentEntity
 import com.postpole.gharkhata.data.MonthSettlementEntity
 import com.postpole.gharkhata.data.ProviderEntity
 import com.postpole.gharkhata.data.RateChangeEntity
@@ -21,7 +23,8 @@ import java.time.YearMonth
  * carrying a running balance: a settled month resets it to `billedPaise - paidPaise` (the snapshot is the
  * month's due, so it already includes whatever was carried in; an overpayment makes it negative, a credit);
  * a month without a settlement row adds its own computed total. Callers must pass all of the provider's marks
- * and rates. Rounding happens once, on each month's exact total; line amounts are cumulatively rounded so
+ * and rates; an ALREADY_GIVEN adjustment for a month is deducted from that month's total (also when that month
+ * is walked into the previous balance, unless it is settled: then only the snapshot counts). Rounding happens once, on each month's exact total; line amounts are cumulatively rounded so
  * they add up to that total.
  */
 object BillCalculator {
@@ -44,8 +47,12 @@ object BillCalculator {
         yearMonth: Int,
         today: Long,
         settlements: List<MonthSettlementEntity>,
+        adjustments: List<MonthAdjustmentEntity> = emptyList(),
     ): MonthBill {
         val own = settlements.filter { it.providerId == provider.id }.associateBy { it.yearMonth }
+        val given = adjustments
+            .filter { it.providerId == provider.id && it.kind == AdjustmentKind.ALREADY_GIVEN }
+            .associate { it.yearMonth to it.amountPaise }
         var previous = 0L
         val target = YearMonth.of(yearMonth / 100, yearMonth % 100)
         var m = YearMonth.from(LocalDate.ofEpochDay(provider.startEpochDay))
@@ -54,10 +61,10 @@ object BillCalculator {
             val code = m.year * 100 + m.monthValue
             val s = own[code]
             previous = if (s != null) s.billedPaise - s.paidPaise
-            else previous + month(provider, rates, marks, code, today).totalPaise
+            else previous + month(provider, rates, marks, code, today, given[code] ?: 0L).totalPaise
             m = m.plusMonths(1)
         }
-        val bill = month(provider, rates, marks, yearMonth, today)
+        val bill = month(provider, rates, marks, yearMonth, today, given[yearMonth] ?: 0L)
         if (previous == 0L) return bill
         val lines = bill.lines + BillLine(BillLineKind.PREVIOUS_BALANCE, amountPaise = previous)
         return MonthBill(yearMonth, lines, bill.totalPaise, previous, bill.totalPaise + previous)
@@ -70,6 +77,7 @@ object BillCalculator {
         marks: List<DayMarkEntity>,
         yearMonth: Int,
         today: Long,
+        givenPaise: Long,
     ): MonthBill {
         val ym =YearMonth.of(yearMonth / 100, yearMonth % 100)
         val monthStart = ym.atDay(1).toEpochDay()
@@ -190,6 +198,11 @@ object BillCalculator {
                     lines += BillLine(BillLineKind.DEDUCTION, start, end, quantity = chargedTotal.toDouble(), amountPaise = step(deductExact.negate()))
                 }
             }
+        }
+        if (givenPaise > 0L) {
+            // A deduction, like MONTHLY_FIXED absences. The total (and so the due) may go negative: a credit.
+            lines += BillLine(BillLineKind.ALREADY_GIVEN, amountPaise = -givenPaise)
+            return MonthBill(yearMonth, lines, total - givenPaise, 0L, total - givenPaise)
         }
         return MonthBill(yearMonth, lines, total, 0L, total)
     }

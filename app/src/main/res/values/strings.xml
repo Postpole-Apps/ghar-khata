@@ -468,4 +468,14 @@
     <string name="household_billtext_grand_due">All providers, total due: %1$s</string>
     <string name="household_bills_empty">Nothing to share for that month yet.</string>
     <string name="billtext_footer_play">https://play.google.com/store/apps/details?id=com.postpole.gharkhata</string>
+    <string name="month_already_given">Already given</string>
+    <string name="month_already_given_title">Amount already given</string>
+    <string name="month_already_given_amount">Amount</string>
+    <string name="month_already_given_note">Note (optional)</string>
+    <string name="already_given_disclaimer">This is only a record for you. No money moves through the app.</string>
+    <string name="month_already_given_clear">Clear</string>
+    <string name="month_already_given_clear_title">Clear this amount?</string>
+    <string name="month_already_given_clear_message">This removes the amount already given for %1$s in %2$s. The bill goes back to the full due. This is only a record for you. No money moves through the app.</string>
+    <string name="billtext_already_given">Already given: %1$s</string>
+    <string name="bill_line_already_given">Already given</string>
 </resources>

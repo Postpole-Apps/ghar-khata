@@ -133,6 +133,32 @@ class FakeSettlementDao : MonthSettlementDao {
     override suspend fun deleteAll() = Unit
 }
 
+class FakeAdjustmentDao : com.postpole.gharkhata.data.MonthAdjustmentDao {
+    val all = MutableStateFlow<List<com.postpole.gharkhata.data.MonthAdjustmentEntity>>(emptyList())
+    private var nextId = 1L
+
+    override fun observeFor(providerId: Long) = all.map { l -> l.filter { it.providerId == providerId } }
+
+    override suspend fun get(providerId: Long, yyyymm: Int, kind: com.postpole.gharkhata.data.AdjustmentKind) =
+        all.value.firstOrNull { it.providerId == providerId && it.yearMonth == yyyymm && it.kind == kind }
+
+    override suspend fun upsert(adjustment: com.postpole.gharkhata.data.MonthAdjustmentEntity): Long {
+        val id = nextId++
+        all.value = all.value.filterNot {
+            it.providerId == adjustment.providerId && it.yearMonth == adjustment.yearMonth && it.kind == adjustment.kind
+        } + adjustment.copy(id = id)
+        return id
+    }
+
+    override suspend fun delete(providerId: Long, yyyymm: Int, kind: com.postpole.gharkhata.data.AdjustmentKind) {
+        all.value = all.value.filterNot { it.providerId == providerId && it.yearMonth == yyyymm && it.kind == kind }
+    }
+
+    override suspend fun getAll() = all.value
+    override suspend fun insertAll(adjustments: List<com.postpole.gharkhata.data.MonthAdjustmentEntity>) = Unit
+    override suspend fun deleteAll() = Unit
+}
+
 /** Fake Pro entitlement (no Play Billing). */
 class FakeProStatus(pro: Boolean = false) : ProStatus {
     override val isPro = MutableStateFlow(pro)
@@ -156,5 +182,6 @@ class TestDb {
     val providers = FakeProviderDao(rates)
     val marks = FakeMarkDao()
     val settlements = FakeSettlementDao()
-    val repository = ProviderRepository(providers, rates, marks, settlements)
+    val adjustments = FakeAdjustmentDao()
+    val repository = ProviderRepository(providers, rates, marks, settlements, adjustments)
 }

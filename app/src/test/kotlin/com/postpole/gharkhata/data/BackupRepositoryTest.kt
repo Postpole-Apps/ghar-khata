@@ -53,10 +53,13 @@ class BackupRepositoryTest {
         db.dayMarkDao().upsert(DayMarkEntity(id, 20_001, DayStatus.PRESENT, qty = 2.0, updatedAt = 9))
         db.dayMarkDao().upsert(DayMarkEntity(id, 20_002, DayStatus.ABSENT, updatedAt = 9))
         db.monthSettlementDao().upsert(MonthSettlementEntity(id, 202611, 18000, 18000, 20_030, "paid"))
+        db.monthAdjustmentDao().upsert(MonthAdjustmentEntity(providerId = id, yearMonth = 202611, kind = AdjustmentKind.ALREADY_GIVEN, amountPaise = 5000, note = "cash", recordedOnEpochDay = 20_020))
         val providers = db.providerDao().getAll()
         val rates = db.rateChangeDao().getAll()
         val marks = db.dayMarkDao().getAll()
         val settlements = db.monthSettlementDao().getAll()
+        val adjustments = db.monthAdjustmentDao().getAll()
+        assertEquals(1, adjustments.size)
         val json = export()
 
         db.providerDao().deleteAll()
@@ -68,6 +71,7 @@ class BackupRepositoryTest {
         assertEquals(rates, db.rateChangeDao().getAll())
         assertEquals(marks, db.dayMarkDao().getAll())
         assertEquals(settlements, db.monthSettlementDao().getAll())
+        assertEquals(adjustments, db.monthAdjustmentDao().getAll())
     }
 
     @Test
@@ -82,7 +86,7 @@ class BackupRepositoryTest {
     fun export_isVersionedAndNamed() {
         val json = export()
         assertEquals(true, json.contains("\"format\": \"postpole-backup\""))
-        assertEquals(true, json.contains("\"version\": 3"))
+        assertEquals(true, json.contains("\"version\": 4"))
     }
 
     @Test
@@ -148,5 +152,40 @@ class BackupRepositoryTest {
         val out = ByteArrayOutputStream()
         assertEquals(0, repo.exportItemsCsv(out))
         assertEquals(com.postpole.gharkhata.domain.AttendanceCsv.HEADER + "\r\n", out.toString(Charsets.UTF_8))
+    }
+
+    private val p1 = """{"id":1,"name":"a","type":"MILK","billingMode":"PER_UNIT","unitLabel":"L","defaultQty":1.0,""" +
+        """"scheduleMask":0,"paidLeavesPerMonth":0,"startEpochDay":1,"archived":false,"phone":null,""" +
+        """"note":null,"sortOrder":0,"createdAt":1}"""
+
+    private fun adj(id: Long = 1, provider: Long = 1, kind: String = "ALREADY_GIVEN", amount: Long = 100) =
+        """{"id":$id,"providerId":$provider,"yearMonth":202611,"kind":"$kind","amountPaise":$amount,"note":null,"recordedOnEpochDay":5}"""
+
+    private fun v4(vararg adjustments: String) =
+        """{"format":"postpole-backup","version":4,"providers":[$p1],"rate_changes":[],"day_marks":[],""" +
+            """"month_settlements":[],"month_adjustments":[${adjustments.joinToString(",")}]}"""
+
+    @Test
+    fun olderBackupWithoutAdjustments_importsWithEmptyList() = runBlocking {
+        val v3 = """{"format":"postpole-backup","version":3,"providers":[$p1],"rate_changes":[],"day_marks":[],"month_settlements":[]}"""
+        assertEquals(1, importText(v3))
+        assertEquals(emptyList<MonthAdjustmentEntity>(), db.monthAdjustmentDao().getAll())
+    }
+
+    @Test
+    fun invalidAdjustments_areRejected() = runBlocking {
+        db.providerDao().upsert(provider("keep"))
+        listOf(
+            v4(adj(amount = 0)),
+            v4(adj(amount = -5)),
+            v4(adj(provider = 9)),
+            v4(adj(kind = "BONUS")),
+            v4(adj(id = 1), adj(id = 1, kind = "ALREADY_GIVEN")),
+            v4(adj(id = 1), adj(id = 2)), // same provider, month, kind
+        ).forEach { bad ->
+            assertThrows(bad, InvalidBackupException::class.java) { runBlocking { importText(bad) } }
+        }
+        assertEquals(listOf("keep"), db.providerDao().getAll().map { it.name })
+        assertEquals(1, importText(v4(adj())))
     }
 }

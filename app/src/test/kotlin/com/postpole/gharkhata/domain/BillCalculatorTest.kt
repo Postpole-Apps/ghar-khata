@@ -273,4 +273,61 @@ class BillCalculatorTest {
         assertEquals(3L, bill.totalPaise)
         assertEquals(bill.totalPaise, bill.lines.filter { it.kind == BillLineKind.RATE_SEGMENT }.sumOf { it.amountPaise })
     }
+
+    // ---- Already given ----
+
+    private fun given(ym: Int, paise: Long) = com.postpole.gharkhata.data.MonthAdjustmentEntity(
+        providerId = 1, yearMonth = ym, kind = com.postpole.gharkhata.data.AdjustmentKind.ALREADY_GIVEN,
+        amountPaise = paise, recordedOnEpochDay = 0,
+    )
+
+    private fun computeGiven(
+        p: ProviderEntity,
+        rates: List<RateChangeEntity>,
+        adjustments: List<com.postpole.gharkhata.data.MonthAdjustmentEntity>,
+        settlements: List<MonthSettlementEntity> = emptyList(),
+        ym: Int = nov,
+    ) = BillCalculator.compute(p, rates, emptyList(), ym, afterNov, settlements, adjustments)
+
+    // Maid ₹8,000 for November, ₹2,000 already given → total and due ₹6,000, with a negative line.
+    @Test fun alreadyGiven_reducesDue_andAddsLine() {
+        val p = provider(BillingMode.MONTHLY_FIXED, Schedule.ALL_DAYS)
+        val bill = computeGiven(p, listOf(rate(longAgo, 800_000)), listOf(given(nov, 200_000)))
+        assertEquals(600_000L, bill.totalPaise)
+        assertEquals(0L, bill.previousBalancePaise)
+        assertEquals(600_000L, bill.duePaise)
+        assertEquals(-200_000L, bill.lines.single { it.kind == BillLineKind.ALREADY_GIVEN }.amountPaise)
+        // No adjustment: unchanged.
+        assertEquals(800_000L, computeGiven(p, listOf(rate(longAgo, 800_000)), emptyList()).duePaise)
+    }
+
+    @Test fun alreadyGiven_largerThanTotal_dueIsNegative() {
+        val p = provider(BillingMode.MONTHLY_FIXED, Schedule.ALL_DAYS)
+        val bill = computeGiven(p, listOf(rate(longAgo, 800_000)), listOf(given(nov, 900_000)))
+        assertEquals(-100_000L, bill.totalPaise)
+        assertEquals(-100_000L, bill.duePaise)
+        // Settling it (paid 0) carries the credit into December.
+        val s = listOf(MonthSettlementEntity(1, nov, bill.duePaise, 0, 0))
+        val dec = computeGiven(p, listOf(rate(longAgo, 800_000)), listOf(given(nov, 900_000)), s, ym = 202612)
+        assertEquals(-100_000L, dec.previousBalancePaise)
+    }
+
+    @Test fun unsettledPreviousMonth_alreadyGiven_isIncludedInPreviousBalance() {
+        val p = provider(BillingMode.MONTHLY_FIXED, Schedule.ALL_DAYS, start = day(1, 10))
+        val rates = listOf(rate(day(1, 10), 800_000))
+        // October is unsettled: ₹8,000 - ₹2,000 carried into November. Nov total is ₹8,000.
+        val bill = computeGiven(p, rates, listOf(given(202610, 200_000)))
+        assertEquals(600_000L, bill.previousBalancePaise)
+        assertEquals(800_000L, bill.totalPaise)
+        assertEquals(1_400_000L, bill.duePaise)
+    }
+
+    @Test fun settledPreviousMonth_usesSettlementSnapshot_notAdjustment() {
+        val p = provider(BillingMode.MONTHLY_FIXED, Schedule.ALL_DAYS, start = day(1, 10))
+        val rates = listOf(rate(day(1, 10), 800_000))
+        val s = listOf(MonthSettlementEntity(1, 202610, 600_000, 500_000, 0))
+        val bill = computeGiven(p, rates, listOf(given(202610, 200_000)), s)
+        assertEquals(100_000L, bill.previousBalancePaise)
+        assertEquals(900_000L, bill.duePaise)
+    }
 }

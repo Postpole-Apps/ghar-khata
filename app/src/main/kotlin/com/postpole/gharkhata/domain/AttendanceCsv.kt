@@ -3,6 +3,7 @@ package com.postpole.gharkhata.domain
 import com.postpole.gharkhata.data.BillingMode
 import com.postpole.gharkhata.data.DayMarkEntity
 import com.postpole.gharkhata.data.DayStatus
+import com.postpole.gharkhata.data.MonthAdjustmentEntity
 import com.postpole.gharkhata.data.MonthSettlementEntity
 import com.postpole.gharkhata.data.ProviderEntity
 import com.postpole.gharkhata.data.RateChangeEntity
@@ -22,7 +23,8 @@ import java.time.YearMonth
  * monthly-fixed providers) and `amount` what that day adds to the bill before paid leaves and
  * deductions (qty x rate per unit, the rate per visit, one scheduled day's share of the salary for
  * monthly-fixed); both are empty when they do not apply. `bill` rows: one per month,
- * with amounts in rupees (two decimals), `paid`/`paid_on` when a settlement exists. Rows with quotes,
+ * with amounts in rupees (two decimals), `paid`/`paid_on` when a settlement exists. `billed` and `due` already
+ * include any "already given" deduction (no extra column or row type, so nothing new to escape). Rows with quotes,
  * commas or line breaks are escaped per RFC 4180; lines end in CRLF.
  */
 object AttendanceCsv {
@@ -34,12 +36,14 @@ object AttendanceCsv {
         marks: List<DayMarkEntity>,
         settlements: List<MonthSettlementEntity>,
         today: Long,
+        adjustments: List<MonthAdjustmentEntity> = emptyList(),
     ): String = buildString {
         append(HEADER).append("\r\n")
         for (p in providers.sortedWith(compareBy({ it.sortOrder }, { it.id }))) {
             val pRates = rates.filter { it.providerId == p.id }
             val pMarks = marks.filter { it.providerId == p.id }
             val pSettlements = settlements.filter { it.providerId == p.id }
+            val pAdjustments = adjustments.filter { it.providerId == p.id }
             val markByDay = pMarks.associateBy { it.epochDay }
             val sortedRates = pRates.sortedBy { it.effectiveFromEpochDay }
 
@@ -70,7 +74,7 @@ object AttendanceCsv {
             val end = YearMonth.from(LocalDate.ofEpochDay(today))
             while (m <= end) {
                 val code = m.year * 100 + m.monthValue
-                val bill = BillCalculator.compute(p, pRates, pMarks, code, today, pSettlements)
+                val bill = BillCalculator.compute(p, pRates, pMarks, code, today, pSettlements, pAdjustments)
                 val s = pSettlements.firstOrNull { it.yearMonth == code }
                 row(
                     "bill", p.name, "%04d-%02d".format(m.year, m.monthValue), "", "", "", "", "",

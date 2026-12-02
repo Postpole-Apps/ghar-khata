@@ -68,6 +68,34 @@ class MigrationTest {
         db.close()
     }
 
+    @Test
+    fun migration3To4_createsAdjustmentsTable_andKeepsRows() {
+        helper.createDatabase(DB, 3).apply {
+            execSQL(
+                "INSERT INTO providers (id, name, type, billingMode, unitLabel, defaultQty, weekendQty, scheduleMask, " +
+                    "paidLeavesPerMonth, startEpochDay, archived, archivedOnEpochDay, phone, note, sortOrder, createdAt) " +
+                    "VALUES (7, 'Maid', 'MAID', 'MONTHLY_FIXED', 'day', 1.0, NULL, 127, 0, 20000, 0, NULL, NULL, NULL, 0, 5)",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(DB, 4, true, MIGRATION_3_4)
+
+        db.execSQL(
+            "INSERT INTO month_adjustments (providerId, yearMonth, kind, amountPaise, note, recordedOnEpochDay) " +
+                "VALUES (7, 202611, 'ALREADY_GIVEN', 200000, NULL, 20500)",
+        )
+        db.query("SELECT name FROM providers WHERE id = 7").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals("Maid", c.getString(0))
+        }
+        db.query("SELECT amountPaise FROM month_adjustments").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(200000L, c.getLong(0))
+        }
+        db.close()
+    }
+
     private companion object {
         const val DB = "migration-test"
     }

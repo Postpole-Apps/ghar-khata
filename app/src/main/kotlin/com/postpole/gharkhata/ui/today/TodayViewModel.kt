@@ -177,7 +177,8 @@ class TodayViewModel internal constructor(
                         combine(
                             repository.observeMarks(pr.provider.id, pr.provider.startEpochDay, todayEpochDay),
                             repository.observeSettlements(pr.provider.id),
-                        ) { marks, settlements -> ProviderBillInput(pr, marks, settlements) }
+                            repository.observeAdjustments(pr.provider.id),
+                        ) { marks, settlements, adjustments -> ProviderBillInput(pr, marks, settlements, adjustments) }
                     },
                 ) { PreviousMonthBills.compute(todayEpochDay, it.toList()) }
             }

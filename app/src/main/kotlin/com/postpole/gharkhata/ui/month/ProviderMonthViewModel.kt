@@ -9,6 +9,8 @@ import com.postpole.gharkhata.analytics.AnalyticsParams
 import com.postpole.gharkhata.data.BillingMode
 import com.postpole.gharkhata.data.DayMarkEntity
 import com.postpole.gharkhata.data.DayStatus
+import com.postpole.gharkhata.data.AdjustmentKind
+import com.postpole.gharkhata.data.MonthAdjustmentEntity
 import com.postpole.gharkhata.data.MonthSettlementEntity
 import com.postpole.gharkhata.data.ProviderEntity
 import com.postpole.gharkhata.data.ProviderRepository
@@ -61,6 +63,8 @@ data class MonthState(
     val bill: MonthBill? = null,
     val cells: List<DayCell> = emptyList(),
     val settlement: MonthSettlementEntity? = null,
+    /** The "already given" record for the visible month, if any. */
+    val alreadyGiven: MonthAdjustmentEntity? = null,
     /** Days from the billing start to today (or month end) that were scheduled or marked. */
     val countedDays: Int = 0,
     val deliveredDays: Int = 0,
@@ -130,10 +134,10 @@ class ProviderMonthViewModel internal constructor(
         repository.observeAll().map { all -> all.firstOrNull { it.id == providerId } },
         repository.observeRates(providerId),
         repository.observeMarks(providerId, Long.MIN_VALUE, Long.MAX_VALUE),
-        repository.observeSettlements(providerId),
-    ) { ym, provider, rates, marks, settlements ->
+        combine(repository.observeSettlements(providerId), repository.observeAdjustments(providerId)) { s, a -> s to a },
+    ) { ym, provider, rates, marks, (settlements, adjustments) ->
         if (provider == null) return@combine MonthState(ym, todayEpochDay, loaded = true)
-        build(provider, rates, marks, settlements, ym)
+        build(provider, rates, marks, settlements, adjustments, ym)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MonthState(selected.value, todayEpochDay))
 
     init {
@@ -149,9 +153,10 @@ class ProviderMonthViewModel internal constructor(
         rates: List<com.postpole.gharkhata.data.RateChangeEntity>,
         marks: List<DayMarkEntity>,
         settlements: List<MonthSettlementEntity>,
+        adjustments: List<MonthAdjustmentEntity>,
         ym: Int,
     ): MonthState {
-        val bill = BillCalculator.compute(provider, rates, marks, ym, todayEpochDay, settlements)
+        val bill = BillCalculator.compute(provider, rates, marks, ym, todayEpochDay, settlements, adjustments)
         val month = YearMonth.of(ym / 100, ym % 100)
         val markByDay = marks.associateBy { it.epochDay }
         val cells = (1..month.lengthOfMonth()).map { dom ->
@@ -168,6 +173,7 @@ class ProviderMonthViewModel internal constructor(
             bill = bill,
             cells = cells,
             settlement = settlements.firstOrNull { it.yearMonth == ym },
+            alreadyGiven = adjustments.firstOrNull { it.yearMonth == ym && it.kind == AdjustmentKind.ALREADY_GIVEN },
             countedDays = counted.size,
             deliveredDays = counted.count { it.delivered },
             absentDays = counted.count { it.kind == DayCellKind.ABSENT },
@@ -259,6 +265,42 @@ class ProviderMonthViewModel internal constructor(
         if (s.provider == null || s.settlement == null) return
         val ym = s.yearMonth
         viewModelScope.launch { repository.deleteSettlement(providerId, ym) }
+    }
+
+    /**
+     * Records (or replaces) the one "already given" amount for the visible month. A real save (new row or a
+     * changed amount / note) logs `already_given_saved` and records one bill milestone; saving the same values
+     * again is a no-op. No Pro sheet or `reserve` here: the Month screen owns the automatic sheet. Returns
+     * false when nothing was saved (no provider yet, or the amount is not positive).
+     */
+    fun saveAlreadyGiven(paise: Long, note: String?): Boolean {
+        val s = state.value
+        if (s.provider == null || paise <= 0) return false
+        val cleanNote = note?.trim()?.ifEmpty { null }
+        val existing = s.alreadyGiven
+        if (existing != null && existing.amountPaise == paise && existing.note == cleanNote) return true
+        val row = MonthAdjustmentEntity(
+            providerId = providerId,
+            yearMonth = s.yearMonth,
+            kind = AdjustmentKind.ALREADY_GIVEN,
+            amountPaise = paise,
+            note = cleanNote,
+            recordedOnEpochDay = todayEpochDay,
+        )
+        viewModelScope.launch {
+            repository.saveAdjustment(row)
+            analytics.logEvent(AnalyticsEvents.ALREADY_GIVEN_SAVED)
+            prompts.recordBillMilestone()
+        }
+        return true
+    }
+
+    /** Removes the visible month's already-given row (a correction: no analytics, no milestone). */
+    fun clearAlreadyGiven() {
+        val s = state.value
+        if (s.provider == null || s.alreadyGiven == null) return
+        val ym = s.yearMonth
+        viewModelScope.launch { repository.deleteAlreadyGiven(providerId, ym) }
     }
 
     /** Logs the tap (type only, never the number or name) before the screen opens the dialer. */

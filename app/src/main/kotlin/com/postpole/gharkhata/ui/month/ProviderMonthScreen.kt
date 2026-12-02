@@ -35,6 +35,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -107,9 +111,10 @@ fun ProviderMonthScreen(
     }
     var editDay by remember { mutableStateOf<Long?>(null) }
     var showPaid by remember { mutableStateOf(false) }
+    var showGiven by rememberSaveable { mutableStateOf(false) }
     var showPro by remember { mutableStateOf(false) }
     // The banner is hidden while DayMarkSheet / ProSheet / the paid dialog is open.
-    val overlayOpen = editDay != null || showPaid || showPro || autoProSheet
+    val overlayOpen = editDay != null || showPaid || showGiven || showPro || autoProSheet
     LaunchedEffect(overlayOpen) { onOverlayChanged(overlayOpen) }
     DisposableEffect(Unit) { onDispose { onOverlayChanged(false) } }
     val isPro = rememberIsPro()
@@ -122,6 +127,7 @@ fun ProviderMonthScreen(
         onCellClick = { editDay = it.epochDay },
         onBill = { onOpenBill(viewModel.providerId, state.yearMonth) },
         onMarkPaid = { showPaid = true },
+        onAlreadyGiven = { showGiven = true },
         onYearSummary = { if (isPro) onOpenYear(viewModel.providerId, state.yearMonth) else showPro = true },
         isPro = isPro,
         onCallTapped = viewModel::onCallTapped,
@@ -130,7 +136,7 @@ fun ProviderMonthScreen(
     )
     if (showPro) ProSheet(onDismiss = { showPro = false }, reason = ProReason.YEAR_SUMMARY)
     // Never over DayMarkSheet / MarkPaidDialog: it opens only after they are gone.
-    if (autoProSheet && editDay == null && !showPaid && !showPro) {
+    if (autoProSheet && editDay == null && !showPaid && !showGiven && !showPro) {
         ProSheet(onDismiss = viewModel::closeAutoProSheet, reason = ProReason.AUTO_BILL_MILESTONE)
     }
     val provider = state.provider
@@ -160,6 +166,17 @@ fun ProviderMonthScreen(
             onClear = if (state.settlement != null) ({ viewModel.clearPayment(); showPaid = false }) else null,
         )
     }
+    if (showGiven && provider != null && state.bill != null) {
+        AlreadyGivenDialog(
+            providerName = provider.name,
+            yearMonth = state.yearMonthValue,
+            initialPaise = state.alreadyGiven?.amountPaise,
+            initialNote = state.alreadyGiven?.note,
+            onDismiss = { showGiven = false },
+            onSave = { paise, note -> if (viewModel.saveAlreadyGiven(paise, note)) showGiven = false },
+            onClear = if (state.alreadyGiven != null) ({ viewModel.clearAlreadyGiven(); showGiven = false }) else null,
+        )
+    }
 }
 
 /** Stateless Month screen (also used by the screenshot tests). */
@@ -173,6 +190,7 @@ internal fun ProviderMonthContent(
     onCellClick: (DayCell) -> Unit,
     onBill: () -> Unit,
     onMarkPaid: () -> Unit,
+    onAlreadyGiven: () -> Unit = {},
     onYearSummary: () -> Unit = {},
     isPro: Boolean = true,
     onCallTapped: () -> Unit = {},
@@ -217,6 +235,12 @@ internal fun ProviderMonthContent(
                         container = gk.lime, content = gk.onLime, modifier = Modifier.weight(1f), onClick = onMarkPaid,
                     )
                 }
+                // The month can never be in the future (the switcher stops at the current month).
+                val givenLabel = stringResource(R.string.month_already_given)
+                TextButton(
+                    onClick = onAlreadyGiven,
+                    modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = givenLabel },
+                ) { Text(givenLabel) }
             }
         }
     }

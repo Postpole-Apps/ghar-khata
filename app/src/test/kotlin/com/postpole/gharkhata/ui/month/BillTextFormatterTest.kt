@@ -118,4 +118,17 @@ class BillTextFormatterTest {
         assertEquals("https://wa.me/919876543210", BillTextFormatter.whatsAppChatUrl("9876543210"))
         assertEquals(null, BillTextFormatter.whatsAppChatUrl("12"))
     }
+
+    @Test fun alreadyGiven_lineAppearsInTextAndReducesDue() {
+        val given = com.postpole.gharkhata.data.MonthAdjustmentEntity(
+            providerId = 1, yearMonth = 202610, kind = com.postpole.gharkhata.data.AdjustmentKind.ALREADY_GIVEN,
+            amountPaise = 50_000, recordedOnEpochDay = 0,
+        )
+        val b = BillCalculator.compute(milk, rates, marks, 202610, day(11, 5), settled, listOf(given))
+        val text = formatter.format(milk, b)
+        assertTrue(text, text.contains("Already given: ₹500"))
+        assertTrue(text, text.contains("October total: ₹1,212"))
+        assertTrue(text, text.contains("Total due: ₹1,212"))
+        assertTrue(text, !text.contains("Previous balance"))
+    }
 }

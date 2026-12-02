@@ -14,7 +14,7 @@ import org.robolectric.RobolectricTestRunner
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 
-/** Every field of providers, rate_changes, day_marks and month_settlements must survive a backup. */
+/** Every field of providers, rate_changes, day_marks, month_settlements and month_adjustments must survive a backup. */
 @RunWith(RobolectricTestRunner::class)
 class GharKhataBackupRoundTripTest {
     private lateinit var db: AppDatabase
@@ -76,11 +76,14 @@ class GharKhataBackupRoundTripTest {
         db.dayMarkDao().upsert(DayMarkEntity(milk, 20_004, DayStatus.PRESENT, qty = 0.5, note = "less", updatedAt = 14))
         db.monthSettlementDao().upsert(MonthSettlementEntity(maid, 202610, 600_000, 550_000, 20_030, "advance cut"))
         db.monthSettlementDao().upsert(MonthSettlementEntity(milk, 202611, 18_000, 18_000, 20_035))
+        db.monthAdjustmentDao().upsert(MonthAdjustmentEntity(providerId = maid, yearMonth = 202611, kind = AdjustmentKind.ALREADY_GIVEN, amountPaise = 200_000, note = "advance", recordedOnEpochDay = 20_040))
 
         val providers = db.providerDao().getAll()
         val rates = db.rateChangeDao().getAll()
         val marks = db.dayMarkDao().getAll()
         val settlements = db.monthSettlementDao().getAll()
+        val adjustments = db.monthAdjustmentDao().getAll()
+        assertEquals(1, adjustments.size)
         val json = export()
 
         db.providerDao().deleteAll() // wipe (cascades)
@@ -91,6 +94,7 @@ class GharKhataBackupRoundTripTest {
         assertEquals(rates, db.rateChangeDao().getAll())
         assertEquals(marks, db.dayMarkDao().getAll())
         assertEquals(settlements, db.monthSettlementDao().getAll())
+        assertEquals(adjustments, db.monthAdjustmentDao().getAll())
     }
 
     @Test

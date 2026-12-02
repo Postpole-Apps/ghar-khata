@@ -2,6 +2,7 @@ package com.postpole.gharkhata.domain
 
 import com.postpole.gharkhata.data.DayMarkEntity
 import com.postpole.gharkhata.data.DayStatus
+import com.postpole.gharkhata.data.MonthAdjustmentEntity
 import com.postpole.gharkhata.data.MonthSettlementEntity
 import com.postpole.gharkhata.data.ProviderEntity
 import com.postpole.gharkhata.data.RateChangeEntity
@@ -38,6 +39,7 @@ object YearSummaryBuilder {
         settlements: List<MonthSettlementEntity>,
         year: Int,
         today: Long,
+        adjustments: List<MonthAdjustmentEntity> = emptyList(),
     ): YearSummary {
         val first = maxOf(YearMonth.of(year, 1), YearMonth.from(LocalDate.ofEpochDay(provider.startEpochDay)))
         val last = minOf(YearMonth.of(year, 12), YearMonth.from(LocalDate.ofEpochDay(today)))
@@ -50,7 +52,7 @@ object YearSummaryBuilder {
         var m = first
         while (m <= last) {
             val code = m.year * 100 + m.monthValue
-            val bill = BillCalculator.compute(provider, rates, marks, code, today, settlements)
+            val bill = BillCalculator.compute(provider, rates, marks, code, today, settlements, adjustments)
             val from = maxOf(m.atDay(1).toEpochDay(), provider.startEpochDay)
             val to = minOf(m.atEndOfMonth().toEpochDay(), today)
             var delivered = 0

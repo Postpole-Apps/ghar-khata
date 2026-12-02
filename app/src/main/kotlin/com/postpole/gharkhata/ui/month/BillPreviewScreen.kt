@@ -438,9 +438,10 @@ private fun ExtraLine(line: BillLine) {
         BillLineKind.ABSENCES -> stringResource(R.string.bill_line_absences)
         BillLineKind.PAID_LEAVES -> stringResource(R.string.bill_line_paid_leaves)
         BillLineKind.DEDUCTION -> stringResource(R.string.bill_line_deduction, formatQty(line.quantity))
+        BillLineKind.ALREADY_GIVEN -> stringResource(R.string.bill_line_already_given)
         else -> return
     }
-    val right = if (line.kind == BillLineKind.DEDUCTION || line.amountPaise != 0L) BillTextFormatter.money(line.amountPaise)
+    val right = if (line.kind == BillLineKind.DEDUCTION || line.kind == BillLineKind.ALREADY_GIVEN || line.amountPaise != 0L) BillTextFormatter.money(line.amountPaise)
     else formatQty(line.quantity)
     AmountRow(text, right, modifier = Modifier.padding(horizontal = 4.dp))
 }
