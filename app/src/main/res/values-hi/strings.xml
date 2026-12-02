@@ -32,6 +32,12 @@
     <string name="settings_privacy_options_hint">विज्ञापन और डेटा की सहमति के विकल्प बदलें</string>
     <string name="settings_feedback">सुझाव भेजें</string>
     <string name="settings_feedback_subject">%1$s के बारे में सुझाव</string>
+    <!-- NEEDS NATIVE REVIEW -->
+    <string name="settings_share_app">घर खाता शेयर करें</string>
+    <string name="settings_share_app_sub">Play Store लिंक भेजें</string>
+    <string name="settings_share_app_chooser">घर खाता शेयर करें</string>
+    <string name="settings_share_app_text">घर खाता — दूध, मेड और अखबार के दिन चिह्नित करें और महीने का बिल एक टैप में पाएं। आपका डेटा आपके फ़ोन में ही रहता है।\nhttps://play.google.com/store/apps/details?id=com.postpole.gharkhata</string>
+    <string name="settings_share_app_failed">शेयर विकल्प नहीं खुल पाया।</string>
     <string name="backup_export_json">फ़ाइल में बैकअप लें</string>
     <string name="backup_export_json_hint">आपका सारा डेटा आपकी चुनी हुई JSON फ़ाइल में सेव होगा</string>
     <string name="backup_import_json">बैकअप फ़ाइल से बहाल करें</string>

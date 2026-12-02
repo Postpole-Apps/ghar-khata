@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -74,6 +75,7 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.Restore
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.TableChart
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Widgets
@@ -214,6 +216,7 @@ fun SettingsScreen(
                     scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.settings_widget_pin_unavailable)) }
                 }
             },
+            onShareApp = { context.shareApp(onShared = viewModel::onAppShared) },
             onFeedback = {
                 val email = context.getString(R.string.support_email)
                 context.openLink(
@@ -352,6 +355,7 @@ internal fun SettingsContent(
     showPrivacyOptions: Boolean = false,
     onPrivacyOptions: () -> Unit = {},
     onFeedback: () -> Unit = {},
+    onShareApp: () -> Unit = {},
     showWidgetPin: Boolean = false,
     onWidgetPin: () -> Unit = {},
 ) {
@@ -448,6 +452,10 @@ internal fun SettingsContent(
                     )
                 }
                 SettingsRow(Icons.Outlined.Mail, stringResource(R.string.settings_feedback), stringResource(R.string.support_email), onClick = onFeedback)
+                SettingsRow(
+                    Icons.Outlined.Share, stringResource(R.string.settings_share_app),
+                    stringResource(R.string.settings_share_app_sub), onClick = onShareApp,
+                )
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -662,6 +670,20 @@ private fun formatTime(context: Context, minutesOfDay: Int): String =
 private fun backupFileName(extension: String): String {
     val date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
     return "backup-$date.$extension"
+}
+
+/** Opens the share sheet with the Play Store pitch. Toasts on failure; [onShared] runs only on success. */
+internal fun Context.shareApp(onShared: () -> Unit) {
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, getString(R.string.settings_share_app_text))
+    }
+    try {
+        startActivity(Intent.createChooser(send, getString(R.string.settings_share_app_chooser)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        onShared()
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(this, R.string.settings_share_app_failed, Toast.LENGTH_SHORT).show()
+    }
 }
 
 private fun Context.openLink(intent: Intent) {

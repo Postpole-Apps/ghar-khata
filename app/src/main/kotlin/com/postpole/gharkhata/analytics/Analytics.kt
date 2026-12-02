@@ -43,6 +43,9 @@ object AnalyticsEvents {
 
     // Settings language picker. Enum-only param: language (system, en or hi).
     const val SETTINGS_LANGUAGE_CHANGED = "settings_language_changed"
+
+    /** No params. One per successful launch of the Share Ghar Khata chooser from Settings. */
+    const val APP_SHARED = "app_shared"
 }
 
 object AnalyticsParams {
