@@ -2,7 +2,11 @@ package com.postpole.gharkhata.ui.provider
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -15,6 +19,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -30,6 +35,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.postpole.gharkhata.R
 import com.postpole.gharkhata.ui.month.BillTextFormatter
+import com.postpole.gharkhata.ui.pro.ProBadge
 import com.postpole.gharkhata.ui.theme.GharShapesExtra
 import java.time.YearMonth
 import java.util.Locale
@@ -45,19 +51,26 @@ internal fun ShareBillsSheet(
     initial: Int,
     onShare: (Int) -> Unit,
     onDismiss: () -> Unit,
+    isPro: Boolean = false,
+    onShareImage: (Int) -> Unit = {},
+    onSharePdf: (Int) -> Unit = {},
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, shape = GharShapesExtra.SheetTop) {
-        ShareBillsContent(options, initial, onShare = onShare, onCancel = onDismiss)
+        ShareBillsContent(options, initial, onShare = onShare, onCancel = onDismiss, isPro = isPro, onShareImage = onShareImage, onSharePdf = onSharePdf)
     }
 }
 
 /** Sheet body, separate from the window so tests can render it. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ShareBillsContent(
     options: List<Int>,
     initial: Int,
     onShare: (Int) -> Unit,
     onCancel: () -> Unit,
+    isPro: Boolean = false,
+    onShareImage: (Int) -> Unit = {},
+    onSharePdf: (Int) -> Unit = {},
 ) {
     val cs = MaterialTheme.colorScheme
     var selected by rememberSaveable { mutableIntStateOf(initial) }
@@ -87,13 +100,29 @@ internal fun ShareBillsContent(
                 }
             }
         }
-        Row(
+        // Share (free text) stays as in #75; Image and PDF are Pro. FlowRow so all four wrap at 200% font.
+        FlowRow(
             Modifier.fillMaxWidth().padding(16.dp).navigationBarsPadding(),
             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             TextButton(onClick = onCancel, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(stringResource(R.string.cancel))
+            }
+            OutlinedButton(onClick = { onShareImage(selected) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.bill_share_image))
+                if (!isPro) {
+                    Spacer(Modifier.width(8.dp))
+                    ProBadge()
+                }
+            }
+            OutlinedButton(onClick = { onSharePdf(selected) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.bill_share_pdf))
+                if (!isPro) {
+                    Spacer(Modifier.width(8.dp))
+                    ProBadge()
+                }
             }
             Button(onClick = { onShare(selected) }, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(stringResource(R.string.providers_share_bills_confirm))

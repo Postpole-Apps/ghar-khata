@@ -24,11 +24,6 @@ class HouseholdBillTextFormatter(private val strings: StringSource, private val 
 
     private fun s(resId: Int, vararg args: Any) = strings.get(resId, args)
 
-    /** Providers with nothing to bill that month (no total, no carry, no payment) are left out. */
-    private fun included(items: List<HouseholdBillItem>) =
-        items.filter { it.bill.totalPaise != 0L || it.bill.previousBalancePaise != 0L || it.settlement != null }
-            .sortedWith(compareBy({ it.provider.sortOrder }, { it.provider.id }))
-
     /** Null when no provider has anything to share, so the caller can show a Toast instead of the sharer. */
     fun format(yearMonth: Int, items: List<HouseholdBillItem>): String? {
         val shown = included(items)
@@ -49,6 +44,11 @@ class HouseholdBillTextFormatter(private val strings: StringSource, private val 
     }
 
     companion object {
+        /** Providers with nothing to bill that month (no total, no carry, no payment) are left out. */
+        internal fun included(items: List<HouseholdBillItem>) =
+            items.filter { it.bill.totalPaise != 0L || it.bill.previousBalancePaise != 0L || it.settlement != null }
+                .sortedWith(compareBy({ it.provider.sortOrder }, { it.provider.id }))
+
         /** Sum over providers of what is still owed: the bill's due minus what was paid that month. */
         internal fun grandDuePaise(items: List<HouseholdBillItem>): Long =
             items.sumOf { it.bill.duePaise - (it.settlement?.paidPaise ?: 0L) }

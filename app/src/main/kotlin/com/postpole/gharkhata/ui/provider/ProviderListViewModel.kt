@@ -16,6 +16,8 @@ import com.postpole.gharkhata.data.ProviderWithRates
 import com.postpole.gharkhata.domain.BillCalculator
 import com.postpole.gharkhata.domain.PreviousMonthBills
 import com.postpole.gharkhata.domain.Schedule
+import com.postpole.gharkhata.ui.month.HouseholdBillCardBuilder
+import com.postpole.gharkhata.ui.month.HouseholdBillCardData
 import com.postpole.gharkhata.ui.month.HouseholdBillItem
 import com.postpole.gharkhata.ui.month.HouseholdBillTextFormatter
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -75,7 +77,7 @@ const val STRIP_DAYS = 30
 @HiltViewModel
 class ProviderListViewModel @Inject constructor(
     private val repository: ProviderRepository,
-    proStatus: ProStatus,
+    private val proStatus: ProStatus,
     private val prompts: ProPrompts = NoProPrompts,
     private val analytics: Analytics = NoOpAnalytics,
 ) : ViewModel() {
@@ -149,9 +151,16 @@ class ProviderListViewModel @Inject constructor(
      * The text of every active provider's bill for [yearMonth] (yyyymm), or null when there is nothing to
      * share (the screen then shows a Toast). Archived providers are not included.
      */
-    suspend fun buildShareText(yearMonth: Int, formatter: HouseholdBillTextFormatter): String? {
+    suspend fun buildShareText(yearMonth: Int, formatter: HouseholdBillTextFormatter): String? =
+        formatter.format(yearMonth, householdItems(yearMonth))
+
+    /** Same data as [buildShareText], for the Pro image / PDF card; null when there is nothing to share. */
+    suspend fun buildShareCard(yearMonth: Int, builder: HouseholdBillCardBuilder): HouseholdBillCardData? =
+        builder.build(yearMonth, householdItems(yearMonth))
+
+    private suspend fun householdItems(yearMonth: Int): List<HouseholdBillItem> {
         val today = LocalDate.now().toEpochDay()
-        val items = repository.observeActiveWithRates().first().map { pr ->
+        return repository.observeActiveWithRates().first().map { pr ->
             val marks = repository.observeMarks(pr.provider.id, Long.MIN_VALUE, Long.MAX_VALUE).first()
             val settlements = repository.observeSettlements(pr.provider.id).first()
             val adjustments = repository.observeAdjustments(pr.provider.id).first()
@@ -161,12 +170,23 @@ class ProviderListViewModel @Inject constructor(
                 settlements.firstOrNull { it.yearMonth == yearMonth },
             )
         }
-        return formatter.format(yearMonth, items)
     }
+
+    /** Image and PDF of the pack are Pro; the screen opens the existing hard gate when this is false. */
+    suspend fun canShareFile(): Boolean = proStatus.isPro.first()
 
     /** The share sheet was launched: one `bill_shared` (format=text_all, no names or amounts) and one milestone. */
     fun onBillsShared() {
         analytics.logEvent(AnalyticsEvents.BILL_SHARED, mapOf(AnalyticsParams.FORMAT to "text_all"))
+        viewModelScope.launch { prompts.recordBillMilestone() }
+    }
+
+    /**
+     * A Pro image or PDF of the pack was handed to the chooser: one `bill_shared` (format=image_all or
+     * pdf_all, no names or amounts) and one milestone. [format] is `image_all` or `pdf_all`.
+     */
+    fun onBillsFileShared(format: String) {
+        analytics.logEvent(AnalyticsEvents.BILL_SHARED, mapOf(AnalyticsParams.FORMAT to format))
         viewModelScope.launch { prompts.recordBillMilestone() }
     }
 

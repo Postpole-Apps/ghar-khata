@@ -497,4 +497,7 @@
     <string name="bill_compare_reason_absences_down">%1$s fewer absences</string>
     <string name="bill_compare_reason_rate">The rate changed</string>
     <string name="bill_compare_cd">Compared with %1$s: %2$s</string>
+    <string name="household_card_continued">%1$s · continued</string>
+    <string name="household_image_too_long">Too many bills for one image, so sharing a PDF instead.</string>
+    <string name="pro_feature_household_pack">All bills as one image or PDF</string>
 </resources>
