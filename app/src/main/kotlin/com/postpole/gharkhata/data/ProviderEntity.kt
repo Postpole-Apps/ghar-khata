@@ -17,6 +17,8 @@ data class ProviderEntity(
     /** e.g. "L", "copy", "can", "visit". */
     val unitLabel: String,
     val defaultQty: Double = 1.0,
+    /** Usual quantity on Saturday and Sunday (PER_UNIT only); null = same as [defaultQty]. */
+    val weekendQty: Double? = null,
     /** bit0 = Mon … bit6 = Sun; 0 = on-demand only. */
     val scheduleMask: Int = 0,
     val paidLeavesPerMonth: Int = 0,

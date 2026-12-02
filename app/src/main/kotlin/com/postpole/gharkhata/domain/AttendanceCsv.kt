@@ -56,7 +56,7 @@ object AttendanceCsv {
                 val qty = when {
                     status == "absent" || status == "off" -> ""
                     status == "half" -> "0.5"
-                    else -> qtyText(mark?.qty ?: p.defaultQty)
+                    else -> qtyText(mark?.qty ?: Schedule.usualQty(p, d))
                 }
                 val rate = sortedRates.lastOrNull { it.effectiveFromEpochDay <= d }?.amountPaise
                 row(
@@ -90,7 +90,7 @@ object AttendanceCsv {
         val share = if (status == "half") BigDecimal("0.5") else BigDecimal.ONE
         val rate = BigDecimal(ratePaise)
         val paise = when (p.billingMode) {
-            BillingMode.PER_UNIT -> BigDecimal.valueOf(if (status == "half") 0.5 else markQty ?: p.defaultQty) * rate
+            BillingMode.PER_UNIT -> BigDecimal.valueOf(if (status == "half") 0.5 else markQty ?: Schedule.usualQty(p, epochDay)) * rate
             BillingMode.PER_VISIT -> share * rate
             BillingMode.MONTHLY_FIXED -> {
                 val ym = YearMonth.from(LocalDate.ofEpochDay(epochDay))

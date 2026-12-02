@@ -101,7 +101,7 @@ class BackupRepository @Inject constructor(
             val root = JSONObject(text)
             if (root.optString("format") != FORMAT_NAME) throw InvalidBackupException("Not a backup file")
             val version = root.getInt("version")
-            if (version != FORMAT_VERSION) throw InvalidBackupException("Unsupported backup version $version")
+            if (version < MIN_READABLE_VERSION || version > FORMAT_VERSION) throw InvalidBackupException("Unsupported backup version $version")
 
             val providers = root.getJSONArray("providers").map { it.toProvider() }
             val providerIds = HashSet<Long>()
@@ -154,6 +154,7 @@ class BackupRepository @Inject constructor(
         .put("billingMode", billingMode.name)
         .put("unitLabel", unitLabel)
         .put("defaultQty", defaultQty)
+        .put("weekendQty", weekendQty ?: JSONObject.NULL)
         .put("scheduleMask", scheduleMask)
         .put("paidLeavesPerMonth", paidLeavesPerMonth)
         .put("startEpochDay", startEpochDay)
@@ -171,6 +172,7 @@ class BackupRepository @Inject constructor(
         billingMode = BillingMode.valueOf(getString("billingMode")),
         unitLabel = getString("unitLabel"),
         defaultQty = getDouble("defaultQty"),
+        weekendQty = if (has("weekendQty") && !isNull("weekendQty")) getDouble("weekendQty") else null,
         scheduleMask = getInt("scheduleMask"),
         paidLeavesPerMonth = getInt("paidLeavesPerMonth"),
         startEpochDay = getLong("startEpochDay"),
@@ -231,6 +233,7 @@ class BackupRepository @Inject constructor(
 
     companion object {
         const val FORMAT_NAME = "postpole-backup"
-        const val FORMAT_VERSION = 2
+        const val FORMAT_VERSION = 3
+        private const val MIN_READABLE_VERSION = 2
     }
 }

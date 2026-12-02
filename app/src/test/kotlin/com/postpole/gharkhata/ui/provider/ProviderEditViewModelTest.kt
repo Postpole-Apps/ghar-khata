@@ -265,6 +265,65 @@ class ProviderEditViewModelTest {
         assertEquals(3, FREE_ACTIVE_PROVIDER_LIMIT)
     }
 
+    // ---- weekend usual quantity ----
+
+    @Test
+    fun save_perUnit_storesWeekendQty() = runTest {
+        val v = vm()
+        v.fill("Milk")
+        v.update { it.copy(weekendQty = "1.5") }
+        assertEquals(SaveResult.Saved, v.save())
+        assertEquals(1.5, db.providers.all.value.single().weekendQty)
+    }
+
+    @Test
+    fun save_equalToDefault_storesNull() = runTest {
+        val v = vm()
+        v.fill("Milk")
+        v.update { it.copy(weekendQty = "1") }
+        assertEquals(SaveResult.Saved, v.save())
+        assertEquals(null, db.providers.all.value.single().weekendQty)
+    }
+
+    @Test
+    fun save_blankWeekend_storesNull_andClearingStoresNull() = runTest {
+        val v = vm()
+        v.fill("Milk")
+        v.update { it.copy(weekendQty = "2") }
+        v.save()
+        val id = db.providers.all.value.single().id
+        val edit = vm(id)
+        assertTrue(edit.loaded.first { it })
+        assertEquals("2", edit.form.value.weekendQty)
+        edit.update { it.copy(weekendQty = "") }
+        edit.save()
+        assertEquals(null, db.providers.getById(id)!!.weekendQty)
+    }
+
+    @Test
+    fun save_zeroWeekend_isInvalid() = runTest {
+        val v = vm()
+        v.fill("Milk")
+        v.update { it.copy(weekendQty = "0") }
+        val result = v.save()
+        assertTrue(result is SaveResult.Invalid && FormError.WEEKEND_QTY_INVALID in result.errors)
+        assertTrue(db.providers.all.value.isEmpty())
+    }
+
+    @Test
+    fun save_monthlyFixed_clearsWeekendQty() = runTest {
+        val v = vm()
+        v.fill("Milk")
+        v.update { it.copy(weekendQty = "1.5") }
+        v.save()
+        val id = db.providers.all.value.single().id
+        val edit = vm(id)
+        assertTrue(edit.loaded.first { it })
+        edit.update { it.copy(billingMode = BillingMode.MONTHLY_FIXED) }
+        assertEquals(SaveResult.Saved, edit.save())
+        assertEquals(null, db.providers.getById(id)!!.weekendQty)
+    }
+
     private companion object {
         const val START = 20_400L
     }

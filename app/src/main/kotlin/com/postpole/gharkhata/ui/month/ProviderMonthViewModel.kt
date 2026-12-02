@@ -15,6 +15,8 @@ import com.postpole.gharkhata.data.ProviderRepository
 import com.postpole.gharkhata.domain.BillCalculator
 import com.postpole.gharkhata.domain.BillLineKind
 import com.postpole.gharkhata.domain.MonthBill
+import com.postpole.gharkhata.domain.Schedule
+import com.postpole.gharkhata.domain.usualQty
 import com.postpole.gharkhata.pro.NoProPrompts
 import com.postpole.gharkhata.pro.ProPromptScreen
 import com.postpole.gharkhata.pro.ProPromptTrigger
@@ -202,7 +204,7 @@ class ProviderMonthViewModel internal constructor(
         val storedQty = if (provider.billingMode == BillingMode.PER_UNIT && stored != DayStatus.ABSENT) qty else null
         viewModelScope.launch {
             val isDefault = scheduled && stored == DayStatus.PRESENT &&
-                (storedQty == null || storedQty == provider.defaultQty) && cleanNote == null
+                (storedQty == null || storedQty == Schedule.usualQty(provider, epochDay)) && cleanNote == null
             if (isDefault) {
                 repository.clearMark(provider.id, epochDay)
             } else {
@@ -293,10 +295,10 @@ class ProviderMonthViewModel internal constructor(
                 DayStatus.HALF -> DayCellKind.HALF
                 DayStatus.EXTRA -> DayCellKind.EXTRA
                 DayStatus.PRESENT ->
-                    if (p.billingMode == BillingMode.PER_UNIT && mark.qty != null && mark.qty != p.defaultQty) DayCellKind.CHANGED
+                    if (p.billingMode == BillingMode.PER_UNIT && mark.qty != null && mark.qty != Schedule.usualQty(p, epochDay)) DayCellKind.CHANGED
                     else DayCellKind.PRESENT
             }
-            val qty = if (kind == DayCellKind.CHANGED || kind == DayCellKind.EXTRA) mark?.qty ?: p.defaultQty else null
+            val qty = if (kind == DayCellKind.CHANGED || kind == DayCellKind.EXTRA) mark?.qty ?: Schedule.usualQty(p, epochDay) else null
             return DayCell(epochDay, kind, scheduled, mark, qty)
         }
     }

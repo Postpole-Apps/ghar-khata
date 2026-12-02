@@ -65,6 +65,8 @@ import com.postpole.gharkhata.data.BillingMode
 import com.postpole.gharkhata.data.DayMarkEntity
 import com.postpole.gharkhata.data.DayStatus
 import com.postpole.gharkhata.data.ProviderEntity
+import com.postpole.gharkhata.domain.Schedule
+import com.postpole.gharkhata.domain.usualQty
 import com.postpole.gharkhata.ui.provider.ProviderAvatar
 import com.postpole.gharkhata.ui.provider.stepQty
 import com.postpole.gharkhata.ui.theme.GharNumerals
@@ -111,7 +113,7 @@ internal fun DayMarkSheetContent(
     val cs = MaterialTheme.colorScheme
     val perUnit = provider.billingMode == BillingMode.PER_UNIT
     var status by remember { mutableStateOf(if (mark?.status == DayStatus.EXTRA || mark == null) DayStatus.PRESENT else mark.status) }
-    var qty by remember { mutableStateOf(formatQty(mark?.qty ?: provider.defaultQty)) }
+    var qty by remember { mutableStateOf(formatQty(mark?.qty ?: Schedule.usualQty(provider, epochDay))) }
     var note by remember { mutableStateOf(mark?.note.orEmpty()) }
     val value = qty.toDoubleOrNull()
     val canSave = status == DayStatus.ABSENT || !perUnit || (value != null && value > 0.0)
@@ -168,7 +170,7 @@ internal fun DayMarkSheetContent(
                         Text(unit, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 6.dp, bottom = 6.dp))
                     }
                     Text(
-                        stringResource(R.string.daysheet_usual, "${formatQty(provider.defaultQty)} $unit", step),
+                        stringResource(R.string.daysheet_usual, "${formatQty(Schedule.usualQty(provider, epochDay))} $unit", step),
                         style = MaterialTheme.typography.bodyMedium,
                         color = cs.onSurfaceVariant,
                     )

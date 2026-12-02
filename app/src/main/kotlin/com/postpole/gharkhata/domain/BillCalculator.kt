@@ -81,7 +81,6 @@ object BillCalculator {
         val markByDay = marks.associateBy { it.epochDay }
         val mask = provider.scheduleMask
         val monthScheduled = Schedule.countScheduled(mask, monthStart, monthEnd)
-        val defaultQty = BigDecimal.valueOf(provider.defaultQty)
 
         val segs = mutableListOf<Seg>()
         var leavesLeft = BigDecimal(provider.paidLeavesPerMonth)
@@ -107,7 +106,7 @@ object BillCalculator {
             var absence = BigDecimal.ZERO
             when (mark?.status) {
                 null -> if (scheduled) {
-                    qty = defaultQty
+                    qty = BigDecimal.valueOf(Schedule.usualQty(provider, d))
                     presence = BigDecimal.ONE
                 }
                 DayStatus.ABSENT -> if (scheduled) absence = BigDecimal.ONE
@@ -117,7 +116,7 @@ object BillCalculator {
                     if (scheduled) absence = HALF
                 }
                 DayStatus.EXTRA, DayStatus.PRESENT -> {
-                    qty = mark.qty?.let { BigDecimal.valueOf(it) } ?: defaultQty
+                    qty = mark.qty?.let { BigDecimal.valueOf(it) } ?: BigDecimal.valueOf(Schedule.usualQty(provider, d))
                     presence = BigDecimal.ONE
                 }
             }

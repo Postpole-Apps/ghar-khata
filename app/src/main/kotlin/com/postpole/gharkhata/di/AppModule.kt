@@ -25,6 +25,7 @@ import com.postpole.gharkhata.billing.PlayBillingGateway
 import com.postpole.gharkhata.data.AppDatabase
 import com.postpole.gharkhata.data.DayMarkDao
 import com.postpole.gharkhata.data.MIGRATION_1_2
+import com.postpole.gharkhata.data.MIGRATION_2_3
 import com.postpole.gharkhata.data.MonthSettlementDao
 import com.postpole.gharkhata.data.ProviderDao
 import com.postpole.gharkhata.data.RateChangeDao
@@ -46,7 +47,7 @@ object AppModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AppDatabase =
         Room.databaseBuilder(context, AppDatabase::class.java, "app.db")
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .build()
 
     @Provides
