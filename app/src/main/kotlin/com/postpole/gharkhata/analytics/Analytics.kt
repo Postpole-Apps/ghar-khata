@@ -17,6 +17,10 @@ object AnalyticsEvents {
     const val PROVIDERS_REORDERED = "providers_reordered"
     const val DAY_MARKED ="day_marked"
     const val DAY_MARK_UNDONE = "day_mark_undone"
+    /** Param: range_bucket. One per apply of "I was away", never one per day. */
+    const val AWAY_DAYS_MARKED = "away_days_marked"
+    /** No params. One per undo of "I was away". */
+    const val AWAY_DAYS_UNDONE = "away_days_undone"
     const val BILL_SHARED = "bill_shared"
     const val SETTLEMENT_SAVED = "settlement_saved"
     const val PROVIDER_CALL_TAPPED = "provider_call_tapped"
@@ -46,6 +50,9 @@ object AnalyticsParams {
     const val FORMAT = "format"
     const val PROVIDER_TYPE = "provider_type"
     const val STATUS = "status"
+
+    /** Enum-only: d1_3, d4_7, d8_14 or d15_31. Never a count, date or id. */
+    const val RANGE_BUCKET = "range_bucket"
     const val PRICE_MICROS = "price_micros"
 
     /** Enum-only entry point, see [AdPaywallSources]. Never free text. */

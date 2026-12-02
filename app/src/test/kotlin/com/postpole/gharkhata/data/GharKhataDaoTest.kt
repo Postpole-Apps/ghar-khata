@@ -190,6 +190,37 @@ class GharKhataDaoTest {
     }
 
     @Test
+    fun insertIgnore_keepsExistingMark_andReturnsMinusOne() = runBlocking {
+        val id = newProvider()
+        val dao = db.dayMarkDao()
+        val half = DayMarkEntity(id, 10, DayStatus.HALF, qty = 2.0, note = "kept", updatedAt = 1)
+        dao.upsert(half)
+
+        val ids = dao.insertIgnore(
+            listOf(DayMarkEntity(id, 10, DayStatus.ABSENT, updatedAt = 9), DayMarkEntity(id, 11, DayStatus.ABSENT, updatedAt = 9)),
+        )
+
+        assertEquals(-1L, ids[0])
+        assertEquals(true, ids[1] != -1L)
+        assertEquals(half, dao.observeRange(id, 10, 10).first().single())
+        assertEquals(2, dao.getAll().size)
+    }
+
+    @Test
+    fun clearMarks_removesOnlyGivenKeys() = runBlocking {
+        val a = newProvider("A")
+        val b = newProvider("B")
+        val dao = db.dayMarkDao()
+        dao.upsert(DayMarkEntity(a, 10, DayStatus.ABSENT, updatedAt = 1))
+        dao.upsert(DayMarkEntity(a, 11, DayStatus.ABSENT, updatedAt = 1))
+        dao.upsert(DayMarkEntity(b, 10, DayStatus.ABSENT, updatedAt = 1))
+
+        dao.clearAll(listOf(a to 10L, b to 10L))
+
+        assertEquals(listOf(a to 11L), dao.getAll().map { it.providerId to it.epochDay })
+    }
+
+    @Test
     fun providerWithRates_loadsRateHistory() = runBlocking {
         val id = newProvider()
         db.rateChangeDao().insert(RateChangeEntity(providerId = id, effectiveFromEpochDay = 1, amountPaise = 10))

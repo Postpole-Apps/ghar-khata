@@ -33,6 +33,15 @@ class ProviderRepository @Inject constructor(
     suspend fun setMark(mark: DayMarkEntity) = marks.upsert(mark)
     suspend fun clearMark(providerId: Long, epochDay: Long) = marks.clear(providerId, epochDay)
 
+    /** Inserts [newMarks] without overwriting existing days; returns only the rows actually inserted, in order. */
+    suspend fun markAway(newMarks: List<DayMarkEntity>): List<DayMarkEntity> {
+        val ids = marks.insertIgnore(newMarks)
+        return newMarks.filterIndexed { i, _ -> ids[i] != -1L }
+    }
+
+    /** Clears `(providerId, epochDay)` keys in one transaction. */
+    suspend fun clearMarks(keys: List<Pair<Long, Long>>) = marks.clearAll(keys)
+
     fun observeSettlements(providerId: Long): Flow<List<MonthSettlementEntity>> =
         settlements.observeFor(providerId)
     fun observeAllSettlements(): Flow<List<MonthSettlementEntity>> = settlements.observeAll()

@@ -95,6 +95,15 @@ class FakeMarkDao : DayMarkDao {
     }
 
 
+    override suspend fun insertIgnore(marks: List<DayMarkEntity>): List<Long> = marks.mapIndexed { i, m ->
+        if (all.value.any { it.providerId == m.providerId && it.epochDay == m.epochDay }) {
+            -1L
+        } else {
+            all.value = all.value + m
+            i + 1L
+        }
+    }
+
     override suspend fun getAll(): List<DayMarkEntity> = all.value
     override suspend fun insertAll(marks: List<DayMarkEntity>) = Unit
     override suspend fun deleteAll() = Unit

@@ -420,5 +420,22 @@
     <!-- %1$s = provider name. -->
     <string name="today_undo_reset">Back to usual · %1$s</string>
     <string name="today_undo_action">Undo</string>
+    <string name="today_away">I was away…</string>
+    <string name="today_away_pick_title">Which days were you away?</string>
+    <string name="today_away_confirm_title">Mark these days absent?</string>
+    <!-- %1$s = localized date range, e.g. 3 Nov 2026 – 12 Nov 2026 -->
+    <string name="today_away_range">%1$s</string>
+    <plurals name="today_away_confirm_message">
+        <item quantity="one">%d scheduled day will be marked absent. Days you already marked stay as they are.</item>
+        <item quantity="other">%d scheduled days will be marked absent. Days you already marked stay as they are.</item>
+    </plurals>
+    <string name="today_away_settled_warning">Some of these months are already marked paid. Their bills will change.</string>
+    <string name="today_away_apply">Mark absent</string>
+    <string name="today_away_none">No scheduled days to mark in these dates.</string>
+    <string name="today_away_too_long">Choose up to 31 days.</string>
+    <plurals name="today_away_done">
+        <item quantity="one">%d day marked absent</item>
+        <item quantity="other">%d days marked absent</item>
+    </plurals>
     <string name="today_undo_dismiss_cd">Dismiss</string>
 </resources>

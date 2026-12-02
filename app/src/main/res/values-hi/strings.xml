@@ -422,5 +422,22 @@
     <string name="today_undo_marked">%1$s · %2$s</string>
     <string name="today_undo_reset">सामान्य पर वापस · %1$s</string>
     <string name="today_undo_action">पहले जैसा करें</string>
+    <!-- NEEDS NATIVE REVIEW -->
+    <string name="today_away">हम बाहर थे…</string>
+    <string name="today_away_pick_title">आप किन दिनों बाहर थे?</string>
+    <string name="today_away_confirm_title">इन दिनों को गैरहाज़िर करें?</string>
+    <string name="today_away_range">%1$s</string>
+    <plurals name="today_away_confirm_message">
+        <item quantity="one">%d तय दिन गैरहाज़िर किया जाएगा। जो दिन आप पहले से मार्क कर चुके हैं, वे वैसे ही रहेंगे।</item>
+        <item quantity="other">%d तय दिन गैरहाज़िर किए जाएँगे। जो दिन आप पहले से मार्क कर चुके हैं, वे वैसे ही रहेंगे।</item>
+    </plurals>
+    <string name="today_away_settled_warning">इनमें से कुछ महीनों का पेमेंट पहले ही दर्ज है। उनके बिल बदल जाएँगे।</string>
+    <string name="today_away_apply">गैरहाज़िर करें</string>
+    <string name="today_away_none">इन तारीख़ों में मार्क करने के लिए कोई तय दिन नहीं है।</string>
+    <string name="today_away_too_long">ज़्यादा से ज़्यादा 31 दिन चुनें।</string>
+    <plurals name="today_away_done">
+        <item quantity="one">%d दिन गैरहाज़िर किया गया</item>
+        <item quantity="other">%d दिन गैरहाज़िर किए गए</item>
+    </plurals>
     <string name="today_undo_dismiss_cd">बंद करें</string>
 </resources>

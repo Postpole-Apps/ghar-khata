@@ -11,6 +11,9 @@ import com.postpole.gharkhata.data.DayStatus
 import com.postpole.gharkhata.data.ProviderEntity
 import com.postpole.gharkhata.data.ProviderRepository
 import com.postpole.gharkhata.data.SettingsRepository
+import com.postpole.gharkhata.domain.AwayDays
+import com.postpole.gharkhata.domain.AwayInvalid
+import com.postpole.gharkhata.domain.AwayPlan
 import com.postpole.gharkhata.domain.BackupNudge
 import com.postpole.gharkhata.domain.PrevBillsCue
 import com.postpole.gharkhata.domain.PreviousMonthBills
@@ -25,6 +28,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onStart
@@ -60,6 +64,12 @@ data class UndoableMark(
     val newStatus: DayStatus?,
 )
 
+/** Result of [TodayViewModel.previewAway]: days that would be newly marked, or why the range is rejected. */
+sealed interface AwayPreview {
+    data class Ready(val days: Int, val settledAffected: Boolean) : AwayPreview
+    data class Invalid(val reason: AwayInvalid) : AwayPreview
+}
+
 data class TodayState(
     val epochDay: Long,
     val todayEpochDay: Long,
@@ -67,6 +77,8 @@ data class TodayState(
     /** Active providers neither scheduled nor marked on [epochDay]: candidates for "Add extra delivery". */
     val extraCandidates: List<ProviderEntity> = emptyList(),
     val activeCount: Int = 0,
+    /** All active providers, for the "I was away" checklist. */
+    val activeProviders: List<ProviderEntity> = emptyList(),
     val isPro: Boolean = false,
     /** Days 1–5 only: providers with a carry from earlier months. Replaces the next-bills chip. */
     val prevBills: PrevBillsCue? = null,
@@ -131,6 +143,7 @@ class TodayViewModel internal constructor(
             rows = rows,
             extraCandidates = providers.filter { it.id !in shown && day >= it.startEpochDay },
             activeCount = providers.size,
+            activeProviders = providers,
             isPro = isPro,
             prevBills = prevBills,
             // Hidden until the stored timestamps have loaded, so the card never flashes for a recent backup.
@@ -183,6 +196,7 @@ class TodayViewModel internal constructor(
     fun selectDate(epochDay: Long) {
         if (epochDay <= todayEpochDay && epochDay != selected.value) {
             _pendingUndo.value = null
+            _pendingAwayUndo.value = emptyList()
             selected.value = epochDay
         }
     }
@@ -205,6 +219,68 @@ class TodayViewModel internal constructor(
     fun clearUndo() {
         _pendingUndo.value = null
     }
+
+    private val _pendingAwayUndo = MutableStateFlow<List<Pair<Long, Long>>>(emptyList())
+
+    /** `(providerId, epochDay)` of the rows the last "I was away" inserted. Drives its Undo snackbar. */
+    val pendingAwayUndo: StateFlow<List<Pair<Long, Long>>> = _pendingAwayUndo
+
+    /** The away snackbar timed out or was dismissed. */
+    fun clearAwayUndo() {
+        _pendingAwayUndo.value = emptyList()
+    }
+
+    /** What "I was away" would write for [providerIds] over [fromDay]..[toDay], without writing anything. */
+    suspend fun previewAway(fromDay: Long, toDay: Long, providerIds: Set<Long>): AwayPreview {
+        val ready = when (val plan = planAway(fromDay, toDay, providerIds)) {
+            is AwayPlan.Invalid -> return AwayPreview.Invalid(plan.reason)
+            is AwayPlan.Ready -> plan
+        }
+        val fresh = withoutExisting(ready.marks, fromDay, toDay)
+        val months = fresh.map { it.providerId to yearMonthOf(it.epochDay) }.toSet()
+        val settled = months.any { (id, ym) -> repository.getSettlement(id, ym) != null }
+        return AwayPreview.Ready(days = fresh.size, settledAffected = settled)
+    }
+
+    /** Marks the planned days absent (keeping any existing mark) and offers Undo for exactly the inserted rows. */
+    fun applyAway(fromDay: Long, toDay: Long, providerIds: Set<Long>) {
+        viewModelScope.launch {
+            val plan = planAway(fromDay, toDay, providerIds) as? AwayPlan.Ready ?: return@launch
+            val inserted = repository.markAway(plan.marks)
+            if (inserted.isEmpty()) return@launch
+            _pendingUndo.value = null
+            _pendingAwayUndo.value = inserted.map { it.providerId to it.epochDay }
+            analytics.logEvent(
+                AnalyticsEvents.AWAY_DAYS_MARKED,
+                mapOf(AnalyticsParams.RANGE_BUCKET to AwayDays.bucket((toDay - fromDay + 1).toInt())),
+            )
+        }
+    }
+
+    /** Removes only the rows the last away action inserted. */
+    fun undoAway() {
+        val keys = _pendingAwayUndo.value
+        if (keys.isEmpty()) return
+        _pendingAwayUndo.value = emptyList()
+        viewModelScope.launch {
+            repository.clearMarks(keys)
+            analytics.logEvent(AnalyticsEvents.AWAY_DAYS_UNDONE)
+        }
+    }
+
+    private suspend fun planAway(fromDay: Long, toDay: Long, providerIds: Set<Long>): AwayPlan {
+        val providers = repository.observeActive().first().filter { it.id in providerIds }
+        return AwayDays.plan(providers, fromDay, toDay, todayEpochDay, clock())
+    }
+
+    private suspend fun withoutExisting(marks: List<DayMarkEntity>, fromDay: Long, toDay: Long): List<DayMarkEntity> {
+        val existing = marks.map { it.providerId }.toSet().flatMap { id ->
+            repository.observeMarks(id, fromDay, toDay).first().map { id to it.epochDay }
+        }.toSet()
+        return marks.filter { (it.providerId to it.epochDay) !in existing }
+    }
+
+    private fun yearMonthOf(epochDay: Long): Int = LocalDate.ofEpochDay(epochDay).let { it.year * 100 + it.monthValue }
 
     /** Chip tap: Present → Absent → Half → Present (no Half for per-unit). */
     fun cycleStatus(row: TodayRow) {
@@ -262,7 +338,10 @@ class TodayViewModel internal constructor(
 
     /** Replaces any pending undo, unless the user has already moved to another date. */
     private fun publishUndo(undo: UndoableMark) {
-        if (selected.value == undo.epochDay) _pendingUndo.value = undo
+        if (selected.value == undo.epochDay) {
+            _pendingAwayUndo.value = emptyList()
+            _pendingUndo.value = undo
+        }
     }
 
     companion object {

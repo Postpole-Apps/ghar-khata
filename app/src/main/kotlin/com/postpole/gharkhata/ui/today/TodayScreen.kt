@@ -64,6 +64,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -126,6 +127,7 @@ fun TodayScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     var showPro by remember { mutableStateOf<ProReason?>(null) }
     val pendingUndo by viewModel.pendingUndo.collectAsStateWithLifecycle()
+    val pendingAwayUndo by viewModel.pendingAwayUndo.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { viewModel.recordTodayOpened() }
     TodayContent(
         state = state,
@@ -145,6 +147,11 @@ fun TodayScreen(
         pendingUndo = pendingUndo,
         onUndo = viewModel::undoLast,
         onClearUndo = viewModel::clearUndo,
+        pendingAwayUndo = pendingAwayUndo,
+        onPreviewAway = viewModel::previewAway,
+        onApplyAway = viewModel::applyAway,
+        onUndoAway = viewModel::undoAway,
+        onClearAwayUndo = viewModel::clearAwayUndo,
     )
     showPro?.let { ProSheet(onDismiss = { showPro = null }, reason = it) }
 }
@@ -170,9 +177,34 @@ internal fun TodayContent(
     pendingUndo: UndoableMark? = null,
     onUndo: () -> Unit = {},
     onClearUndo: () -> Unit = {},
+    pendingAwayUndo: List<Pair<Long, Long>> = emptyList(),
+    onPreviewAway: suspend (Long, Long, Set<Long>) -> AwayPreview = { _, _, _ -> AwayPreview.Ready(0, false) },
+    onApplyAway: (Long, Long, Set<Long>) -> Unit = { _, _, _ -> },
+    onUndoAway: () -> Unit = {},
+    onClearAwayUndo: () -> Unit = {},
 ) {
     val gk = MaterialTheme.gharColors
     val snackbarHostState = remember { SnackbarHostState() }
+    val awayCount = pendingAwayUndo.size
+    val awayMessage = pluralStringResource(R.plurals.today_away_done, awayCount, awayCount)
+    val awayUndoLabel = stringResource(R.string.today_undo_action)
+    val currentOnUndoAway by rememberUpdatedState(onUndoAway)
+    val currentOnClearAway by rememberUpdatedState(onClearAwayUndo)
+    LaunchedEffect(pendingAwayUndo) {
+        if (pendingAwayUndo.isNotEmpty()) {
+            val result = snackbarHostState.showSnackbar(
+                message = awayMessage,
+                actionLabel = awayUndoLabel,
+                withDismissAction = true,
+                duration = SnackbarDuration.Long,
+            )
+            when (result) {
+                SnackbarResult.ActionPerformed -> currentOnUndoAway()
+                SnackbarResult.Dismissed -> currentOnClearAway()
+            }
+        }
+    }
+    var showAway by rememberSaveable { mutableStateOf(false) }
     // Rows are looked up so a per-unit PRESENT reads "Delivered", the same as the chip.
     val undoMessage = pendingUndo?.let { undoMessage(it, state.rows.firstOrNull { r -> r.provider.id == it.providerId }?.provider) }
     val undoLabel = stringResource(R.string.today_undo_action)
@@ -209,6 +241,8 @@ internal fun TodayContent(
             canAddExtra = state.extraCandidates.isNotEmpty(),
             onOpenPro = onOpenPro,
             onAddExtra = { showExtra = true },
+            canMarkAway = state.activeCount > 0,
+            onMarkAway = { showAway = true },
         )
         if (state.noProviders) {
             EmptyHero(state)
@@ -247,6 +281,16 @@ internal fun TodayContent(
             },
             dismissButton = { TextButton(onClick = { showPicker = false }) { Text(stringResource(R.string.cancel)) } },
         ) { DatePicker(state = pickerState) }
+    }
+
+    if (showAway) {
+        AwayFlow(
+            todayEpochDay = state.todayEpochDay,
+            providers = state.activeProviders,
+            preview = onPreviewAway,
+            onApply = onApplyAway,
+            onDismiss = { showAway = false },
+        )
     }
 
     qtyRow?.let { row ->
@@ -330,7 +374,13 @@ private fun UndoSnackbar(data: SnackbarData) {
 }
 
 @Composable
-private fun TopRow(canAddExtra: Boolean, onOpenPro: () -> Unit, onAddExtra: () -> Unit) {
+private fun TopRow(
+    canAddExtra: Boolean,
+    onOpenPro: () -> Unit,
+    onAddExtra: () -> Unit,
+    canMarkAway: Boolean,
+    onMarkAway: () -> Unit,
+) {
     val gk = MaterialTheme.gharColors
     var menu by remember { mutableStateOf(false) }
     Row(
@@ -359,6 +409,11 @@ private fun TopRow(canAddExtra: Boolean, onOpenPro: () -> Unit, onAddExtra: () -
                     text = { Text(stringResource(R.string.today_add_extra)) },
                     enabled = canAddExtra,
                     onClick = { menu = false; onAddExtra() },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.today_away)) },
+                    enabled = canMarkAway,
+                    onClick = { menu = false; onMarkAway() },
                 )
             }
         }
