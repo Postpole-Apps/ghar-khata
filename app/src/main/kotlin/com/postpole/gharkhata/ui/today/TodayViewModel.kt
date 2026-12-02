@@ -167,7 +167,6 @@ class TodayViewModel internal constructor(
 
     /** Re-evaluates whenever rates, marks or settlements change, so settling clears the cue without a restart. */
     private fun observePrevBills(): Flow<PrevBillsCue?> {
-        if (LocalDate.ofEpochDay(todayEpochDay).dayOfMonth !in PreviousMonthBills.WINDOW_DAYS) return flowOf(null)
         return repository.observeActiveWithRates().flatMapLatest { list ->
             if (list.isEmpty()) {
                 flowOf(null)

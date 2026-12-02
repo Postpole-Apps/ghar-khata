@@ -339,6 +339,12 @@
     <string name="today_prev_bills_cd_many">Open Providers to see %1$d bills from %2$s</string>
     <string name="widget_prev_bills_cd_one">Opens Today. %1$s\'s %2$s bill is ready.</string>
     <string name="widget_prev_bills_cd_many">Opens Today. %1$d bills from %2$s are ready.</string>
+    <string name="today_prev_bills_one_open">%1$s · %2$s bill is still due</string>
+    <string name="today_prev_bills_many_open">%1$d bills from %2$s are still due</string>
+    <string name="today_prev_bills_cd_one_open">Open %1$s monthly register for %2$s, still due</string>
+    <string name="today_prev_bills_cd_many_open">Open Providers to see %1$d bills from %2$s that are still due</string>
+    <string name="widget_prev_bills_cd_one_open">Opens Today. %1$s\'s %2$s bill is still due.</string>
+    <string name="widget_prev_bills_cd_many_open">Opens Today. %1$d bills from %2$s are still due.</string>
 
     <!-- Bill image / PDF -->
     <string name="bill_share_image">Image</string>

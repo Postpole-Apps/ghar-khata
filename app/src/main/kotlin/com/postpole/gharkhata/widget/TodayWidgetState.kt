@@ -13,7 +13,6 @@ import com.postpole.gharkhata.ui.today.TodayRow
 import com.postpole.gharkhata.ui.today.TodayState
 import com.postpole.gharkhata.ui.today.TodayViewModel
 import kotlinx.coroutines.flow.first
-import java.time.LocalDate
 
 /** What a chip tap does to storage. */
 sealed interface ChipWrite {
@@ -46,12 +45,12 @@ object TodayWidgetState {
 
     /** Same inputs as Today: active providers with rates, each one's marks from its start date, and settlements. */
     suspend fun loadPrevBills(repository: ProviderRepository, today: Long): PrevBillsCue? {
-        if (LocalDate.ofEpochDay(today).dayOfMonth !in PreviousMonthBills.WINDOW_DAYS) return null
         val inputs = repository.observeActiveWithRates().first().map { pr ->
             ProviderBillInput(
                 pr,
                 repository.observeMarks(pr.provider.id, pr.provider.startEpochDay, today).first(),
                 repository.observeSettlements(pr.provider.id).first(),
+                repository.observeAdjustments(pr.provider.id).first(),
             )
         }
         return PreviousMonthBills.compute(today, inputs)

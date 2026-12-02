@@ -11,7 +11,12 @@ import java.time.YearMonth
 data class DueProvider(val id: Long, val name: String)
 
 /** "Last month's bills are ready": the providers still owing and the previous calendar month. */
-data class PrevBillsCue(val previousMonth: YearMonth, val providers: List<DueProvider>) {
+data class PrevBillsCue(
+    val previousMonth: YearMonth,
+    val providers: List<DueProvider>,
+    /** True after [PreviousMonthBills.WINDOW_DAYS]: copy says "still due" instead of "ready". */
+    val stillDue: Boolean = false,
+) {
     /** yyyymm of [previousMonth], the form `Routes.providerMonth` takes. */
     val previousYearMonth: Int get() = previousMonth.year * 100 + previousMonth.monthValue
 }
@@ -25,13 +30,12 @@ class ProviderBillInput(
 )
 
 object PreviousMonthBills {
-    /** The cue is only eligible on these days of the month. */
+    /** Days of the month that use the "bill is ready" copy; later days use "still due". Not a visibility gate. */
     val WINDOW_DAYS = 1..5
 
-    /** Null outside days 1–5, or when no provider has a positive carry (credit and zero carries are skipped). */
+    /** Null when no provider has a positive carry (credit and zero carries are skipped). */
     fun compute(today: Long, inputs: List<ProviderBillInput>): PrevBillsCue? {
         val date = LocalDate.ofEpochDay(today)
-        if (date.dayOfMonth !in WINDOW_DAYS) return null
         val current = date.year * 100 + date.monthValue
         val due = inputs.mapNotNull { i ->
             val p = i.provider.provider
@@ -39,6 +43,6 @@ object PreviousMonthBills {
             if (bill.previousBalancePaise > 0L) DueProvider(p.id, p.name) else null
         }
         if (due.isEmpty()) return null
-        return PrevBillsCue(YearMonth.from(date).minusMonths(1), due)
+        return PrevBillsCue(YearMonth.from(date).minusMonths(1), due, stillDue = date.dayOfMonth !in WINDOW_DAYS)
     }
 }

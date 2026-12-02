@@ -161,11 +161,11 @@ private fun PrevBillsLine(context: Context, cue: PrevBillsCue, compact: Boolean)
     val desc: String
     if (single != null) {
         val name = TodayWidgetState.cueName(single.name)
-        label = context.getString(R.string.today_prev_bills_one, name, month)
-        desc = context.getString(R.string.widget_prev_bills_cd_one, name, month)
+        label = context.getString(if (cue.stillDue) R.string.today_prev_bills_one_open else R.string.today_prev_bills_one, name, month)
+        desc = context.getString(if (cue.stillDue) R.string.widget_prev_bills_cd_one_open else R.string.widget_prev_bills_cd_one, name, month)
     } else {
-        label = context.getString(R.string.today_prev_bills_many, cue.providers.size, month)
-        desc = context.getString(R.string.widget_prev_bills_cd_many, cue.providers.size, month)
+        label = context.getString(if (cue.stillDue) R.string.today_prev_bills_many_open else R.string.today_prev_bills_many, cue.providers.size, month)
+        desc = context.getString(if (cue.stillDue) R.string.widget_prev_bills_cd_many_open else R.string.widget_prev_bills_cd_many, cue.providers.size, month)
     }
     Text(
         label,
