@@ -2,6 +2,7 @@ package com.postpole.gharkhata.ui.provider
 
 import androidx.lifecycle.SavedStateHandle
 import com.postpole.gharkhata.analytics.AnalyticsEvents
+import com.postpole.gharkhata.analytics.AnalyticsParams
 import com.postpole.gharkhata.data.BillingMode
 import com.postpole.gharkhata.data.ProviderType
 import com.postpole.gharkhata.domain.Schedule
@@ -322,6 +323,120 @@ class ProviderEditViewModelTest {
         edit.update { it.copy(billingMode = BillingMode.MONTHLY_FIXED) }
         assertEquals(SaveResult.Saved, edit.save())
         assertEquals(null, db.providers.getById(id)!!.weekendQty)
+    }
+
+    // ---- restore ----
+
+    private fun idOf(name: String) = db.providers.all.value.first { it.name == name }.id
+
+    private suspend fun archive(name: String) = vm(idOf(name)).archive()
+
+    @Test
+    fun unarchive_underLimit_restores_logsProviderRestoredWithType() = runTest {
+        val pro = FakeProStatus(false)
+        addActive(pro, "A")
+        archive("A")
+        analytics.events.clear()
+        analytics.params.clear()
+
+        assertEquals(RestoreResult.RESTORED, vm(idOf("A"), pro).unarchive())
+
+        assertFalse(db.providers.getById(idOf("A"))!!.archived)
+        assertEquals(listOf(AnalyticsEvents.PROVIDER_RESTORED), analytics.events)
+        assertEquals(mapOf<String, Any>(AnalyticsParams.PROVIDER_TYPE to "MILK"), analytics.params.single().second)
+    }
+
+    @Test
+    fun unarchive_atLimit_free_returnsLimitReached_staysArchived_logsLimitEvent() = runTest {
+        val pro = FakeProStatus(false)
+        listOf("A", "B", "C").forEach { addActive(pro, it) }
+        archive("A")
+        addActive(pro, "D")
+        analytics.events.clear()
+
+        assertEquals(RestoreResult.LIMIT_REACHED, vm(idOf("A"), pro).unarchive())
+
+        assertTrue(db.providers.getById(idOf("A"))!!.archived)
+        assertEquals(listOf(AnalyticsEvents.PROVIDER_LIMIT_REACHED), analytics.events)
+    }
+
+    @Test
+    fun unarchive_freeBoundary_fourAndThreeBlocked_twoRestores() = runTest {
+        val proUser = FakeProStatus(true)
+        listOf("A", "B", "C", "D", "E").forEach { addActive(proUser, it) }
+        archive("A")
+        val free = FakeProStatus(false)
+        // Four active: blocked.
+        assertEquals(RestoreResult.LIMIT_REACHED, vm(idOf("A"), free).unarchive())
+        archive("B")
+        // Three active: blocked.
+        assertEquals(RestoreResult.LIMIT_REACHED, vm(idOf("A"), free).unarchive())
+        archive("C")
+        // Two active: allowed.
+        assertEquals(RestoreResult.RESTORED, vm(idOf("A"), free).unarchive())
+    }
+
+    @Test
+    fun unarchive_pro_atAnyCount_restores() = runTest {
+        val pro = FakeProStatus(true)
+        listOf("A", "B", "C", "D").forEach { addActive(pro, it) }
+        archive("A")
+        addActive(pro, "E")
+
+        assertEquals(RestoreResult.RESTORED, vm(idOf("A"), pro).unarchive())
+
+        assertEquals(5, db.providers.all.value.count { !it.archived })
+    }
+
+    @Test
+    fun unarchive_twice_isNoOp_logsOnce() = runTest {
+        val pro = FakeProStatus(false)
+        addActive(pro, "A")
+        archive("A")
+        val v = vm(idOf("A"), pro)
+        analytics.events.clear()
+
+        assertEquals(RestoreResult.RESTORED, v.unarchive())
+        assertEquals(RestoreResult.NOT_ARCHIVED, v.unarchive())
+
+        assertEquals(1, analytics.events.count { it == AnalyticsEvents.PROVIDER_RESTORED })
+        assertFalse(v.archived.value)
+    }
+
+    @Test
+    fun unarchive_afterArchivingAnother_atLimit_succeeds() = runTest {
+        val pro = FakeProStatus(false)
+        listOf("A", "B", "C").forEach { addActive(pro, it) }
+        archive("A")
+        addActive(pro, "D")
+        assertEquals(RestoreResult.LIMIT_REACHED, vm(idOf("A"), pro).unarchive())
+
+        archive("B")
+
+        assertEquals(RestoreResult.RESTORED, vm(idOf("A"), pro).unarchive())
+    }
+
+    @Test
+    fun unarchive_putsProviderLast() = runTest {
+        val pro = FakeProStatus(true)
+        listOf("A", "B", "C").forEach { addActive(pro, it) }
+        archive("A")
+
+        vm(idOf("A"), pro).unarchive()
+
+        assertEquals(3, db.providers.getById(idOf("A"))!!.sortOrder)
+        assertEquals(1, db.providers.getById(idOf("B"))!!.sortOrder)
+        assertEquals(2, db.providers.getById(idOf("C"))!!.sortOrder)
+    }
+
+    @Test
+    fun unarchive_activeProvider_isNotArchived_logsNothing() = runTest {
+        val pro = FakeProStatus(false)
+        addActive(pro, "A")
+
+        assertEquals(RestoreResult.NOT_ARCHIVED, vm(idOf("A"), pro).unarchive())
+
+        assertTrue(analytics.events.none { it == AnalyticsEvents.PROVIDER_RESTORED })
     }
 
     private companion object {

@@ -140,6 +140,9 @@
     <string name="provider_archive">Archive</string>
     <string name="provider_archive_title">Archive this provider?</string>
     <string name="provider_archive_message">%1$s moves to Archived and frees a slot. Old months and balances are kept.</string>
+    <string name="provider_restore">Restore</string>
+    <string name="provider_restore_cd">Restore %1$s to active providers</string>
+    <string name="provider_restored_toast">%1$s is active again.</string>
     <string name="provider_delete">Delete</string>
     <string name="provider_delete_title">Delete this provider?</string>
     <string name="provider_delete_message">This permanently deletes %1$s and all their rates, attendance and payments. This can\'t be undone.</string>

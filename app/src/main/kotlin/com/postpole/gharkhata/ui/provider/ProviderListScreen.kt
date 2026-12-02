@@ -33,6 +33,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -115,6 +119,17 @@ fun ProviderListScreen(
         onSeePro = { showPro = if (state.canAdd) ProReason.GENERAL else ProReason.PROVIDER_LIMIT },
         onOpenSettings = onOpenSettings,
         onSaveOrder = viewModel::saveOrder,
+        onRestoreProvider = { id ->
+            scope.launch {
+                val name = state.archived.firstOrNull { it.id == id }?.name.orEmpty()
+                when (viewModel.restore(id)) {
+                    RestoreResult.RESTORED ->
+                        Toast.makeText(context, context.getString(R.string.provider_restored_toast, name), Toast.LENGTH_SHORT).show()
+                    RestoreResult.LIMIT_REACHED -> showPro = ProReason.PROVIDER_LIMIT
+                    RestoreResult.NOT_ARCHIVED -> Unit
+                }
+            }
+        },
         onShareBills = { ym ->
             scope.launch {
                 val text = viewModel.buildShareText(ym, householdFormatter)
@@ -196,6 +211,7 @@ internal fun ProviderListContent(
     onSaveOrder: (List<Long>) -> Unit = {},
     onShareBills: (Int) -> Unit = {},
     onShareBillsFile: (Int, BillFileFormat) -> Unit = { _, _ -> },
+    onRestoreProvider: (Long) -> Unit = {},
 ) {
     val gk = MaterialTheme.gharColors
     var showArchived by remember { mutableStateOf(showArchivedInitially) }
@@ -327,7 +343,7 @@ internal fun ProviderListContent(
                         )
                     }
                     items(state.archived, key = { "a${it.id}" }) { p ->
-                        ArchivedRow(p, onClick = { onOpenProvider(p.id) })
+                        ArchivedRow(p, onClick = { onOpenProvider(p.id) }, onRestore = { onRestoreProvider(p.id) })
                     }
                 }
             }
@@ -474,7 +490,7 @@ private fun rateLabel(row: ProviderRow): String = row.ratePaise?.let {
 } ?: ""
 
 @Composable
-private fun ArchivedRow(p: ProviderEntity, onClick: () -> Unit) {
+internal fun ArchivedRow(p: ProviderEntity, onClick: () -> Unit, onRestore: () -> Unit = {}) {
     Row(
         Modifier.fillMaxWidth().clip(GharShapesExtra.Card).background(MaterialTheme.colorScheme.surfaceContainerLow)
             .clickable(role = Role.Button, onClick = onClick).padding(16.dp),
@@ -505,8 +521,21 @@ private fun ArchivedRow(p: ProviderEntity, onClick: () -> Unit) {
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
         }
-        Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        val restoreCd = stringResource(R.string.provider_restore_cd, p.name)
+        TextButton(
+            onClick = onRestore,
+            modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).semantics { contentDescription = restoreCd },
+        ) {
+            Text(
+                stringResource(R.string.provider_restore),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 2,
+            )
+        }
     }
 }
