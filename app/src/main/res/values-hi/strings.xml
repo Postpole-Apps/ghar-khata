@@ -48,7 +48,11 @@
     <string name="backup_exported_generic">फ़ाइल सेव हो गई।</string>
     <string name="backup_export_failed">फ़ाइल सेव नहीं हो पाई। कृपया फिर कोशिश करें।</string>
     <string name="backup_imported_generic">बैकअप बहाल हो गया।</string>
-    <string name="backup_import_invalid">यह मान्य बैकअप फ़ाइल नहीं है, या ऐप के नए संस्करण की है। कुछ भी नहीं बदला गया।</string>
+    <!-- NEEDS NATIVE REVIEW -->
+    <string name="backup_import_invalid">यह Ghar Khata की बैकअप फ़ाइल नहीं है। कुछ भी नहीं बदला गया।</string>
+    <string name="backup_import_newer">यह बैकअप Ghar Khata के नए संस्करण से बना है। ऐप अपडेट करके फिर कोशिश करें। कुछ भी नहीं बदला गया।</string>
+    <string name="backup_import_corrupt">इस बैकअप में ऐसे मान हैं जिन्हें ऐप इस्तेमाल नहीं कर सकता, इसलिए यह बहाल नहीं हुआ। कुछ भी नहीं बदला गया।</string>
+    <string name="backup_import_too_large">यह फ़ाइल Ghar Khata बैकअप के लिए बहुत बड़ी है। कुछ भी नहीं बदला गया।</string>
     <string name="backup_import_failed">फ़ाइल पढ़ी नहीं जा सकी। कुछ भी नहीं बदला गया।</string>
     <string name="restore_checked">खरीदारी जाँच ली गई।</string>
     <string name="pro_restore_done">खरीदारी बहाल हो गई।</string>

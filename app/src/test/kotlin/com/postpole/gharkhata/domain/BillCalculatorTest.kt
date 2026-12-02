@@ -274,6 +274,19 @@ class BillCalculatorTest {
         assertEquals(bill.totalPaise, bill.lines.filter { it.kind == BillLineKind.RATE_SEGMENT }.sumOf { it.amountPaise })
     }
 
+    // Proves the backup caps (MAX_PAISE, MAX_QTY, dates 1900..2100) keep the bill finite and overflow-free.
+    @Test fun bill_forAcceptedBoundaryData_doesNotThrow() {
+        val start = com.postpole.gharkhata.data.BackupRepository.MIN_EPOCH_DAY
+        val end = com.postpole.gharkhata.data.BackupRepository.MAX_EPOCH_DAY
+        val p = provider(BillingMode.PER_UNIT, Schedule.ALL_DAYS, defaultQty = com.postpole.gharkhata.data.BackupRepository.MAX_QTY, start = start)
+        val r = rate(start, com.postpole.gharkhata.data.BackupRepository.MAX_PAISE)
+        // December 2100 (31 days) with the whole 1900..2100 month walk before it.
+        val last = compute(p, listOf(r), today = end, ym = 210012)
+        assertTrue(last.totalPaise > 0)
+        // First accepted month.
+        assertTrue(compute(p, listOf(r), today = end, ym = 190001).totalPaise > 0)
+    }
+
     // ---- Already given ----
 
     private fun given(ym: Int, paise: Long) = com.postpole.gharkhata.data.MonthAdjustmentEntity(

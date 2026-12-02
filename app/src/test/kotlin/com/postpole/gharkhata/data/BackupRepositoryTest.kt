@@ -13,6 +13,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.time.LocalDate
 
 @RunWith(RobolectricTestRunner::class)
 class BackupRepositoryTest {
@@ -187,5 +188,263 @@ class BackupRepositoryTest {
         }
         assertEquals(listOf("keep"), db.providerDao().getAll().map { it.name })
         assertEquals(1, importText(v4(adj())))
+    }
+
+    // ---- rejection reasons and value rules (#101) ----
+
+    private val ok = LocalDate.of(2026, 11, 15).toEpochDay()
+
+    private fun prov(
+        id: String = "1", qty: String = "1.5", weekend: String = "null", mask: String = "127",
+        leaves: String = "0", start: String = "$ok", archivedOn: String = "null", created: String = "5",
+    ) = """{"id":$id,"name":"a","type":"MILK","billingMode":"PER_UNIT","unitLabel":"L","defaultQty":$qty,""" +
+        """"weekendQty":$weekend,"scheduleMask":$mask,"paidLeavesPerMonth":$leaves,"startEpochDay":$start,""" +
+        """"archived":false,"archivedOnEpochDay":$archivedOn,"phone":null,"note":null,"sortOrder":0,"createdAt":$created}"""
+
+    private fun rateJson(id: String = "1", from: String = "$ok", paise: String = "6000") =
+        """{"id":$id,"providerId":1,"effectiveFromEpochDay":$from,"amountPaise":$paise}"""
+
+    private fun markJson(day: String = "$ok", qty: String = "2.0", updated: String = "9") =
+        """{"providerId":1,"epochDay":$day,"status":"PRESENT","qty":$qty,"note":null,"updatedAt":$updated}"""
+
+    private fun settlementJson(ym: String = "202611", billed: String = "18000", paid: String = "18000", on: String = "$ok") =
+        """{"providerId":1,"yearMonth":$ym,"billedPaise":$billed,"paidPaise":$paid,"paidOnEpochDay":$on,"note":null}"""
+
+    private fun adjJson(id: String = "1", ym: String = "202611", amount: String = "100", on: String = "$ok") =
+        """{"id":$id,"providerId":1,"yearMonth":$ym,"kind":"ALREADY_GIVEN","amountPaise":$amount,"note":null,"recordedOnEpochDay":$on}"""
+
+    private fun file(
+        provider: String = prov(), rate: String = rateJson(), mark: String = markJson(),
+        settlement: String = settlementJson(), adjustment: String = adjJson(), version: Int = 4,
+        format: String = "postpole-backup",
+    ) = """{"format":"$format","version":$version,"providers":[$provider],"rate_changes":[$rate],"day_marks":[$mark],""" +
+        """"month_settlements":[$settlement],"month_adjustments":[$adjustment]}"""
+
+    private fun counts(): List<Int> = runBlocking {
+        listOf(
+            db.providerDao().getAll().size, db.rateChangeDao().getAll().size, db.dayMarkDao().getAll().size,
+            db.monthSettlementDao().getAll().size, db.monthAdjustmentDao().getAll().size,
+        )
+    }
+
+    private fun assertRejected(text: String, reason: BackupRejectReason = BackupRejectReason.INVALID_DATA) =
+        assertRejected(ByteArrayInputStream(text.toByteArray()), reason, text.take(300))
+
+    /** Asserts the import is rejected with [reason] and every table is unchanged. */
+    private fun assertRejected(input: java.io.InputStream, reason: BackupRejectReason, label: String) {
+        runBlocking { db.providerDao().upsert(provider("keep")) }
+        val before = counts()
+        val e = assertThrows(label, InvalidBackupException::class.java) { runBlocking { repo.importJson(input) } }
+        assertEquals(label, reason, e.reason)
+        assertEquals(label, before, counts())
+        assertEquals(label, listOf("keep"), runBlocking { db.providerDao().getAll() }.map { it.name })
+        runBlocking { db.providerDao().deleteAll() }
+    }
+
+    private fun assertAccepted(text: String) = runBlocking {
+        db.providerDao().deleteAll()
+        assertEquals(text.take(300), 1, importText(text))
+    }
+
+    @Test fun validBuilderFile_imports() = assertAccepted(file())
+
+    @Test fun notBackup_reasonNotBackup() {
+        assertRejected(file(format = "other"), BackupRejectReason.NOT_BACKUP)
+        assertRejected("""{"version":4,"providers":[]}""", BackupRejectReason.NOT_BACKUP)
+    }
+
+    @Test fun newerVersion_reasonNewer() = assertRejected(file(version = 5), BackupRejectReason.NEWER_VERSION)
+
+    @Test fun olderThanMinimum_reasonInvalid() = assertRejected(file(version = 1))
+
+    @Test fun malformedJson_reasonInvalid() {
+        assertRejected("not json")
+        assertRejected("""{"format":"postpole-backup","version":4,""")
+    }
+
+    /** Streams [size] zero bytes in small, odd-sized chunks without ever holding them in memory. */
+    private fun zeros(size: Long) = object : java.io.InputStream() {
+        private var left = size
+        override fun read(): Int = if (left > 0) { left--; 0 } else -1
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (left <= 0L) return -1
+            val n = minOf(len.toLong(), left, 4099L).toInt()
+            java.util.Arrays.fill(b, off, off + n, 0)
+            left -= n
+            return n
+        }
+    }
+
+    @Test fun tooLarge_rejectedWithoutParsing() {
+        val max = BackupRepository.MAX_BYTES.toLong()
+        assertRejected(zeros(max + 1), BackupRejectReason.TOO_LARGE, "max+1")
+        assertRejected(zeros(max), BackupRejectReason.INVALID_DATA, "max")
+        assertRejected(zeros(max - 1), BackupRejectReason.INVALID_DATA, "max-1")
+    }
+
+    @Test fun deeplyNestedJson_rejected_noStackOverflow() =
+        assertRejected("""{"a":""" + "[".repeat(200_000))
+
+    @Test fun providerStartDay_bounds() {
+        val min = BackupRepository.MIN_EPOCH_DAY
+        val max = BackupRepository.MAX_EPOCH_DAY
+        assertEquals(LocalDate.of(1900, 1, 1).toEpochDay(), min)
+        assertEquals(LocalDate.of(2100, 12, 31).toEpochDay(), max)
+        assertRejected(file(provider = prov(start = "${min - 1}")))
+        assertRejected(file(provider = prov(start = "${max + 1}")))
+        assertRejected(file(provider = prov(start = "-9000000000")))
+        assertRejected(file(provider = prov(archivedOn = "${max + 1}")))
+        assertAccepted(file(provider = prov(start = "$min")))
+        assertAccepted(file(provider = prov(start = "$max")))
+        assertAccepted(file(provider = prov(archivedOn = "$max")))
+    }
+
+    @Test fun providerScheduleMask_bounds() {
+        assertRejected(file(provider = prov(mask = "-1")))
+        assertRejected(file(provider = prov(mask = "128")))
+        assertAccepted(file(provider = prov(mask = "0")))
+        assertAccepted(file(provider = prov(mask = "127")))
+    }
+
+    @Test fun providerQty_zeroNegativeNaNInfinityTooBig_rejected() {
+        listOf("0", "-1", "\"NaN\"", "\"Infinity\"", "\"-Infinity\"", "10000.5", "1e300", "1e999").forEach {
+            assertRejected(file(provider = prov(qty = it)))
+        }
+        assertAccepted(file(provider = prov(qty = "10000.0")))
+    }
+
+    @Test fun weekendQty_zero_rejected() {
+        listOf("0", "-2", "\"NaN\"", "10001").forEach { assertRejected(file(provider = prov(weekend = it))) }
+        assertAccepted(file(provider = prov(weekend = "10000")))
+    }
+
+    @Test fun paidLeaves_32_rejected_31_accepted() {
+        assertRejected(file(provider = prov(leaves = "32")))
+        assertRejected(file(provider = prov(leaves = "-1")))
+        assertAccepted(file(provider = prov(leaves = "30")))
+        assertAccepted(file(provider = prov(leaves = "31")))
+    }
+
+    @Test fun providerCreatedAt_negative_rejected() = assertRejected(file(provider = prov(created = "-1")))
+
+    @Test fun ids_zeroOrNegative_rejected() {
+        listOf("0", "-1").forEach { id ->
+            assertRejected(file(provider = prov(id = id)))
+            assertRejected(file(rate = rateJson(id = id)))
+            assertRejected(file(adjustment = adjJson(id = id)))
+        }
+    }
+
+    @Test fun rateAmount_negativeAndOverCap_rejected() {
+        assertRejected(file(rate = rateJson(paise = "-1")))
+        assertRejected(file(rate = rateJson(paise = "${BackupRepository.MAX_PAISE + 1}")))
+        assertAccepted(file(rate = rateJson(paise = "0")))
+        assertAccepted(file(rate = rateJson(paise = "${BackupRepository.MAX_PAISE}")))
+    }
+
+    @Test fun rateDate_outOfRange_rejected() {
+        assertRejected(file(rate = rateJson(from = "${BackupRepository.MIN_EPOCH_DAY - 1}")))
+        assertRejected(file(rate = rateJson(from = "${BackupRepository.MAX_EPOCH_DAY + 1}")))
+        assertAccepted(file(rate = rateJson(from = "${BackupRepository.MIN_EPOCH_DAY}")))
+    }
+
+    @Test fun dayMark_negativeQty_nanQty_outOfRangeDay_rejected() {
+        assertRejected(file(mark = markJson(qty = "-0.5")))
+        assertRejected(file(mark = markJson(qty = "\"NaN\"")))
+        assertRejected(file(mark = markJson(qty = "\"Infinity\"")))
+        assertRejected(file(mark = markJson(qty = "10000.5")))
+        assertRejected(file(mark = markJson(day = "${BackupRepository.MIN_EPOCH_DAY - 1}")))
+        assertRejected(file(mark = markJson(day = "${BackupRepository.MAX_EPOCH_DAY + 1}")))
+        assertRejected(file(mark = markJson(updated = "-1")))
+        assertAccepted(file(mark = markJson(qty = "0.0")))
+        assertAccepted(file(mark = markJson(qty = "null")))
+        assertAccepted(file(mark = markJson(qty = "10000.0", day = "${BackupRepository.MAX_EPOCH_DAY}")))
+    }
+
+    @Test fun settlementYearMonth_invalid_rejected() {
+        listOf("202600", "202613", "189912", "210101", "99999912", "0", "-202611").forEach {
+            assertRejected(file(settlement = settlementJson(ym = it)))
+        }
+        listOf("202611", "190001", "210012").forEach { assertAccepted(file(settlement = settlementJson(ym = it))) }
+    }
+
+    @Test fun adjustmentYearMonth_invalid_rejected() {
+        listOf("202600", "202613", "189912", "210101", "99999912").forEach {
+            assertRejected(file(adjustment = adjJson(ym = it)))
+        }
+        listOf("190001", "210012").forEach { assertAccepted(file(adjustment = adjJson(ym = it))) }
+    }
+
+    @Test fun adjustmentAmount_zeroAndOverCap_rejected() {
+        assertRejected(file(adjustment = adjJson(amount = "0")))
+        assertRejected(file(adjustment = adjJson(amount = "${BackupRepository.MAX_PAISE + 1}")))
+        assertRejected(file(adjustment = adjJson(on = "${BackupRepository.MAX_EPOCH_DAY + 1}")))
+        assertAccepted(file(adjustment = adjJson(amount = "1")))
+        assertAccepted(file(adjustment = adjJson(amount = "${BackupRepository.MAX_PAISE}")))
+    }
+
+    @Test fun settlementAmounts_overCap_rejected() {
+        val cap = BackupRepository.MAX_PAISE
+        assertRejected(file(settlement = settlementJson(billed = "${cap + 1}")))
+        assertRejected(file(settlement = settlementJson(billed = "${-cap - 1}")))
+        assertRejected(file(settlement = settlementJson(paid = "${cap + 1}")))
+        assertRejected(file(settlement = settlementJson(on = "${BackupRepository.MAX_EPOCH_DAY + 1}")))
+        assertAccepted(file(settlement = settlementJson(billed = "${-cap}", paid = "$cap")))
+    }
+
+    @Test fun paidNegative_rejected() = assertRejected(file(settlement = settlementJson(paid = "-1")))
+
+    @Test fun export_thenImport_acceptsBoundaryValues() = runBlocking {
+        val id = db.providerDao().upsert(
+            provider("edge").copy(
+                defaultQty = BackupRepository.MAX_QTY, weekendQty = BackupRepository.MAX_QTY, paidLeavesPerMonth = 31,
+                startEpochDay = BackupRepository.MIN_EPOCH_DAY, archivedOnEpochDay = BackupRepository.MAX_EPOCH_DAY,
+            ),
+        )
+        db.rateChangeDao().insert(
+            RateChangeEntity(providerId = id, effectiveFromEpochDay = BackupRepository.MAX_EPOCH_DAY, amountPaise = BackupRepository.MAX_PAISE),
+        )
+        db.dayMarkDao().upsert(DayMarkEntity(id, BackupRepository.MIN_EPOCH_DAY, DayStatus.PRESENT, qty = BackupRepository.MAX_QTY, updatedAt = 0))
+        db.monthSettlementDao().upsert(
+            MonthSettlementEntity(id, 210012, -BackupRepository.MAX_PAISE, BackupRepository.MAX_PAISE, BackupRepository.MAX_EPOCH_DAY, null),
+        )
+        db.monthAdjustmentDao().upsert(
+            MonthAdjustmentEntity(
+                providerId = id, yearMonth = 190001, kind = AdjustmentKind.ALREADY_GIVEN,
+                amountPaise = BackupRepository.MAX_PAISE, recordedOnEpochDay = BackupRepository.MIN_EPOCH_DAY,
+            ),
+        )
+        val before = listOf(
+            db.providerDao().getAll(), db.rateChangeDao().getAll(), db.dayMarkDao().getAll(),
+            db.monthSettlementDao().getAll(), db.monthAdjustmentDao().getAll(),
+        )
+        val json = export()
+
+        val fresh = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), AppDatabase::class.java)
+            .allowMainThreadQueries().build()
+        try {
+            assertEquals(1, BackupRepository(fresh).importJson(ByteArrayInputStream(json.toByteArray())))
+            val after = listOf(
+                fresh.providerDao().getAll(), fresh.rateChangeDao().getAll(), fresh.dayMarkDao().getAll(),
+                fresh.monthSettlementDao().getAll(), fresh.monthAdjustmentDao().getAll(),
+            )
+            assertEquals(before, after)
+        } finally {
+            fresh.close()
+        }
+    }
+
+    @Test fun olderV2AndV3Backups_stillImport() {
+        val v2 = """{"format":"postpole-backup","version":2,"providers":[$p1],"rate_changes":[],"day_marks":[],"month_settlements":[]}"""
+        assertAccepted(v2)
+        assertAccepted(v2.replace("\"version\":2", "\"version\":3"))
+    }
+
+    @Test fun emptyBackup_stillImports() = runBlocking {
+        db.providerDao().upsert(provider("old"))
+        val empty = """{"format":"postpole-backup","version":4,"providers":[],"rate_changes":[],"day_marks":[],""" +
+            """"month_settlements":[],"month_adjustments":[]}"""
+        assertEquals(0, importText(empty))
+        assertEquals(0, counts()[0])
     }
 }
