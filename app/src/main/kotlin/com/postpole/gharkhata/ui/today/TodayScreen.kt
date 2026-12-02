@@ -417,7 +417,7 @@ private fun Hero(state: TodayState, onSelectDate: (Long) -> Unit, onPickDate: ()
             }
             val cue = state.prevBills
             if (cue != null) PrevBillsChip(cue, onOpenBills, onOpenProviderMonth, Modifier.weight(1f, fill = false))
-            else NextBillsChip(state.todayEpochDay, onOpenBills)
+            else NextBillsChip(state.todayEpochDay, onOpenBills, Modifier.weight(1f, fill = false))
         }
         Text(
             stringResource(R.string.today_hint),
@@ -482,14 +482,14 @@ private fun PrevBillsChip(
 
 /** Lime "Next bills · 1 Dec" chip: bills close at month end, so the next ones are due on the 1st. Opens Providers. */
 @Composable
-private fun NextBillsChip(todayEpochDay: Long, onClick: () -> Unit) {
+private fun NextBillsChip(todayEpochDay: Long, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val gk = MaterialTheme.gharColors
     val next = LocalDate.ofEpochDay(todayEpochDay).plusMonths(1).withDayOfMonth(1)
     val date = next.format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()))
     val desc = stringResource(R.string.today_next_bills_desc, date)
     // The pill is 32 dp tall; the clickable box around it keeps a 48 dp touch target.
     Box(
-        Modifier.minimumInteractiveComponentSize().semantics { contentDescription = desc }
+        modifier.minimumInteractiveComponentSize().semantics { contentDescription = desc }
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -499,7 +499,14 @@ private fun NextBillsChip(todayEpochDay: Long, onClick: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Icon(Icons.Outlined.CalendarMonth, contentDescription = null, tint = gk.onLime, modifier = Modifier.size(18.dp))
-            Text(stringResource(R.string.today_next_bills, date), style = MaterialTheme.typography.labelLarge, color = gk.onLime)
+            Text(
+                stringResource(R.string.today_next_bills, date),
+                style = MaterialTheme.typography.labelLarge,
+                color = gk.onLime,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
         }
     }
 }

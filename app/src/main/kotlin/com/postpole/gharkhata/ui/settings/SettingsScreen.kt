@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -69,7 +67,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.outlined.ColorLens
-import androidx.compose.material.icons.outlined.CurrencyRupee
 import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Mail
@@ -91,7 +88,6 @@ import com.postpole.gharkhata.ui.theme.GharShapesExtra
 import com.postpole.gharkhata.ui.theme.gharColors
 import com.postpole.gharkhata.widget.TodayWidgetReceiver
 import kotlinx.coroutines.launch
-import java.util.Currency
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -107,7 +103,6 @@ fun SettingsScreen(
     val removeAdsUnavailable by viewModel.removeAdsUnavailable.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val dynamicColor by viewModel.dynamicColor.collectAsStateWithLifecycle()
-    val currency by viewModel.defaultCurrency.collectAsStateWithLifecycle()
     val reminderMinutes by viewModel.reminderMinutes.collectAsStateWithLifecycle()
     val lastBackupAtMillis by viewModel.lastBackupAtMillis.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -119,7 +114,6 @@ fun SettingsScreen(
 
     var showPro by rememberSaveable { mutableStateOf<String?>(null) }
     var showTheme by rememberSaveable { mutableStateOf(false) }
-    var showCurrency by rememberSaveable { mutableStateOf(false) }
     var showReminderPicker by rememberSaveable { mutableStateOf(false) }
     var pendingReminder by rememberSaveable { mutableStateOf<Int?>(null) }
     var pendingImport by rememberSaveable { mutableStateOf<String?>(null) }
@@ -184,7 +178,6 @@ fun SettingsScreen(
             onRemoveAds = { context.findActivity()?.let(viewModel::buyRemoveAds) },
             themeMode = themeMode,
             dynamicColor = dynamicColor,
-            currency = currency,
             reminderMinutes = reminderMinutes,
             lastBackupAtMillis = lastBackupAtMillis,
             onUpgrade = { showPro = "general" },
@@ -196,7 +189,6 @@ fun SettingsScreen(
             onTurnOffReminder = viewModel::clearReminder,
             onTheme = { showTheme = true },
             onDynamicColor = viewModel::setDynamicColor,
-            onCurrency = { showCurrency = true },
             showPrivacyOptions = showPrivacyOptions,
             onPrivacyOptions = onPrivacyOptions,
             onPrivacy = {
@@ -284,33 +276,6 @@ fun SettingsScreen(
         }
     }
 
-    if (showCurrency) {
-        val codes = remember { Currency.getAvailableCurrencies().map { it.currencyCode }.sorted() }
-        AlertDialog(
-            onDismissRequest = { showCurrency = false },
-            title = { Text(stringResource(R.string.settings_currency)) },
-            text = {
-                LazyColumn {
-                    items(codes, key = { it }) { code ->
-                        Row(
-                            Modifier.fillMaxWidthClickable {
-                                viewModel.setDefaultCurrency(code)
-                                showCurrency = false
-                            },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = code == currency, onClick = null)
-                            Text(currencyLabel(code), Modifier.padding(start = 12.dp))
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showCurrency = false }) { Text(stringResource(R.string.cancel)) }
-            },
-        )
-    }
-
     pendingImport?.let { uriString ->
         AlertDialog(
             onDismissRequest = { pendingImport = null },
@@ -339,7 +304,6 @@ internal fun SettingsContent(
     onRemoveAds: () -> Unit = {},
     themeMode: ThemeMode,
     dynamicColor: Boolean,
-    currency: String?,
     reminderMinutes: Int?,
     lastBackupAtMillis: Long? = null,
     onUpgrade: () -> Unit = {},
@@ -351,7 +315,6 @@ internal fun SettingsContent(
     onTurnOffReminder: () -> Unit = {},
     onTheme: () -> Unit = {},
     onDynamicColor: (Boolean) -> Unit = {},
-    onCurrency: () -> Unit = {},
     onPrivacy: () -> Unit = {},
     showPrivacyOptions: Boolean = false,
     onPrivacyOptions: () -> Unit = {},
@@ -438,7 +401,6 @@ internal fun SettingsContent(
                         Switch(checked = dynamicColor && dynamicSupported, onCheckedChange = onDynamicColor, enabled = dynamicSupported)
                     },
                 )
-                SettingsRow(Icons.Outlined.CurrencyRupee, stringResource(R.string.settings_currency), currency?.let(::currencyLabel).orEmpty(), onClick = onCurrency)
             }
 
             SectionHeader(R.string.settings_section_about)
@@ -619,9 +581,6 @@ private fun ThemeMode.label(): Int = when (this) {
     ThemeMode.LIGHT -> R.string.theme_light
     ThemeMode.DARK -> R.string.theme_dark
 }
-
-private fun currencyLabel(code: String): String =
-    runCatching { "$code — ${Currency.getInstance(code).displayName}" }.getOrDefault(code)
 
 private fun formatTime(context: Context, minutesOfDay: Int): String =
     android.text.format.DateFormat.getTimeFormat(context).format(

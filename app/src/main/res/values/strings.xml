@@ -25,7 +25,6 @@
     <string name="theme_dark">Dark</string>
     <string name="settings_dynamic_color">Dynamic colour</string>
     <string name="settings_dynamic_color_unsupported">Requires Android 12 or newer</string>
-    <string name="settings_currency">Default currency</string>
     <string name="settings_version">App version</string>
     <string name="settings_privacy_policy">Privacy policy</string>
     <string name="settings_privacy_options">Privacy options</string>
@@ -45,6 +44,8 @@
     <string name="backup_import_invalid">That isn\'t a valid backup file, or it\'s from a newer version of the app. Nothing was changed.</string>
     <string name="backup_import_failed">Couldn\'t read the file. Nothing was changed.</string>
     <string name="restore_checked">Purchases checked.</string>
+    <string name="pro_restore_done">Purchases restored.</string>
+    <string name="pro_restore_nothing">No purchases found to restore.</string>
     <string name="restore_failed">Couldn\'t reach Google Play. Please try again later.</string>
     <string name="update_ready_title">Update ready</string>
     <string name="update_ready_message">A new version has been downloaded. Restart to finish installing it.</string>

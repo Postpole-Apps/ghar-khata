@@ -26,7 +26,6 @@
     <string name="theme_dark">गहरी</string>
     <string name="settings_dynamic_color">डायनामिक रंग</string>
     <string name="settings_dynamic_color_unsupported">Android 12 या नए संस्करण की ज़रूरत है</string>
-    <string name="settings_currency">डिफ़ॉल्ट मुद्रा</string>
     <string name="settings_version">ऐप संस्करण</string>
     <string name="settings_privacy_policy">गोपनीयता नीति</string>
     <string name="settings_privacy_options">गोपनीयता विकल्प</string>
@@ -46,6 +45,8 @@
     <string name="backup_import_invalid">यह मान्य बैकअप फ़ाइल नहीं है, या ऐप के नए संस्करण की है। कुछ भी नहीं बदला गया।</string>
     <string name="backup_import_failed">फ़ाइल पढ़ी नहीं जा सकी। कुछ भी नहीं बदला गया।</string>
     <string name="restore_checked">खरीदारी जाँच ली गई।</string>
+    <string name="pro_restore_done">खरीदारी बहाल हो गई।</string>
+    <string name="pro_restore_nothing">बहाल करने के लिए कोई खरीदारी नहीं मिली।</string>
     <string name="restore_failed">Google Play से संपर्क नहीं हो पाया। कृपया बाद में फिर कोशिश करें।</string>
     <string name="update_ready_title">अपडेट तैयार है</string>
     <string name="update_ready_message">नया संस्करण डाउनलोड हो गया है। इंस्टॉल पूरा करने के लिए रीस्टार्ट करें।</string>

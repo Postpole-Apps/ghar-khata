@@ -131,6 +131,20 @@ fun ProSheet(
             )
         }
     }
+    val restored = stringResource(R.string.pro_restore_done)
+    val nothingToRestore = stringResource(R.string.pro_restore_nothing)
+    val restoreError = stringResource(R.string.restore_failed)
+    LaunchedEffect(viewModel) {
+        viewModel.restoreResults.collect {
+            snackbarHostState.showSnackbar(
+                when (it) {
+                    RestoreResult.RESTORED -> restored
+                    RestoreResult.NOTHING_TO_RESTORE -> nothingToRestore
+                    RestoreResult.ERROR -> restoreError
+                },
+            )
+        }
+    }
     val isPro by viewModel.isPro.collectAsStateWithLifecycle()
     val price by viewModel.price.collectAsStateWithLifecycle()
     val pending by viewModel.pending.collectAsStateWithLifecycle()
