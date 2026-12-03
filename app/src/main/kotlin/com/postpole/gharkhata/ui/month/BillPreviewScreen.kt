@@ -62,6 +62,12 @@ import com.postpole.gharkhata.ui.pro.rememberIsPro
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -120,6 +126,8 @@ fun BillPreviewScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val copiedMessage = stringResource(R.string.bill_copied)
     val copyLabel = stringResource(R.string.bill_copy_clip_label)
+    val copyDueLabel = stringResource(R.string.bill_copy_due_clip_label)
+    val dueCopiedMessage = stringResource(R.string.bill_due_copied)
     val cardBuilder = remember(context) { BillCardBuilder(StringSource { id, args -> context.getString(id, *args) }) }
     fun shareFile(format: BillFileFormat) {
         if (!isPro) { showPro = true; return }
@@ -148,6 +156,15 @@ fun BillPreviewScreen(
                 scope.launch {
                     snackbarHostState.currentSnackbarData?.dismiss()
                     snackbarHostState.showSnackbar(copiedMessage)
+                }
+            }
+        },
+        onCopyDue = {
+            if (bill != null && copyDueToClipboard(context, copyDueLabel, bill.duePaise)) {
+                viewModel.onCopied()
+                scope.launch {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    snackbarHostState.showSnackbar(dueCopiedMessage)
                 }
             }
         },
@@ -196,6 +213,10 @@ internal fun copyToClipboard(context: Context, label: String, text: String): Boo
     }
 }
 
+/** Copies just the due amount, formatted like the "Total due" row (keeps paise and a credit's minus). */
+internal fun copyDueToClipboard(context: Context, label: String, duePaise: Long): Boolean =
+    copyToClipboard(context, label, BillTextFormatter.money(duePaise))
+
 private fun openUrl(context: Context, url: String) =
     startSafely(context, Intent(Intent.ACTION_VIEW, Uri.parse(url)))
 
@@ -221,6 +242,7 @@ internal fun BillPreviewContent(
     onShareWhatsApp: () -> Unit,
     onMarkPaid: () -> Unit,
     onCopy: () -> Unit = {},
+    onCopyDue: () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val gk = MaterialTheme.gharColors
@@ -255,7 +277,20 @@ internal fun BillPreviewContent(
                         stringResource(R.string.bill_hero_label, provider.name, stringResource(provider.type.labelRes())).uppercase(locale),
                         style = MaterialTheme.typography.labelLarge, color = gk.onHeroVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
-                    Text(Money.format(bill.duePaise), style = GharNumerals.L, color = gk.lime, maxLines = 1)
+                    FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
+                        val copyDueCd = stringResource(R.string.bill_copy_due_cd)
+                        Text(
+                            Money.format(bill.duePaise), style = GharNumerals.L, color = gk.lime, maxLines = 1,
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .pointerInput(onCopyDue) { detectTapGestures(onLongPress = { onCopyDue() }) }
+                                .semantics { customActions = listOf(CustomAccessibilityAction(copyDueCd) { onCopyDue(); true }) }
+                                .wrapContentHeight(Alignment.CenterVertically),
+                        )
+                        IconButton(onClick = onCopyDue, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.Outlined.ContentCopy, contentDescription = copyDueCd, tint = gk.lime, modifier = Modifier.size(24.dp))
+                        }
+                    }
                     val range = state.billedRange
                     Text(
                         stringResource(
@@ -266,7 +301,7 @@ internal fun BillPreviewContent(
                         style = MaterialTheme.typography.bodyLarge, color = gk.onHeroVariant,
                     )
                 }
-                Donut(state, Modifier.size(104.dp))
+                Donut(state, Modifier.size(104.dp).testTag("bill_donut"))
             }
             FlowRow(
                 Modifier.padding(horizontal = 20.dp, vertical = 8.dp),

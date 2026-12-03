@@ -13,6 +13,8 @@ import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
@@ -118,6 +120,99 @@ class BillCopyTest {
         show(fontScale = 2f)
         compose.onNodeWithContentDescription("Copy bill text").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Text").performScrollTo().assertIsDisplayed()
+    }
+
+    private fun clipText() =
+        (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip!!.getItemAt(0).text.toString()
+
+    private fun billDue(duePaise: Long) = MonthBill(
+        202611,
+        listOf(BillLine(BillLineKind.RATE_SEGMENT, today - 11, today, 5000, 12.0, duePaise)),
+        duePaise, 0, duePaise,
+    )
+
+    private fun showDue(bill: MonthBill, fontScale: Float = 1f, host: SnackbarHostState = SnackbarHostState(), ctx: Context = context, onCopied: () -> Unit = {}) {
+        Locale.setDefault(Locale.ENGLISH)
+        compose.setContent {
+            val scope = rememberCoroutineScope()
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                GharKhataTheme(dynamicColor = false) {
+                    BillPreviewContent(
+                        state = state(bill), isPro = false, onBack = {}, onShareImage = {}, onSharePdf = {},
+                        onShareText = {}, onShareWhatsApp = {}, onMarkPaid = {},
+                        onCopyDue = {
+                            if (copyDueToClipboard(ctx, context.getString(R.string.bill_copy_due_clip_label), bill.duePaise)) {
+                                onCopied()
+                                scope.launch { host.showSnackbar(context.getString(R.string.bill_due_copied)) }
+                            }
+                        },
+                        snackbarHostState = host,
+                    )
+                }
+            }
+        }
+    }
+
+    @Test fun copyDueButton_writesFormatterMoneyToClipboard() {
+        val bill = billDue(87_050)
+        showDue(bill)
+        compose.onNodeWithContentDescription("Copy due amount").performClick()
+        assertEquals(BillTextFormatter.money(87_050), clipText())
+        assertEquals("Due amount", (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip!!.description.label)
+    }
+
+    @Test fun copyDueButton_creditIncludesMinus() {
+        showDue(billDue(-5_000))
+        compose.onNodeWithContentDescription("Copy due amount").performClick()
+        assertEquals(BillTextFormatter.money(-5_000), clipText())
+        assertTrue(clipText().startsWith("-"))
+    }
+
+    @Test fun copyDueButton_showsDueCopiedSnackbar() {
+        showDue(billed)
+        compose.onNodeWithContentDescription("Copy due amount").performClick()
+        compose.onNodeWithText("Due amount copied.").assertIsDisplayed()
+        compose.onNodeWithText("Bill copied.").assertDoesNotExist()
+    }
+
+    @Test fun copyDueButton_invokesOnCopied() {
+        var n = 0
+        showDue(billed, onCopied = { n++ })
+        compose.onNodeWithContentDescription("Copy due amount").performClick()
+        assertEquals(1, n)
+    }
+
+    @Test fun copyDueButton_failedWriteDoesNotInvokeOnCopied() {
+        var n = 0
+        val broken = object : android.content.ContextWrapper(context) {
+            override fun getSystemService(name: String): Any? = null
+        }
+        showDue(billed, ctx = broken, onCopied = { n++ })
+        compose.onNodeWithContentDescription("Copy due amount").performClick()
+        assertEquals(0, n)
+        compose.onNodeWithText("Due amount copied.").assertDoesNotExist()
+    }
+
+    @Test fun copyDueButton_visibleWhenDueIsZero() {
+        show(bill = empty)
+        compose.onNodeWithContentDescription("Copy bill text").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Copy due amount").assertIsDisplayed()
+    }
+
+    @Test fun copyDueButton_touchTargetAtLeast48dp() {
+        show()
+        compose.onNodeWithContentDescription("Copy due amount").assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+    }
+
+    @Test fun fontScale2_narrowScreen_copyDueDoesNotOverlapDonut() {
+        show(fontScale = 2f)
+        val icon = compose.onNodeWithContentDescription("Copy due amount")
+        icon.assertIsDisplayed()
+        val i = icon.getBoundsInRoot()
+        val d = compose.onNodeWithTag("bill_donut").getBoundsInRoot()
+        assertTrue("icon overlaps donut", i.right <= d.left || i.bottom <= d.top || i.top >= d.bottom)
+        assertTrue("icon off screen", i.right <= 320.dp && i.left >= 0.dp)
     }
 
     @Test fun copyButton_invokesOnCopy() {

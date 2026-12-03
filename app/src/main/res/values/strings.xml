@@ -289,6 +289,9 @@
     <string name="bill_copy_cd">Copy bill text</string>
     <string name="bill_copy_clip_label">Ghar Khata bill</string>
     <string name="bill_copied">Bill copied.</string>
+    <string name="bill_copy_due_cd">Copy due amount</string>
+    <string name="bill_copy_due_clip_label">Due amount</string>
+    <string name="bill_due_copied">Due amount copied.</string>
     <string name="bill_share_chooser">Share bill</string>
     <string name="bill_share_failed">Couldn\'t open the share option.</string>
     <string name="bill_nothing_yet">Nothing to bill for this month yet.</string>
