@@ -175,6 +175,26 @@ class ProviderMonthViewModelTest {
         assertEquals(before, analytics.events.size)
     }
 
+    @Test fun markPaid_callsOnSettlementSaved() = runTest {
+        val p = milk()
+        var saved = 0
+        val review = object : com.postpole.gharkhata.review.ReviewPrompter by com.postpole.gharkhata.review.NoReviewPrompter {
+            override suspend fun onSettlementSaved() { saved++ }
+        }
+        val ym: Int = 202610
+        val oct = ProviderMonthViewModel(
+            SavedStateHandle(mapOf("id" to p.id, "yyyymm" to ym)), db.repository, analytics, { today },
+            com.postpole.gharkhata.pro.NoProPrompts, review,
+        )
+        backgroundScope.launch(UnconfinedTestDispatcher()) { oct.state.collect { } }
+        assertFalse(oct.markPaid(-1, day(11, 2), null))
+        assertEquals(0, saved)
+        assertTrue(oct.markPaid(100_000, day(11, 2), null))
+        assertEquals(1, saved)
+        oct.clearPayment()
+        assertEquals(1, saved)
+    }
+
     @Test fun negativeAmountIsRejected() = runTest {
         val p = milk()
         assertFalse(vm(p, 202610).markPaid(-1, day(11, 2), null))

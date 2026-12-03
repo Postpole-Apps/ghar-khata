@@ -48,8 +48,80 @@ class ReviewPolicyTest {
 
     private fun policy() = ReviewPolicy(dataStore.value, prompts, analytics, TimeUnit.DAYS.toMillis(90), { now })
 
-    @Test fun nothingToRequest_untilAMonthSummaryWasViewed() = runBlocking {
+    @Test fun nothingToRequest_untilSettlementOrSummary() = runBlocking {
         assertFalse(policy().requestIfEligible())
+        assertTrue(events.isEmpty())
+    }
+
+    @Test fun requests_afterSettlementSaved_andLogsFirstSettlement() = runBlocking {
+        val p = policy()
+        p.onSettlementSaved()
+        assertTrue(p.requestIfEligible())
+        assertEquals(1, reviewRequestedCalls)
+        assertEquals(
+            listOf(AnalyticsEvents.REVIEW_PROMPT_REQUESTED to mapOf<String, Any>(AnalyticsParams.TRIGGER to "first_settlement")),
+            events,
+        )
+        assertFalse(p.requestIfEligible())
+        assertEquals(1, events.size)
+    }
+
+    @Test fun requests_afterSummaryOnly_stillLogsFirstMonthSummary() = runBlocking {
+        val p = policy()
+        p.onMonthSummaryViewed()
+        assertTrue(p.requestIfEligible())
+        assertEquals("first_month_summary", events.single().second[AnalyticsParams.TRIGGER])
+    }
+
+    @Test fun bothArmed_logsFirstSettlement() = runBlocking {
+        val a = policy()
+        a.onMonthSummaryViewed()
+        a.onSettlementSaved()
+        assertTrue(a.requestIfEligible())
+        assertEquals("first_settlement", events.single().second[AnalyticsParams.TRIGGER])
+    }
+
+    @Test fun bothArmed_settlementFirst_logsFirstSettlement() = runBlocking {
+        val a = policy()
+        a.onSettlementSaved()
+        a.onMonthSummaryViewed()
+        assertTrue(a.requestIfEligible())
+        assertEquals("first_settlement", events.single().second[AnalyticsParams.TRIGGER])
+        assertFalse(a.requestIfEligible())
+    }
+
+    @Test fun blockedInFirstSession_settlementFlagKept() = runBlocking {
+        val p = policy()
+        sessions = 1
+        p.onSettlementSaved()
+        assertFalse(p.requestIfEligible())
+        assertTrue(events.isEmpty())
+        sessions = 2
+        assertTrue(p.requestIfEligible())
+        assertEquals("first_settlement", events.single().second[AnalyticsParams.TRIGGER])
+    }
+
+    @Test fun blockedByAutoProPromptOrPaywallOrInterstitial() = runBlocking {
+        val p = policy()
+        p.onSettlementSaved()
+        autoPrompt = true
+        assertFalse(p.requestIfEligible())
+        autoPrompt = false
+        paywall = true
+        assertFalse(p.requestIfEligible())
+        paywall = false
+        interstitial = true
+        assertFalse(p.requestIfEligible())
+        interstitial = false
+        assertTrue(p.requestIfEligible())
+    }
+
+    @Test fun settlementAfterRequest_doesNotRearm() = runBlocking {
+        val p = policy()
+        p.onSettlementSaved()
+        assertTrue(p.requestIfEligible())
+        p.onSettlementSaved()
+        assertFalse(p.requestIfEligible())
     }
 
     @Test fun requests_afterSummaryViewed_andLogsEvent() = runBlocking {
