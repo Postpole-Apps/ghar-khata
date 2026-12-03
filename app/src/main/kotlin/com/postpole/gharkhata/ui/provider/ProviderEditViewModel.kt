@@ -15,6 +15,7 @@ import com.postpole.gharkhata.data.ProviderRepository
 import com.postpole.gharkhata.data.ProviderType
 import com.postpole.gharkhata.data.RateChangeEntity
 import com.postpole.gharkhata.domain.Money
+import com.postpole.gharkhata.domain.NumberInput
 import com.postpole.gharkhata.domain.RateHistory
 import com.postpole.gharkhata.domain.RateHistoryRow
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -115,6 +116,21 @@ class ProviderEditViewModel internal constructor(
     /** True when the month holding the opening due is already marked paid; the field is then read-only. */
     val openingDueLocked: StateFlow<Boolean> = _openingDueLocked.asStateFlow()
 
+    /** Save is enabled only while every field is valid (a blank new form is invalid). */
+    val saveEnabled: StateFlow<Boolean> = combine(_form, _openingDueLocked) { f, _ -> validate(f).isEmpty() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** Errors for the current text, shown live as the user types (blank untouched fields stay quiet). */
+    val liveErrors: StateFlow<Set<FormError>> = combine(_form, _errors, _openingDueLocked) { f, shown, _ ->
+        val blanks = buildSet {
+            if (f.name.isBlank()) add(FormError.NAME_REQUIRED)
+            if (f.rate.isBlank()) add(FormError.RATE_INVALID)
+            if (f.defaultQty.isBlank()) add(FormError.QTY_INVALID)
+        }
+        // Blank required fields only complain after a save attempt; anything else invalid shows at once.
+        validate(f) - (blanks - shown)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
     private var existing: ProviderEntity? = null
     private var originalRatePaise: Long? = null
 
@@ -180,22 +196,22 @@ class ProviderEditViewModel internal constructor(
 
     private fun validate(f: ProviderForm): Set<FormError> = buildSet {
         if (f.name.isBlank()) add(FormError.NAME_REQUIRED)
-        val paise = Money.parse(f.rate)
-        if (paise == null || paise <= 0) add(FormError.RATE_INVALID)
-        if (f.billingMode != BillingMode.MONTHLY_FIXED) {
-            val qty = f.defaultQty.trim().toDoubleOrNull()
-            if (qty == null || qty <= 0.0) add(FormError.QTY_INVALID)
+        if (NumberInput.parseAmountPaise(f.rate) == null) add(FormError.RATE_INVALID)
+        if (f.billingMode != BillingMode.MONTHLY_FIXED && NumberInput.parseQty(f.defaultQty) == null) {
+            add(FormError.QTY_INVALID)
         }
-        if (f.billingMode == BillingMode.PER_UNIT && f.weekendQty.isNotBlank()) {
-            val weekend = f.weekendQty.trim().toDoubleOrNull()
-            if (weekend == null || weekend <= 0.0) add(FormError.WEEKEND_QTY_INVALID)
+        if (f.billingMode == BillingMode.PER_UNIT && f.weekendQty.isNotBlank() &&
+            NumberInput.parseQty(f.weekendQty) == null
+        ) {
+            add(FormError.WEEKEND_QTY_INVALID)
         }
         val leaves = f.paidLeaves.trim().ifEmpty { "0" }.toIntOrNull()
         if (leaves == null || leaves < 0) add(FormError.LEAVES_INVALID)
         // Skipped when locked: the stored amount is shown read-only and never rewritten.
-        if (!_openingDueLocked.value && f.openingDue.isNotBlank()) {
-            val due = Money.parse(f.openingDue)
-            if (due == null || due < 0 || due > BackupRepository.MAX_PAISE) add(FormError.OPENING_DUE_INVALID)
+        if (!_openingDueLocked.value && f.openingDue.isNotBlank() &&
+            NumberInput.parseAmountPaiseOrZero(f.openingDue) == null
+        ) {
+            add(FormError.OPENING_DUE_INVALID)
         }
     }
 
@@ -239,11 +255,11 @@ class ProviderEditViewModel internal constructor(
         _errors.value = errors
         if (errors.isNotEmpty()) return SaveResult.Invalid(errors)
         val paise = Money.parse(f.rate)!!
-        val qty = f.defaultQty.trim().toDoubleOrNull() ?: 1.0
+        val qty = NumberInput.parseQty(f.defaultQty) ?: 1.0
         val leaves = f.paidLeaves.trim().ifEmpty { "0" }.toInt()
         // Only PER_UNIT has a weekend amount; blank or equal to the weekday usual means "no special amount".
         val weekendQty = if (f.billingMode == BillingMode.PER_UNIT) {
-            f.weekendQty.trim().toDoubleOrNull()?.takeIf { it != qty }
+            NumberInput.parseQty(f.weekendQty)?.takeIf { it != qty }
         } else {
             null
         }

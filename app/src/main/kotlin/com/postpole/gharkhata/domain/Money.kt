@@ -5,7 +5,8 @@ import kotlin.math.abs
 /** Money helpers. All amounts are Long paise; display uses en-IN digit grouping (12,34,567). */
 object Money {
     private const val RUPEE = "₹"
-    private val NUMBER = Regex("""\d+(\.\d{1,2})?""")
+    private val DECIMAL_COMMA = Regex("""\d+,\d{1,2}""")
+    private val NUMBER =Regex("""\d+(\.\d{1,2})?""")
 
     /** Whole rupees, rounded half-up (half away from zero for negatives). */
     fun toDisplayRupees(paise: Long): Long {
@@ -34,11 +35,15 @@ object Money {
      * A leading minus is accepted; callers that need a positive amount must check the sign.
      */
     fun parse(text: String): Long? {
-        val t = text.replace(",", "").trim()
-        val negative = t.startsWith("-") || t.startsWith("$RUPEE-")
-        val s = t.replace(RUPEE, "").removePrefix("-").trim()
+        val raw = text.trim()
+        val negative = raw.startsWith("-") || raw.startsWith("$RUPEE-")
+        val body = raw.replace(RUPEE, "").removePrefix("-").trim()
+        // A lone comma followed by 1-2 digits ("1,5", "12,50") is a decimal comma; otherwise commas are grouping.
+        val s = if (DECIMAL_COMMA.matches(body)) body.replace(',', '.') else body.replace(",", "")
         if (!NUMBER.matches(s)) return null
         val parts = s.split('.')
+        // Longer than any valid amount: refuse instead of overflowing Long.
+        if (parts[0].length > 15) return null
         val frac = if (parts.size > 1) parts[1].padEnd(2, '0').toLong() else 0L
         val paise = parts[0].toLong() * 100 + frac
         return if (negative) -paise else paise

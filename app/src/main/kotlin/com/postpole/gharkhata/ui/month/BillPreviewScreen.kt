@@ -563,7 +563,7 @@ internal fun MarkPaidDialog(
     var note by remember { mutableStateOf(initialNote.orEmpty()) }
     var showPicker by remember { mutableStateOf(false) }
     var showClearConfirm by remember { mutableStateOf(false) }
-    val paise = Money.parse(amount)?.takeIf { it >= 0 }
+    val paise = com.postpole.gharkhata.domain.NumberInput.parseAmountPaiseOrZero(amount)
     val diff = if (paise == null) 0L else duePaise - paise
     val nextMonth = BillTextFormatter.monthName(yearMonth.plusMonths(1), locale)
 

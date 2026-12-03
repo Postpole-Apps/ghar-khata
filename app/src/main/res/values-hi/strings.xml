@@ -109,10 +109,10 @@
     <string name="provider_default_qty">रोज़ की सामान्य मात्रा</string>
     <!-- NEEDS NATIVE REVIEW -->
     <string name="provider_weekend_qty">शनिवार और रविवार की सामान्य मात्रा</string>
-    <string name="provider_qty_invalid">0 से अधिक मात्रा लिखें</string>
+    <string name="provider_qty_invalid">0.01 से 999 के बीच मात्रा लिखें</string>
     <string name="provider_rate">दर</string>
     <string name="provider_monthly_amount">मासिक राशि</string>
-    <string name="provider_rate_invalid">0 से अधिक राशि लिखें</string>
+    <string name="provider_rate_invalid">0.01 से 9,99,99,999 के बीच राशि लिखें</string>
     <string name="provider_paid_leaves">महीने में सवेतन छुट्टियाँ</string>
     <string name="provider_leaves_invalid">0 या अधिक लिखें</string>
     <string name="provider_schedule_hint">जिन दिनों वे आते हैं उन्हें चालू करें। कोई दिन न चुनें तो यह माँग पर है: हर डिलीवरी आप खुद दर्ज करते हैं।</string>
@@ -317,7 +317,7 @@
     <string name="paid_title">%1$s को चुकता दर्ज करें</string>
     <string name="paid_due_line">%1$s का कुल बकाया %2$s है।</string>
     <string name="paid_amount_label">चुकाई गई राशि</string>
-    <string name="paid_invalid">सही राशि लिखें</string>
+    <string name="paid_invalid">9,99,99,999 तक की राशि लिखें</string>
     <string name="paid_short">%1$s कम है। यह %2$s के बिल में जुड़ जाएगा।</string>
     <string name="paid_extra">%1$s ज़्यादा है। यह %2$s के बिल से घट जाएगा।</string>
     <string name="paid_date_label">चुकाने की तारीख़</string>
@@ -539,7 +539,7 @@
     <!-- NEEDS NATIVE REVIEW -->
     <string name="provider_opening_due">शुरू करते समय पहले से देय</string>
     <string name="provider_opening_due_hint">जब आपने यह खाता शुरू किया तब इस व्यक्ति के लिए पहले से कितना देना था। यह पहली महीने के बिल में जुड़ जाएगा।</string>
-    <string name="provider_opening_due_invalid">कोई सही राशि लिखें, या इसे खाली छोड़ दें।</string>
+    <string name="provider_opening_due_invalid">9,99,99,999 तक की राशि लिखें, या इसे खाली छोड़ दें।</string>
     <string name="provider_opening_due_locked_hint">इस महीने का भुगतान पहले ही दर्ज है, इसलिए यह राशि अब नहीं बदल सकती। यह बिल में पहले से शामिल है।</string>
     <string name="bill_line_opening_due">इस खाते से पहले का देय</string>
     <string name="billtext_opening_due">इस खाते से पहले का देय: %1$s</string>
