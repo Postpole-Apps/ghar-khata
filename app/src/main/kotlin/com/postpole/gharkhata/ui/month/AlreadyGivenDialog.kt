@@ -57,7 +57,7 @@ internal fun AlreadyGivenDialog(
     var amount by rememberSaveable { mutableStateOf(initialPaise?.let(::plainAmount).orEmpty()) }
     var note by rememberSaveable { mutableStateOf(initialNote.orEmpty()) }
     var showClearConfirm by rememberSaveable { mutableStateOf(false) }
-    val paise = Money.parse(amount)?.takeIf { it > 0 }
+    val paise = com.postpole.gharkhata.domain.NumberInput.parseAmountPaise(amount)
 
     val title: @Composable () -> Unit = {
         Text(stringResource(R.string.month_already_given_title), style = MaterialTheme.typography.headlineSmall)

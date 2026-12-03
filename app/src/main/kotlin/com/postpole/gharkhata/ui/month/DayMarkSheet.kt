@@ -118,7 +118,7 @@ internal fun DayMarkSheetContent(
     var status by remember { mutableStateOf(if (mark?.status == DayStatus.EXTRA || mark == null) DayStatus.PRESENT else mark.status) }
     var qty by remember { mutableStateOf(formatQty(mark?.qty ?: Schedule.usualQty(provider, epochDay))) }
     var note by remember { mutableStateOf(mark?.note.orEmpty()) }
-    val value = qty.toDoubleOrNull()
+    val value = com.postpole.gharkhata.domain.NumberInput.parseQty(qty)
     val canSave = status == DayStatus.ABSENT || !perUnit || (value != null && value > 0.0)
     val unit = provider.unitLabel
     val step = if (unit.trim().equals("L", ignoreCase = true)) "0.5" else "1"

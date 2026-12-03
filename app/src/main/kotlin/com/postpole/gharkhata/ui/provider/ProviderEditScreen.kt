@@ -124,7 +124,8 @@ private val DAYS = listOf(
 @Composable
 fun ProviderEditScreen(onBack: () -> Unit, onDeleted: () -> Unit = onBack, viewModel: ProviderEditViewModel = hiltViewModel()) {
     val form by viewModel.form.collectAsStateWithLifecycle()
-    val errors by viewModel.errors.collectAsStateWithLifecycle()
+    val errors by viewModel.liveErrors.collectAsStateWithLifecycle()
+    val saveEnabled by viewModel.saveEnabled.collectAsStateWithLifecycle()
     val archived by viewModel.archived.collectAsStateWithLifecycle()
     val rateHistory by viewModel.rateHistory.collectAsStateWithLifecycle()
     val openingDueLocked by viewModel.openingDueLocked.collectAsStateWithLifecycle()
@@ -160,6 +161,7 @@ fun ProviderEditScreen(onBack: () -> Unit, onDeleted: () -> Unit = onBack, viewM
     ProviderEditContent(
         form = form,
         errors = errors,
+        saveEnabled = saveEnabled,
         isNew = viewModel.isNew,
         archived = archived,
         openingDueLocked = openingDueLocked,
@@ -314,6 +316,7 @@ internal fun ProviderEditContent(
     rateHistory: List<RateHistoryRow> = emptyList(),
     onRemoveRate: (Long) -> Unit = {},
     openingDueLocked: Boolean = false,
+    saveEnabled: Boolean = true,
 ) {
     val gk = MaterialTheme.gharColors
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).statusBarsPadding()) {
@@ -329,7 +332,12 @@ internal fun ProviderEditContent(
                 style = MaterialTheme.typography.headlineSmall,
                 modifier = Modifier.weight(1f).padding(start = 8.dp),
             )
-            PillButton(onClick = onSave, container = gk.hero, horizontalPadding = 20.dp) {
+            PillButton(
+                onClick = onSave,
+                container = gk.hero,
+                horizontalPadding = 20.dp,
+                enabled = saveEnabled,
+            ) {
                 Text(stringResource(R.string.provider_save), color = gk.lime, style = MaterialTheme.typography.labelLarge)
             }
         }
