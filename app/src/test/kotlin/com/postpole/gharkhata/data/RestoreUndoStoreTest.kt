@@ -81,6 +81,15 @@ class RestoreUndoStoreTest {
         assertNull(s.savedAtMillis())
     }
 
+    @Test fun save_failure_clearsOlderCopy() {
+        val s = store()
+        assertTrue(s.save(bytes))
+        File(tmp.root, "restore-undo/before-restore.json.tmp").mkdirs()
+        assertFalse(s.save("new".toByteArray()))
+        assertNull(s.savedAtMillis())
+        assertNull(s.open())
+    }
+
     @Test fun leftoverTmpFile_isIgnored() {
         val dir = File(tmp.root, "restore-undo").also { it.mkdirs() }
         File(dir, "before-restore.json.tmp").writeBytes(bytes)

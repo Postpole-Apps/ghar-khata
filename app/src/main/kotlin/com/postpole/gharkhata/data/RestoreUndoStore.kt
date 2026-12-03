@@ -28,19 +28,23 @@ class RestoreUndoStore internal constructor(private val dir: File, private val c
             return true
         }
         return try {
-            if (!dir.isDirectory && !dir.mkdirs()) return false
+            if (!dir.isDirectory && !dir.mkdirs()) {
+                clear()
+                return false
+            }
             val tmp = File(dir, "$FILE_NAME.tmp")
             tmp.writeBytes(bytes)
             tmp.setLastModified(clock())
             if (!tmp.renameTo(file)) {
                 file.delete()
                 if (!tmp.renameTo(file)) {
-                    tmp.delete()
+                    clear() // removes the tmp file and any older copy
                     return false
                 }
             }
             true
         } catch (_: Exception) {
+            clear() // a half-written tmp and the older, now-stale copy
             false
         }
     }

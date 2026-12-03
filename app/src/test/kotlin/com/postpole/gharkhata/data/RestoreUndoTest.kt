@@ -123,6 +123,22 @@ class RestoreUndoTest {
         assertEquals(other, export())
     }
 
+    @Test fun secondRestore_copyWriteFails_olderCopyNotOffered() = runBlocking {
+        val a = backupOf("A")
+        val b = backupOf("B")
+        seed("Mine")
+        assertTrue(undo.restore(stream(a)).undoSaved)
+        File(tmp.root, "restore-undo/before-restore.json.tmp").mkdirs()
+        val result = undo.restore(stream(b))
+        assertTrue(result.hadPrevious)
+        assertFalse(result.undoSaved)
+        val afterSecond = export()
+        assertNull(store.savedAtMillis())
+        assertTrue(undo.undo() === UndoResult.Unavailable)
+        assertEquals(afterSecond, export())
+        assertEquals(0, undoneEvents())
+    }
+
     @Test fun undo_afterExpiry_unavailable_dataUntouched_noEvent() = runBlocking {
         val other = backupOf("Other")
         seed("Mine")
