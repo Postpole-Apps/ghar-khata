@@ -480,6 +480,12 @@
         <item quantity="one">%d scheduled day will be marked absent. Days you already marked stay as they are.</item>
         <item quantity="other">%d scheduled days will be marked absent. Days you already marked stay as they are.</item>
     </plurals>
+    <plurals name="today_settled_edit_warning">
+        <item quantity="one">This month is already marked paid for %1$d provider. Changes will update the bill.</item>
+        <item quantity="other">This month is already marked paid for %1$d providers. Changes will update their bills.</item>
+    </plurals>
+    <string name="daysheet_settled_warning">This month is already marked paid. Changing this day will update the bill.</string>
+    <string name="month_settled_edit_warning">This month is already marked paid. Changes to days will update the bill.</string>
     <string name="today_away_settled_warning">Some of these months are already marked paid. Their bills will change.</string>
     <string name="today_away_apply">Mark absent</string>
     <string name="today_away_none">No scheduled days to mark in these dates.</string>

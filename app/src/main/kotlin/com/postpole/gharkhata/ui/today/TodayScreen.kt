@@ -47,6 +47,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarData
 import androidx.compose.material3.SnackbarDefaults
@@ -80,7 +81,9 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -695,6 +698,22 @@ private fun Sheet(
         ) {
             if (state.showBackupNudge) {
                 item(key = "backup-nudge") { BackupNudgeCard(onOpenSettings, onDismissBackupNudge) }
+            }
+            if (state.settledCount > 0 && state.rows.isNotEmpty()) {
+                item(key = "settled-warning") {
+                    Surface(
+                        color = MaterialTheme.gharColors.saffronContainer,
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                    ) {
+                        Text(
+                            pluralStringResource(R.plurals.today_settled_edit_warning, state.settledCount, state.settledCount),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.gharColors.onSaffronContainer,
+                            modifier = Modifier.padding(12.dp),
+                        )
+                    }
+                }
             }
             if (state.rows.isEmpty()) {
                 item {

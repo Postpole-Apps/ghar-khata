@@ -86,6 +86,56 @@ class TodayViewModelTest {
     private fun mark(p: ProviderEntity, day: LocalDate) =
         db.marks.all.value.firstOrNull { it.providerId == p.id && it.epochDay == day.toEpochDay() }
 
+    private fun settle(p: ProviderEntity, day: LocalDate) = db.repository.let {
+        db.settlements.all.value = db.settlements.all.value + com.postpole.gharkhata.data.MonthSettlementEntity(
+            providerId = p.id, yearMonth = day.year * 100 + day.monthValue, billedPaise = 100, paidPaise = 100, paidOnEpochDay = day.toEpochDay(),
+        )
+    }
+
+    @Test
+    fun settledCount_zero_whenNoSettlement() = runTest {
+        add("Milk", BillingMode.PER_UNIT, Schedule.ALL_DAYS)
+        val vm = vm()
+        vm.selectDate(monday.toEpochDay())
+        assertEquals(0, vm.state.value.settledCount)
+    }
+
+    @Test
+    fun settledCount_countsOnlyRowsOnSelectedDay() = runTest {
+        val a = add("A", BillingMode.PER_UNIT, Schedule.ALL_DAYS)
+        val b = add("B", BillingMode.PER_UNIT, Schedule.ALL_DAYS)
+        val notShown = add("C", BillingMode.PER_UNIT, 0)
+        settle(a, monday)
+        settle(notShown, monday)
+        settle(b, monday.minusMonths(2))
+        val vm = vm()
+        vm.selectDate(monday.toEpochDay())
+        assertEquals(1, vm.state.value.settledCount)
+    }
+
+    @Test
+    fun settledCount_updatesWhenDateChanges() = runTest {
+        val a = add("A", BillingMode.PER_UNIT, Schedule.ALL_DAYS)
+        val old = monday.minusMonths(3)
+        settle(a, old)
+        val vm = vm()
+        vm.selectDate(monday.toEpochDay())
+        assertEquals(0, vm.state.value.settledCount)
+        vm.selectDate(old.toEpochDay())
+        assertEquals(1, vm.state.value.settledCount)
+    }
+
+    @Test
+    fun settledCount_includesExtraOnceAdded() = runTest {
+        val can = add("Can", BillingMode.PER_UNIT, 0, ProviderType.WATER_CAN)
+        settle(can, monday)
+        val vm = vm()
+        vm.selectDate(monday.toEpochDay())
+        assertEquals(0, vm.state.value.settledCount)
+        vm.addExtra(can)
+        assertEquals(1, vm.state.value.settledCount)
+    }
+
     @Test
     fun scheduledDayFilter_hidesUnscheduledUnlessMarked() = runTest {
         val maid = add("Maid", BillingMode.MONTHLY_FIXED, Schedule.ALL_DAYS and Schedule.SUN.inv(), ProviderType.MAID)

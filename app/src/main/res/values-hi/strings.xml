@@ -493,6 +493,13 @@
         <item quantity="one">%d तय दिन गैरहाज़िर किया जाएगा। जो दिन आप पहले से मार्क कर चुके हैं, वे वैसे ही रहेंगे।</item>
         <item quantity="other">%d तय दिन गैरहाज़िर किए जाएँगे। जो दिन आप पहले से मार्क कर चुके हैं, वे वैसे ही रहेंगे।</item>
     </plurals>
+    <!-- NEEDS NATIVE REVIEW -->
+    <plurals name="today_settled_edit_warning">
+        <item quantity="one">इस महीने का भुगतान %1$d सेवा देने वाले के लिए पहले ही दर्ज है। बदलाव से बिल बदल जाएगा।</item>
+        <item quantity="other">इस महीने का भुगतान %1$d सेवा देने वालों के लिए पहले ही दर्ज है। बदलाव से उनके बिल बदल जाएंगे।</item>
+    </plurals>
+    <string name="daysheet_settled_warning">इस महीने का भुगतान पहले ही दर्ज है। इस दिन को बदलने से बिल बदल जाएगा।</string>
+    <string name="month_settled_edit_warning">इस महीने का भुगतान पहले ही दर्ज है। दिनों में बदलाव से बिल बदल जाएगा।</string>
     <string name="today_away_settled_warning">इनमें से कुछ महीनों का पेमेंट पहले ही दर्ज है। उनके बिल बदल जाएँगे।</string>
     <string name="today_away_apply">गैरहाज़िर करें</string>
     <string name="today_away_none">इन तारीख़ों में मार्क करने के लिए कोई तय दिन नहीं है।</string>
