@@ -157,6 +157,8 @@ class FakeMarkDao : DayMarkDao {
         all.value = all.value.filterNot { it.providerId == mark.providerId && it.epochDay == mark.epochDay } + mark
     }
 
+    override suspend fun upsertAll(marks: List<DayMarkEntity>) = marks.forEach { upsert(it) }
+
     override suspend fun clear(providerId: Long, epochDay: Long) {
         all.value = all.value.filterNot { it.providerId == providerId && it.epochDay == epochDay }
     }

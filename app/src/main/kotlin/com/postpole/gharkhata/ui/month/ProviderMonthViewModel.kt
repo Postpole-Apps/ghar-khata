@@ -94,6 +94,18 @@ data class MonthState(
 
     val yearMonthValue: YearMonth get() = YearMonth.of(yearMonth / 100, yearMonth % 100)
 
+    /** The month is already marked paid, so changing days changes a bill the user has settled. */
+    val settled: Boolean get() = settlement != null
+
+    /** Days "Mark days off" may touch: the shown month, from the billing start to today. Null when none. */
+    val markableRange: LongRange?
+        get() {
+            val p = provider ?: return null
+            val from = maxOf(yearMonthValue.atDay(1).toEpochDay(), p.startEpochDay)
+            val to = minOf(yearMonthValue.atEndOfMonth().toEpochDay(), todayEpochDay)
+            return if (from <= to) from..to else null
+        }
+
     /** First and last billed day, or null when the month is entirely before the start / in the future. */
     val billedRange: LongRange?
         get() {
@@ -104,6 +116,9 @@ data class MonthState(
             return if (from <= to) from..to else null
         }
 }
+
+/** The marks a "Mark days off" batch replaced, by day; null means the day had no stored mark. */
+data class RangeOffUndo(val providerId: Long, val previous: Map<Long, DayMarkEntity?>)
 
 @HiltViewModel
 class ProviderMonthViewModel internal constructor(
@@ -249,6 +264,44 @@ class ProviderMonthViewModel internal constructor(
                 repository.setMark(DayMarkEntity(provider.id, epochDay, stored, storedQty, cleanNote, System.currentTimeMillis()))
             }
             analytics.logEvent(AnalyticsEvents.DAY_MARKED, mapOf(AnalyticsParams.STATUS to stored.name))
+        }
+    }
+
+    private val _rangeOffUndo = MutableStateFlow<RangeOffUndo?>(null)
+
+    /** The last "Mark days off" batch, with each day's previous mark. Drives its Undo snackbar. */
+    val rangeOffUndo: StateFlow<RangeOffUndo?> = _rangeOffUndo
+
+    fun clearRangeOffUndo() { _rangeOffUndo.value = null }
+
+    /**
+     * Marks every editable day in [fromDay]..[toDay] absent (quantity 0), clipped to the shown month, the
+     * billing start, today and archive gaps. Remembers each day's previous mark so [undoRangeOff] restores
+     * them exactly. Returns the number of days marked (0 when nothing in the range is editable).
+     */
+    fun markRangeOff(fromDay: Long, toDay: Long): Int {
+        val s = state.value
+        val bounds = s.markableRange ?: return 0
+        val from = maxOf(minOf(fromDay, toDay), bounds.first)
+        val to = minOf(maxOf(fromDay, toDay), bounds.last)
+        val targets = s.cells.filter { it.editable && it.epochDay in from..to }
+        if (targets.isEmpty()) return 0
+        val now = System.currentTimeMillis()
+        _rangeOffUndo.value = RangeOffUndo(providerId, targets.associate { it.epochDay to it.mark })
+        viewModelScope.launch {
+            repository.setMarks(targets.map { DayMarkEntity(providerId, it.epochDay, DayStatus.ABSENT, null, null, now) })
+            analytics.logEvent(AnalyticsEvents.DAY_MARKED, mapOf(AnalyticsParams.STATUS to DayStatus.ABSENT.name))
+        }
+        return targets.size
+    }
+
+    /** Puts back each day's previous mark (or clears it if there was none). */
+    fun undoRangeOff() {
+        val undo = _rangeOffUndo.value ?: return
+        _rangeOffUndo.value = null
+        viewModelScope.launch {
+            repository.setMarks(undo.previous.values.filterNotNull())
+            repository.clearMarks(undo.previous.filterValues { it == null }.keys.map { undo.providerId to it })
         }
     }
 

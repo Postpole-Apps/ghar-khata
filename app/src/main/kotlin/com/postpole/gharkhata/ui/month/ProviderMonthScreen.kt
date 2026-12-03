@@ -5,6 +5,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -116,12 +122,28 @@ fun ProviderMonthScreen(
     var showPaid by remember { mutableStateOf(false) }
     var showGiven by rememberSaveable { mutableStateOf(false) }
     var showPro by remember { mutableStateOf(false) }
+    var showDaysOff by rememberSaveable { mutableStateOf(false) }
+    val rangeOffUndo by viewModel.rangeOffUndo.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val undoLabel = stringResource(R.string.today_undo_action)
+    val daysOffCount = rangeOffUndo?.previous?.size ?: 0
+    val daysOffMessage = pluralStringResource(R.plurals.month_days_off_done, daysOffCount, daysOffCount)
+    LaunchedEffect(rangeOffUndo) {
+        if (rangeOffUndo != null) {
+            val result = snackbarHostState.showSnackbar(
+                message = daysOffMessage, actionLabel = undoLabel, withDismissAction = true,
+                duration = SnackbarDuration.Long,
+            )
+            if (result == SnackbarResult.ActionPerformed) viewModel.undoRangeOff() else viewModel.clearRangeOffUndo()
+        }
+    }
     // The banner is hidden while DayMarkSheet / ProSheet / the paid dialog is open.
-    val overlayOpen = editDay != null || showPaid || showGiven || showPro || autoProSheet
+    val overlayOpen = editDay != null || showPaid || showGiven || showPro || showDaysOff || autoProSheet
     LaunchedEffect(overlayOpen) { onOverlayChanged(overlayOpen) }
     DisposableEffect(Unit) { onDispose { onOverlayChanged(false) } }
     val isPro = rememberIsPro()
     val weekStart by weekStartViewModel.weekStart.collectAsStateWithLifecycle()
+    Box(Modifier.fillMaxSize()) {
     ProviderMonthContent(
         state = state,
         firstDay = CalendarWeek.firstDay(weekStart, Locale.getDefault()),
@@ -133,12 +155,24 @@ fun ProviderMonthScreen(
         onBill = { onOpenBill(viewModel.providerId, state.yearMonth) },
         onMarkPaid = { showPaid = true },
         onAlreadyGiven = { showGiven = true },
+        onMarkDaysOff = { showDaysOff = true },
         onYearSummary = { if (isPro) onOpenYear(viewModel.providerId, state.yearMonth) else showPro = true },
         isPro = isPro,
         onCallTapped = viewModel::onCallTapped,
         onWhatsAppTapped = viewModel::onWhatsAppTapped,
         onDialError = viewModel::onDialFailed,
     )
+    SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+    }
+    val markable = state.markableRange
+    if (showDaysOff && markable != null) {
+        DaysOffDialog(
+            markable = markable,
+            settled = state.settled,
+            onConfirm = { from, to -> viewModel.markRangeOff(from, to); showDaysOff = false },
+            onDismiss = { showDaysOff = false },
+        )
+    }
     if (showPro) ProSheet(onDismiss = { showPro = false }, reason = ProReason.YEAR_SUMMARY)
     // Never over DayMarkSheet / MarkPaidDialog: it opens only after they are gone.
     if (autoProSheet && editDay == null && !showPaid && !showGiven && !showPro) {
@@ -198,6 +232,7 @@ internal fun ProviderMonthContent(
     onBill: () -> Unit,
     onMarkPaid: () -> Unit,
     onAlreadyGiven: () -> Unit = {},
+    onMarkDaysOff: () -> Unit = {},
     onYearSummary: () -> Unit = {},
     isPro: Boolean = true,
     onCallTapped: () -> Unit = {},
@@ -258,6 +293,11 @@ internal fun ProviderMonthContent(
                     onClick = onAlreadyGiven,
                     modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = givenLabel },
                 ) { Text(givenLabel) }
+                if (state.markableRange != null) {
+                    TextButton(onClick = onMarkDaysOff, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.month_mark_days_off))
+                    }
+                }
             }
         }
     }
