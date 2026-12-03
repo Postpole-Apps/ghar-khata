@@ -279,6 +279,7 @@ class ProviderMonthViewModel internal constructor(
         )
         viewModelScope.launch {
             repository.saveSettlement(settlement)
+            review.onSettlementSaved()
             analytics.logEvent(AnalyticsEvents.SETTLEMENT_SAVED, mapOf(AnalyticsParams.STATUS to if (paidPaise < bill.duePaise) "short" else "full"))
             prompts.recordBillMilestone()
             if (offerPro && prompts.reserve(ProPromptTrigger.BILL_MILESTONE, ProPromptScreen.PROVIDER_MONTH)) {
