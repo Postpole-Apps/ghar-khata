@@ -14,6 +14,9 @@ import com.postpole.gharkhata.billing.Product
 import com.postpole.gharkhata.data.BackupRejectReason
 import com.postpole.gharkhata.data.BackupRepository
 import com.postpole.gharkhata.data.InvalidBackupException
+import com.postpole.gharkhata.data.RestoreUndo
+import com.postpole.gharkhata.data.RestoreUndoStore
+import com.postpole.gharkhata.data.UndoResult
 import com.postpole.gharkhata.data.SettingsRepository
 import com.postpole.gharkhata.data.ThemeMode
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -21,6 +24,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -35,7 +39,11 @@ sealed interface SettingsEvent {
     data object ExportFailed : SettingsEvent
     data class Imported(val count: Int) : SettingsEvent
     data class ImportRejected(val reason: BackupRejectReason) : SettingsEvent
+    data class ImportedWithoutUndo(val count: Int) : SettingsEvent
     data object ImportFailed : SettingsEvent
+    data class UndoRestored(val count: Int) : SettingsEvent
+    data object UndoUnavailable : SettingsEvent
+    data object UndoFailed : SettingsEvent
     data object RestoreChecked : SettingsEvent
     data object RestoreFailed : SettingsEvent
 }
@@ -45,6 +53,8 @@ class SettingsViewModel @Inject constructor(
     private val billing: BillingRepository,
     private val settings: SettingsRepository,
     private val backup: BackupRepository,
+    private val restoreUndo: RestoreUndo,
+    private val undoStore: RestoreUndoStore,
     private val analytics: Analytics,
     private val reminders: com.postpole.gharkhata.reminder.ReminderController,
     private val prompts: com.postpole.gharkhata.pro.ProPrompts,
@@ -91,6 +101,38 @@ class SettingsViewModel @Inject constructor(
 
     val lastBackupAtMillis: StateFlow<Long?> = settings.lastBackupAtMillis
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private val _undoRestoreSavedAt = MutableStateFlow(undoStore.savedAtMillis())
+
+    /** When the pre-restore copy was saved; null when there is none or it expired. */
+    val undoRestoreSavedAt: StateFlow<Long?> = _undoRestoreSavedAt
+
+    /** Re-reads the copy's state (an expired copy is deleted, so the Undo row goes away). */
+    fun refreshUndo() {
+        _undoRestoreSavedAt.value = undoStore.savedAtMillis()
+    }
+
+    fun undoLastRestore() {
+        viewModelScope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) { restoreUndo.undo() }
+                _events.trySend(
+                    when (result) {
+                        is UndoResult.Done -> SettingsEvent.UndoRestored(result.count)
+                        UndoResult.Unavailable -> SettingsEvent.UndoUnavailable
+                        UndoResult.Failed -> SettingsEvent.UndoFailed
+                    },
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                analytics.recordNonFatal(BackupException("Undo restore failed", e))
+                _events.trySend(SettingsEvent.UndoFailed)
+            } finally {
+                refreshUndo()
+            }
+        }
+    }
 
     private val _events = Channel<SettingsEvent>(Channel.BUFFERED)
     val events: Flow<SettingsEvent> = _events.receiveAsFlow()
@@ -164,12 +206,19 @@ class SettingsViewModel @Inject constructor(
     fun importJson(resolver: ContentResolver, uri: Uri) {
         viewModelScope.launch {
             try {
-                val count = withContext(Dispatchers.IO) {
+                val result = withContext(Dispatchers.IO) {
                     val input = resolver.openInputStream(uri) ?: error("Could not open $uri for reading")
-                    input.use { backup.importJson(it) }
+                    input.use { restoreUndo.restore(it) }
                 }
-                analytics.logEvent(AnalyticsEvents.BACKUP_IMPORTED, mapOf(AnalyticsParams.ITEM_COUNT to count))
-                _events.trySend(SettingsEvent.Imported(count))
+                refreshUndo()
+                analytics.logEvent(AnalyticsEvents.BACKUP_IMPORTED, mapOf(AnalyticsParams.ITEM_COUNT to result.count))
+                _events.trySend(
+                    if (result.hadPrevious && !result.undoSaved) {
+                        SettingsEvent.ImportedWithoutUndo(result.count)
+                    } else {
+                        SettingsEvent.Imported(result.count)
+                    },
+                )
             } catch (e: CancellationException) {
                 throw e
             } catch (e: InvalidBackupException) {

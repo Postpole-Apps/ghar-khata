@@ -43,7 +43,17 @@
     <string name="backup_import_json">बैकअप फ़ाइल से बहाल करें</string>
     <string name="backup_import_json_hint">ऐप का पूरा डेटा फ़ाइल की सामग्री से बदल जाएगा</string>
     <string name="backup_import_confirm_title">बैकअप से बहाल करें?</string>
-    <string name="backup_import_confirm_message">इससे ऐप का मौजूदा सारा डेटा चुनी हुई फ़ाइल की सामग्री से बदल जाएगा। इसे वापस नहीं किया जा सकता।</string>
+    <string name="backup_import_confirm_message">इससे ऐप का मौजूदा सारा डेटा चुनी हुई फ़ाइल की सामग्री से बदल जाएगा। Ghar Khata आपके मौजूदा डेटा की एक कॉपी इस फ़ोन पर ज़्यादा से ज़्यादा 24 घंटे रखता है, ताकि आप सेटिंग से इसे वापस ले सकें।</string>
+    <!-- NEEDS NATIVE REVIEW: Hindi wording for the restore undo strings. -->
+    <string name="backup_undo_title">पिछला बहाल करना वापस लें</string>
+    <string name="backup_undo_hint">बहाल करने से पहले का डेटा वापस लाएँ · %1$s</string>
+    <string name="backup_undo_confirm_title">पिछला बहाल करना वापस लें?</string>
+    <string name="backup_undo_confirm_message">ऐप का डेटा उस कॉपी से बदल जाएगा जो Ghar Khata ने बहाल करने से पहले रखी थी। उसके बाद किए गए बदलाव खो जाएँगे।</string>
+    <string name="backup_undo_confirm_action">वापस लाएँ</string>
+    <string name="backup_undo_done">आपका पिछला डेटा वापस आ गया।</string>
+    <string name="backup_undo_unavailable">अब वापस लेने के लिए कुछ नहीं है।</string>
+    <string name="backup_undo_failed">डेटा वापस नहीं लाया जा सका। कुछ भी नहीं बदला गया।</string>
+    <string name="backup_imported_no_undo">बैकअप बहाल हो गया। पिछले डेटा की कॉपी नहीं रखी जा सकी, इसलिए इसे वापस नहीं लिया जा सकता।</string>
     <string name="backup_import_confirm_action">डेटा बदलें</string>
     <string name="backup_exported_generic">फ़ाइल सेव हो गई।</string>
     <string name="backup_export_failed">फ़ाइल सेव नहीं हो पाई। कृपया फिर कोशिश करें।</string>

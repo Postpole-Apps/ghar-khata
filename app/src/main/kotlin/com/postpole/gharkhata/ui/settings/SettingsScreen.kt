@@ -69,6 +69,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.outlined.ColorLens
 import androidx.compose.material.icons.outlined.FileUpload
@@ -119,6 +120,7 @@ fun SettingsScreen(
     val dynamicColor by viewModel.dynamicColor.collectAsStateWithLifecycle()
     val reminderMinutes by viewModel.reminderMinutes.collectAsStateWithLifecycle()
     val lastBackupAtMillis by viewModel.lastBackupAtMillis.collectAsStateWithLifecycle()
+    val undoRestoreSavedAt by viewModel.undoRestoreSavedAt.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val resolver = context.contentResolver
     val snackbarHostState = remember { SnackbarHostState() }
@@ -133,9 +135,13 @@ fun SettingsScreen(
     var showReminderPicker by rememberSaveable { mutableStateOf(false) }
     var pendingReminder by rememberSaveable { mutableStateOf<Int?>(null) }
     var pendingImport by rememberSaveable { mutableStateOf<String?>(null) }
+    var showUndoConfirm by rememberSaveable { mutableStateOf(false) }
     // Recomputed on resume, so it is never saved.
     var reminderBlocked by remember { mutableStateOf(false) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { reminderBlocked = readReminderBlocked(context) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        reminderBlocked = readReminderBlocked(context)
+        viewModel.refreshUndo()
+    }
     LaunchedEffect(reminderMinutes, isPro) { reminderBlocked = readReminderBlocked(context) }
 
     // Storage Access Framework: the system picker grants access to the one chosen file, so no
@@ -204,6 +210,8 @@ fun SettingsScreen(
             dynamicColor = dynamicColor,
             reminderMinutes = reminderMinutes,
             lastBackupAtMillis = lastBackupAtMillis,
+            undoRestoreSavedAtMillis = undoRestoreSavedAt,
+            onUndoRestore = { showUndoConfirm = true },
             onUpgrade = { showPro = "general" },
             onRestorePurchases = viewModel::restore,
             onBackup = { exportJson.launch(backupFileName("json")) },
@@ -346,6 +354,42 @@ fun SettingsScreen(
             },
         )
     }
+
+    if (showUndoConfirm) {
+        UndoRestoreDialog(
+            onConfirm = {
+                showUndoConfirm = false
+                viewModel.undoLastRestore()
+            },
+            onDismiss = { showUndoConfirm = false },
+        )
+    }
+}
+
+/** Confirm dialog for putting back the data kept before the last restore. */
+@Composable
+internal fun UndoRestoreDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        title = { Text(stringResource(R.string.backup_undo_confirm_title)) },
+        text = {
+            Text(
+                stringResource(R.string.backup_undo_confirm_message),
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.backup_undo_confirm_action), color = MaterialTheme.colorScheme.primary)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.cancel))
+            }
+        },
+    )
 }
 
 /** Stateless Settings (also used by the screenshot tests): hero Pro card on top, grouped sections below. */
@@ -358,6 +402,8 @@ internal fun SettingsContent(
     dynamicColor: Boolean,
     reminderMinutes: Int?,
     lastBackupAtMillis: Long? = null,
+    undoRestoreSavedAtMillis: Long? = null,
+    onUndoRestore: () -> Unit = {},
     onUpgrade: () -> Unit = {},
     onRestorePurchases: () -> Unit = {},
     onBackup: () -> Unit = {},
@@ -416,6 +462,14 @@ internal fun SettingsContent(
                     stringResource(R.string.backup_export_json_hint) + "\n" + lastBackupLine, onClick = onBackup,
                 )
                 SettingsRow(Icons.Outlined.Restore, stringResource(R.string.backup_import_json), stringResource(R.string.backup_import_json_hint), onClick = onRestoreBackup)
+                if (undoRestoreSavedAtMillis != null) {
+                    val saved = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+                        .format(java.util.Date(undoRestoreSavedAtMillis))
+                    SettingsRow(
+                        Icons.AutoMirrored.Outlined.Undo, stringResource(R.string.backup_undo_title),
+                        stringResource(R.string.backup_undo_hint, saved), onClick = onUndoRestore,
+                    )
+                }
                 SettingsRow(
                     Icons.Outlined.TableChart, stringResource(R.string.backup_export_csv_pro), stringResource(R.string.backup_export_csv_hint),
                     trailing = { if (!isPro) ProBadge() }, onClick = onExportCsv,
@@ -754,6 +808,10 @@ private fun rememberEventMessages(): (SettingsEvent) -> String {
     val imported = stringResource(R.string.backup_imported_generic)
     val rejected = BackupRejectReason.entries.associateWith { stringResource(importRejectedMessageRes(it)) }
     val importFailed = stringResource(R.string.backup_import_failed)
+    val importedNoUndo = stringResource(R.string.backup_imported_no_undo)
+    val undoDone = stringResource(R.string.backup_undo_done)
+    val undoUnavailable = stringResource(R.string.backup_undo_unavailable)
+    val undoFailed = stringResource(R.string.backup_undo_failed)
     val restoreChecked = stringResource(R.string.restore_checked)
     val restoreFailed = stringResource(R.string.restore_failed)
     return { event ->
@@ -763,6 +821,10 @@ private fun rememberEventMessages(): (SettingsEvent) -> String {
             is SettingsEvent.Imported -> imported
             is SettingsEvent.ImportRejected -> rejected.getValue(event.reason)
             SettingsEvent.ImportFailed -> importFailed
+            is SettingsEvent.ImportedWithoutUndo -> importedNoUndo
+            is SettingsEvent.UndoRestored -> undoDone
+            SettingsEvent.UndoUnavailable -> undoUnavailable
+            SettingsEvent.UndoFailed -> undoFailed
             SettingsEvent.RestoreChecked -> restoreChecked
             SettingsEvent.RestoreFailed -> restoreFailed
         }

@@ -62,27 +62,48 @@ class BackupRepository @Inject constructor(
                 adjustments = db.monthAdjustmentDao().getAll(),
             )
         }
-        val json = JSONObject()
-            .put("format", FORMAT_NAME)
-            .put("version", FORMAT_VERSION)
-            .put("exportedAt", now)
-            .put("providers", JSONArray().apply { data.providers.forEach { put(it.toJson()) } })
-            .put("rate_changes", JSONArray().apply { data.rateChanges.forEach { put(it.toJson()) } })
-            .put("day_marks", JSONArray().apply { data.dayMarks.forEach { put(it.toJson()) } })
-            .put("month_settlements", JSONArray().apply { data.settlements.forEach { put(it.toJson()) } })
-            .put("month_adjustments", JSONArray().apply { data.adjustments.forEach { put(it.toJson()) } })
-        out.write(json.toString(2).toByteArray(Charsets.UTF_8))
+        out.write(encode(data, now))
         out.flush()
         return data.providers.size
     }
+
+    private fun encode(data: BackupData, now: Long): ByteArray = JSONObject()
+        .put("format", FORMAT_NAME)
+        .put("version", FORMAT_VERSION)
+        .put("exportedAt", now)
+        .put("providers", JSONArray().apply { data.providers.forEach { put(it.toJson()) } })
+        .put("rate_changes", JSONArray().apply { data.rateChanges.forEach { put(it.toJson()) } })
+        .put("day_marks", JSONArray().apply { data.dayMarks.forEach { put(it.toJson()) } })
+        .put("month_settlements", JSONArray().apply { data.settlements.forEach { put(it.toJson()) } })
+        .put("month_adjustments", JSONArray().apply { data.adjustments.forEach { put(it.toJson()) } })
+        .toString(2).toByteArray(Charsets.UTF_8)
 
     /**
      * Replaces all data with the backup's contents, atomically. The file is fully parsed and
      * validated first, so an invalid file leaves existing data untouched. Returns the provider count.
      */
-    suspend fun importJson(input: InputStream): Int {
+    suspend fun importJson(input: InputStream): Int = importJsonKeepingPrevious(input).count
+
+    /** Result of a restore: the provider [count] and, when there was data, an export of it from just before the replace. */
+    class ImportOutcome(val count: Int, val previous: ByteArray?)
+
+    /**
+     * Like [importJson], and also returns an export of the data that was replaced (null when the
+     * database had no providers). The bytes are only returned after the transaction has committed.
+     */
+    suspend fun importJsonKeepingPrevious(
+        input: InputStream,
+        now: Long = System.currentTimeMillis(),
+    ): ImportOutcome {
         val data = parse(readBounded(input).toString(Charsets.UTF_8))
-        db.withTransaction {
+        val previous = db.withTransaction {
+            val current = BackupData(
+                providers = db.providerDao().getAll(),
+                rateChanges = db.rateChangeDao().getAll(),
+                dayMarks = db.dayMarkDao().getAll(),
+                settlements = db.monthSettlementDao().getAll(),
+                adjustments = db.monthAdjustmentDao().getAll(),
+            )
             // Deleting providers cascades to rates, marks and settlements.
             db.providerDao().deleteAll()
             db.providerDao().insertAll(data.providers)
@@ -90,8 +111,9 @@ class BackupRepository @Inject constructor(
             db.dayMarkDao().insertAll(data.dayMarks)
             db.monthSettlementDao().insertAll(data.settlements)
             db.monthAdjustmentDao().insertAll(data.adjustments)
+            current.takeIf { it.providers.isNotEmpty() }
         }
-        return data.providers.size
+        return ImportOutcome(data.providers.size, previous?.let { encode(it, now) })
     }
 
     /**
