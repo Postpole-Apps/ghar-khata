@@ -222,6 +222,16 @@ internal fun ProviderMonthContent(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 MonthSwitcher(state, onPrev, onNext)
+                if (state.unbilledRanges.isNotEmpty()) {
+                    Text(
+                        stringResource(R.string.month_unbilled_hint, UnbilledHint.format(state.unbilledRanges, Locale.getDefault())),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    )
+                }
                 CalendarGrid(state, onCellClick)
                 Legend(state)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -445,7 +455,9 @@ private fun StatCardLeaves(state: MonthState, modifier: Modifier) {
 private fun DayStrip(state: MonthState) {
     val cs = MaterialTheme.colorScheme
     val gk = MaterialTheme.gharColors
-    val days = state.cells.filter { it.epochDay >= (state.provider?.startEpochDay ?: 0) && it.epochDay <= state.todayEpochDay }
+    val days = state.cells.filter {
+        it.epochDay >= (state.provider?.startEpochDay ?: 0) && it.epochDay <= state.todayEpochDay && it.kind != DayCellKind.INACTIVE
+    }
     val dark = gk.onLime
     val red = cs.error
     val blue = cs.tertiary
@@ -470,7 +482,9 @@ private fun DayStrip(state: MonthState) {
 private fun DailyBars(state: MonthState) {
     val gk = MaterialTheme.gharColors
     val p = state.provider ?: return
-    val days = state.cells.filter { it.epochDay >= p.startEpochDay && it.epochDay <= state.todayEpochDay }
+    val days = state.cells.filter {
+        it.epochDay >= p.startEpochDay && it.epochDay <= state.todayEpochDay && it.kind != DayCellKind.INACTIVE
+    }
     val qtys = days.map { c ->
         when (c.kind) {
             DayCellKind.PRESENT -> Schedule.usualQty(p, c.epochDay)
@@ -567,7 +581,7 @@ private fun DayCellView(cell: DayCell, state: MonthState, modifier: Modifier, on
         DayCellKind.HALF -> gk.saffronContainer to gk.onSaffronContainer
         DayCellKind.CHANGED, DayCellKind.EXTRA -> cs.tertiaryContainer to cs.onTertiaryContainer
         DayCellKind.UNSCHEDULED -> cs.surfaceContainer to cs.onSurface
-        DayCellKind.FUTURE, DayCellKind.BEFORE_START -> cs.surfaceContainerHigh.copy(alpha = 0.5f) to cs.onSurfaceVariant.copy(alpha = 0.6f)
+        DayCellKind.FUTURE, DayCellKind.BEFORE_START, DayCellKind.INACTIVE -> cs.surfaceContainerHigh.copy(alpha = 0.5f) to cs.onSurfaceVariant.copy(alpha = 0.6f)
     }
     val (finalBg, finalFg) = if (isToday && cell.editable) gk.hero to gk.lime else bg to fg
     val symbol = when (cell.kind) {
@@ -585,6 +599,7 @@ private fun DayCellView(cell: DayCell, state: MonthState, modifier: Modifier, on
         append(
             when (cell.kind) {
                 DayCellKind.BEFORE_START -> stringResource(R.string.month_cell_before_start)
+                DayCellKind.INACTIVE -> stringResource(R.string.month_cell_inactive)
                 DayCellKind.FUTURE -> stringResource(R.string.month_cell_future)
                 DayCellKind.UNSCHEDULED -> stringResource(R.string.month_cell_not_scheduled)
                 DayCellKind.PRESENT -> stringResource(R.string.status_present)

@@ -6,6 +6,7 @@ import com.postpole.gharkhata.data.DayStatus
 import com.postpole.gharkhata.data.MonthAdjustmentEntity
 import com.postpole.gharkhata.data.MonthSettlementEntity
 import com.postpole.gharkhata.data.ProviderEntity
+import com.postpole.gharkhata.data.ProviderInactivePeriodEntity
 import com.postpole.gharkhata.data.RateChangeEntity
 import java.math.BigDecimal
 import java.math.MathContext
@@ -37,6 +38,7 @@ object AttendanceCsv {
         settlements: List<MonthSettlementEntity>,
         today: Long,
         adjustments: List<MonthAdjustmentEntity> = emptyList(),
+        inactivePeriods: List<ProviderInactivePeriodEntity> = emptyList(),
     ): String = buildString {
         append(HEADER).append("\r\n")
         for (p in providers.sortedWith(compareBy({ it.sortOrder }, { it.id }))) {
@@ -44,14 +46,17 @@ object AttendanceCsv {
             val pMarks = marks.filter { it.providerId == p.id }
             val pSettlements = settlements.filter { it.providerId == p.id }
             val pAdjustments = adjustments.filter { it.providerId == p.id }
+            val pPeriods = inactivePeriods.filter { it.providerId == p.id }
             val markByDay = pMarks.associateBy { it.epochDay }
             val sortedRates = pRates.sortedBy { it.effectiveFromEpochDay }
 
             for (d in p.startEpochDay..today) {
-                val mark = markByDay[d]
+                // A day in an archive gap reads like an unscheduled day; any mark there is ignored.
+                val inGap = InactivePeriods.covers(d, pPeriods)
+                val mark = if (inGap) null else markByDay[d]
                 val scheduled = Schedule.isScheduled(p.scheduleMask, d)
                 val status = when (mark?.status) {
-                    null -> if (scheduled) "present" else "off"
+                    null -> if (scheduled && !inGap) "present" else "off"
                     DayStatus.PRESENT -> "present"
                     DayStatus.ABSENT -> "absent"
                     DayStatus.HALF -> "half"
@@ -74,7 +79,7 @@ object AttendanceCsv {
             val end = YearMonth.from(LocalDate.ofEpochDay(today))
             while (m <= end) {
                 val code = m.year * 100 + m.monthValue
-                val bill = BillCalculator.compute(p, pRates, pMarks, code, today, pSettlements, pAdjustments)
+                val bill = BillCalculator.compute(p, pRates, pMarks, code, today, pSettlements, pAdjustments, pPeriods)
                 val s = pSettlements.firstOrNull { it.yearMonth == code }
                 row(
                     "bill", p.name, "%04d-%02d".format(m.year, m.monthValue), "", "", "", "", "",

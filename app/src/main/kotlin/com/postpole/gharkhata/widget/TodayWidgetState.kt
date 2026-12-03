@@ -6,6 +6,8 @@ import com.postpole.gharkhata.data.ProviderEntity
 import com.postpole.gharkhata.data.ProviderRepository
 import com.postpole.gharkhata.domain.PrevBillsCue
 import com.postpole.gharkhata.domain.PreviousMonthBills
+import com.postpole.gharkhata.data.ProviderInactivePeriodEntity
+import com.postpole.gharkhata.domain.InactivePeriods
 import com.postpole.gharkhata.domain.ProviderBillInput
 import com.postpole.gharkhata.domain.Schedule
 import com.postpole.gharkhata.domain.usualQty
@@ -25,12 +27,19 @@ sealed interface ChipWrite {
 object TodayWidgetState {
 
     /** Same row set, ordering and counts as [TodayViewModel]: scheduled today, plus anything already marked. */
-    fun build(providers: List<ProviderEntity>, marks: List<DayMarkEntity>, epochDay: Long): TodayState {
+    fun build(
+        providers: List<ProviderEntity>,
+        marks: List<DayMarkEntity>,
+        epochDay: Long,
+        periods: List<ProviderInactivePeriodEntity> = emptyList(),
+    ): TodayState {
         val byProvider = marks.filter { it.epochDay == epochDay }.associateBy { it.providerId }
         val rows = providers.mapNotNull { p ->
             val mark = byProvider[p.id]
-            val scheduled = TodayViewModel.isScheduledOn(p, epochDay)
-            if (scheduled || mark != null) TodayRow(p, mark, scheduled, Schedule.usualQty(p, epochDay)) else null
+            val own = periods.filter { it.providerId == p.id }
+            val scheduled = TodayViewModel.isScheduledOn(p, epochDay, own)
+            if (InactivePeriods.covers(epochDay, own)) null
+            else if (scheduled || mark != null) TodayRow(p, mark, scheduled, Schedule.usualQty(p, epochDay)) else null
         }.sortedWith(compareBy({ it.provider.sortOrder }, { it.provider.id }))
         return TodayState(
             epochDay = epochDay,
@@ -51,6 +60,7 @@ object TodayWidgetState {
                 repository.observeMarks(pr.provider.id, pr.provider.startEpochDay, today).first(),
                 repository.observeSettlements(pr.provider.id).first(),
                 repository.observeAdjustments(pr.provider.id).first(),
+                repository.getInactivePeriods(pr.provider.id),
             )
         }
         return PreviousMonthBills.compute(today, inputs)

@@ -7,6 +7,8 @@ import com.postpole.gharkhata.data.MonthSettlementDao
 import com.postpole.gharkhata.data.MonthSettlementEntity
 import com.postpole.gharkhata.data.ProviderDao
 import com.postpole.gharkhata.data.ProviderEntity
+import com.postpole.gharkhata.data.ProviderInactivePeriodDao
+import com.postpole.gharkhata.data.ProviderInactivePeriodEntity
 import com.postpole.gharkhata.data.ProviderRepository
 import com.postpole.gharkhata.data.ProviderWithRates
 import com.postpole.gharkhata.data.RateChangeDao
@@ -16,7 +18,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 
 /** In-memory DAOs so ViewModel tests run on the JVM without Room. */
-class FakeProviderDao(private val rates: FakeRateDao) : ProviderDao {
+class FakeProviderDao(
+    private val rates: FakeRateDao,
+    val periods: FakePeriodDao = FakePeriodDao(),
+) : ProviderDao {
     val all = MutableStateFlow<List<ProviderEntity>>(emptyList())
     private var nextId = 1L
 
@@ -38,9 +43,31 @@ class FakeProviderDao(private val rates: FakeRateDao) : ProviderDao {
         return id
     }
 
-    override suspend fun setArchived(id: Long, archived: Boolean) {
-        all.value = all.value.map { if (it.id == id) it.copy(archived = archived) else it }
+    override suspend fun clearArchived(id: Long) {
+        all.value = all.value.map { if (it.id == id) it.copy(archived = false, archivedOnEpochDay = null) else it }
     }
+
+    override suspend fun markArchived(id: Long, onEpochDay: Long) {
+        all.value = all.value.map { if (it.id == id) it.copy(archived = true, archivedOnEpochDay = onEpochDay) else it }
+    }
+
+    override suspend fun reopenPeriod(id: Long, onEpochDay: Long) {
+        if (periods.all.value.any { it.providerId == id && it.restoredOnEpochDay == null }) return
+        periods.all.value = periods.all.value.map {
+            if (it.providerId == id && it.archivedOnEpochDay == onEpochDay && it.restoredOnEpochDay == onEpochDay) {
+                it.copy(restoredOnEpochDay = null)
+            } else {
+                it
+            }
+        }
+    }
+
+    override suspend fun openPeriodIfNone(id: Long, onEpochDay: Long) {
+        if (periods.all.value.any { it.providerId == id && it.restoredOnEpochDay == null }) return
+        periods.insert(ProviderInactivePeriodEntity(providerId = id, archivedOnEpochDay = onEpochDay))
+    }
+
+    override suspend fun closeOpenPeriod(id: Long, onEpochDay: Long) = periods.closeOpen(id, onEpochDay)
 
     override suspend fun setSortOrder(id: Long, order: Int) {
         all.value = all.value.map { if (it.id == id) it.copy(sortOrder = order) else it }
@@ -55,6 +82,38 @@ class FakeProviderDao(private val rates: FakeRateDao) : ProviderDao {
 
     override suspend fun getAll(): List<ProviderEntity> = all.value
     override suspend fun insertAll(providers: List<ProviderEntity>) = Unit
+    override suspend fun deleteAll() = Unit
+}
+
+class FakePeriodDao : ProviderInactivePeriodDao {
+    val all = MutableStateFlow<List<ProviderInactivePeriodEntity>>(emptyList())
+    private var nextId = 1L
+
+    override fun observeFor(providerId: Long): Flow<List<ProviderInactivePeriodEntity>> =
+        all.map { l -> l.filter { it.providerId == providerId }.sortedBy { it.archivedOnEpochDay } }
+
+    override suspend fun getFor(providerId: Long): List<ProviderInactivePeriodEntity> =
+        all.value.filter { it.providerId == providerId }.sortedBy { it.archivedOnEpochDay }
+
+    override fun observeAll(): Flow<List<ProviderInactivePeriodEntity>> = all
+
+    override suspend fun openPeriod(providerId: Long): ProviderInactivePeriodEntity? =
+        all.value.firstOrNull { it.providerId == providerId && it.restoredOnEpochDay == null }
+
+    override suspend fun closeOpen(providerId: Long, onEpochDay: Long) {
+        all.value = all.value.map {
+            if (it.providerId == providerId && it.restoredOnEpochDay == null) it.copy(restoredOnEpochDay = onEpochDay) else it
+        }
+    }
+
+    override suspend fun insert(period: ProviderInactivePeriodEntity): Long {
+        val id = nextId++
+        all.value = all.value + period.copy(id = id)
+        return id
+    }
+
+    override suspend fun getAll(): List<ProviderInactivePeriodEntity> = all.value
+    override suspend fun insertAll(periods: List<ProviderInactivePeriodEntity>) = Unit
     override suspend fun deleteAll() = Unit
 }
 
@@ -187,9 +246,10 @@ class RecordingAnalytics : Analytics {
 
 class TestDb {
     val rates = FakeRateDao()
-    val providers = FakeProviderDao(rates)
+    val periods = FakePeriodDao()
+    val providers = FakeProviderDao(rates, periods)
     val marks = FakeMarkDao()
     val settlements = FakeSettlementDao()
     val adjustments = FakeAdjustmentDao()
-    val repository = ProviderRepository(providers, rates, marks, settlements, adjustments)
+    val repository = ProviderRepository(providers, rates, marks, settlements, adjustments, periods)
 }

@@ -153,7 +153,8 @@
     <string name="rate_change_old_new">%1$s से %2$s</string>
     <string name="provider_archive">संग्रहित करें</string>
     <string name="provider_archive_title">इस सेवा को संग्रहित करें?</string>
-    <string name="provider_archive_message">%1$s संग्रहित में चली जाएगी और एक जगह खाली होगी। पुराने महीने और बकाया सुरक्षित रहेंगे।</string>
+    <!-- NEEDS NATIVE REVIEW -->
+    <string name="provider_archive_message">%1$s संग्रहित में चली जाएगी और एक जगह खाली होगी। आज के बाद के दिन बिल में नहीं गिने जाएँगे। पुराने महीने और बकाया सुरक्षित रहेंगे।</string>
     <!-- NEEDS NATIVE REVIEW -->
     <string name="provider_restore">फिर चालू करें</string>
     <string name="provider_restore_cd">%1$s को चालू सेवाओं में वापस लाएँ</string>
@@ -258,6 +259,10 @@
     <string name="month_cell_before_start">बिल शुरू होने से पहले</string>
     <string name="month_cell_future">आने वाला दिन</string>
     <string name="month_cell_not_scheduled">तय नहीं</string>
+    <!-- NEEDS NATIVE REVIEW -->
+    <string name="month_cell_inactive">बिल नहीं — संग्रहित</string>
+    <!-- NEEDS NATIVE REVIEW -->
+    <string name="month_unbilled_hint">बिल नहीं: %1$s</string>
     <string name="month_cell_edit">यह दिन बदलें</string>
     <string name="month_not_found">यह सेवा अब मौजूद नहीं है।</string>
 

@@ -58,7 +58,7 @@ class ProviderListViewModelTest {
         assertEquals(STRIP_DAYS, s.active.first().strip.size)
         assertFalse(s.canAdd)
 
-        db.providers.setArchived(s.active.first().provider.id, true)
+        db.providers.archive(s.active.first().provider.id, LocalDate.now().toEpochDay())
         s = vm.state.value
         assertEquals(2, s.active.size)
         assertEquals(1, s.archived.size)
@@ -259,7 +259,7 @@ class ProviderListViewModelTest {
     @Test
     fun share_omitsArchivedProviders() = runTest {
         val id = addFixed(LocalDate.now().withDayOfMonth(1))
-        db.providers.setArchived(id, true)
+        db.providers.archive(id, LocalDate.now().toEpochDay())
         val vm = ProviderListViewModel(db.repository, FakeProStatus(true))
         val ym = LocalDate.now().let { it.year * 100 + it.monthValue }
         assertEquals(null, vm.buildShareText(ym, stubFormatter))
@@ -286,7 +286,7 @@ class ProviderListViewModelTest {
         val vm = ProviderListViewModel(db.repository, pro, analytics = analytics)
         backgroundScope.launch(UnconfinedTestDispatcher()) { vm.state.collect { } }
         val a = db.providers.all.value.first { it.name == "A" }.id
-        db.providers.setArchived(a, true)
+        db.providers.archive(a, LocalDate.now().toEpochDay())
         assertEquals(1, vm.state.value.archived.size)
 
         assertEquals(RestoreResult.RESTORED, vm.restore(a))
@@ -301,7 +301,7 @@ class ProviderListViewModelTest {
         val pro = FakeProStatus(false)
         listOf("A", "B", "C").forEach { add(it, pro) }
         val a = db.providers.all.value.first { it.name == "A" }.id
-        db.providers.setArchived(a, true)
+        db.providers.archive(a, LocalDate.now().toEpochDay())
         add("D", pro)
         val analytics = RecordingAnalytics()
         val vm = ProviderListViewModel(db.repository, pro, analytics = analytics)

@@ -17,6 +17,8 @@ import com.postpole.gharkhata.domain.AwayPlan
 import com.postpole.gharkhata.domain.BackupNudge
 import com.postpole.gharkhata.domain.PrevBillsCue
 import com.postpole.gharkhata.domain.PreviousMonthBills
+import com.postpole.gharkhata.data.ProviderInactivePeriodEntity
+import com.postpole.gharkhata.domain.InactivePeriods
 import com.postpole.gharkhata.domain.ProviderBillInput
 import com.postpole.gharkhata.domain.Schedule
 import com.postpole.gharkhata.domain.usualQty
@@ -130,21 +132,28 @@ class TodayViewModel internal constructor(
         combine(
             observePrevBills(),
             observeBackupTimes(),
-        ) { prevBills, backup -> prevBills to backup },
+            repository.observeAllInactivePeriods(),
+        ) { prevBills, backup, periods -> Triple(prevBills, backup, periods) },
     ) { day, providers, marks, isPro, extras ->
-        val (prevBills, backup) = extras
+        val (prevBills, backup, allPeriods) = extras
+        val periodsByProvider = allPeriods.groupBy { it.providerId }
         val byProvider = marks.associateBy { it.providerId }
+        // A day in an archive gap is not billed or counted, so the provider is not listed (even with a mark).
         val rows = providers.mapNotNull { p ->
             val mark = byProvider[p.id]
-            val scheduled = isScheduledOn(p, day)
-            if (scheduled || mark != null) TodayRow(p, mark, scheduled, Schedule.usualQty(p, day)) else null
+            val periods = periodsByProvider[p.id].orEmpty()
+            val scheduled = isScheduledOn(p, day, periods)
+            if (InactivePeriods.covers(day, periods)) null
+            else if (scheduled || mark != null) TodayRow(p, mark, scheduled, Schedule.usualQty(p, day)) else null
         }.sortedWith(compareBy({ it.provider.sortOrder }, { it.provider.id }))
         val shown = rows.map { it.provider.id }.toSet()
         TodayState(
             epochDay = day,
             todayEpochDay = todayEpochDay,
             rows = rows,
-            extraCandidates = providers.filter { it.id !in shown && day >= it.startEpochDay },
+            extraCandidates = providers.filter {
+                it.id !in shown && day >= it.startEpochDay && !InactivePeriods.covers(day, periodsByProvider[it.id].orEmpty())
+            },
             activeCount = providers.size,
             activeProviders = providers,
             isPro = isPro,
@@ -177,7 +186,10 @@ class TodayViewModel internal constructor(
                             repository.observeMarks(pr.provider.id, pr.provider.startEpochDay, todayEpochDay),
                             repository.observeSettlements(pr.provider.id),
                             repository.observeAdjustments(pr.provider.id),
-                        ) { marks, settlements, adjustments -> ProviderBillInput(pr, marks, settlements, adjustments) }
+                            repository.observeInactivePeriods(pr.provider.id),
+                        ) { marks, settlements, adjustments, periods ->
+                            ProviderBillInput(pr, marks, settlements, adjustments, periods)
+                        }
                     },
                 ) { PreviousMonthBills.compute(todayEpochDay, it.toList()) }
             }
@@ -390,8 +402,13 @@ class TodayViewModel internal constructor(
     companion object {
         private const val UNDO_DEFAULT = "default"
 
-        fun isScheduledOn(p: ProviderEntity, epochDay: Long): Boolean =
-            epochDay >= p.startEpochDay && Schedule.isScheduled(p.scheduleMask, epochDay)
+        /** Scheduled on [epochDay]: on or after the start, on a scheduled weekday and not in an archive gap. */
+        fun isScheduledOn(
+            p: ProviderEntity,
+            epochDay: Long,
+            periods: List<ProviderInactivePeriodEntity> = emptyList(),
+        ): Boolean = epochDay >= p.startEpochDay && Schedule.isScheduled(p.scheduleMask, epochDay) &&
+            !InactivePeriods.covers(epochDay, periods)
 
         /** Present → Absent → Half → Present; per-unit skips Half. EXTRA behaves like Present. */
         fun nextStatus(current: DayStatus, mode: BillingMode): DayStatus = when (current) {

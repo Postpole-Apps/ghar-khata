@@ -258,7 +258,7 @@ class ProviderEditViewModel internal constructor(
     /** Hides the provider from the active list; all its data stays for old months. Frees a free-tier slot. */
     suspend fun archive() {
         val p = existing ?: return
-        repository.setArchived(p.id, true)
+        repository.archiveProvider(p.id, today())
         _archived.value = true
     }
 
@@ -271,7 +271,7 @@ class ProviderEditViewModel internal constructor(
             analytics.logEvent(AnalyticsEvents.PROVIDER_LIMIT_REACHED)
             return RestoreResult.LIMIT_REACHED
         }
-        repository.restoreProvider(id)
+        repository.restoreProvider(id, today())
         existing = current.copy(archived = false)
         _archived.value = false
         analytics.logEvent(AnalyticsEvents.PROVIDER_RESTORED, mapOf(AnalyticsParams.PROVIDER_TYPE to current.type.name))

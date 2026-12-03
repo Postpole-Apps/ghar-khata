@@ -87,7 +87,7 @@ class BackupRepositoryTest {
     fun export_isVersionedAndNamed() {
         val json = export()
         assertEquals(true, json.contains("\"format\": \"postpole-backup\""))
-        assertEquals(true, json.contains("\"version\": 4"))
+        assertEquals(true, json.contains("\"version\": 5"))
     }
 
     @Test
@@ -224,6 +224,7 @@ class BackupRepositoryTest {
         listOf(
             db.providerDao().getAll().size, db.rateChangeDao().getAll().size, db.dayMarkDao().getAll().size,
             db.monthSettlementDao().getAll().size, db.monthAdjustmentDao().getAll().size,
+            db.providerInactivePeriodDao().getAll().size,
         )
     }
 
@@ -253,7 +254,7 @@ class BackupRepositoryTest {
         assertRejected("""{"version":4,"providers":[]}""", BackupRejectReason.NOT_BACKUP)
     }
 
-    @Test fun newerVersion_reasonNewer() = assertRejected(file(version = 5), BackupRejectReason.NEWER_VERSION)
+    @Test fun newerVersion_reasonNewer() = assertRejected(file(version = 6), BackupRejectReason.NEWER_VERSION)
 
     @Test fun olderThanMinimum_reasonInvalid() = assertRejected(file(version = 1))
 
@@ -432,6 +433,79 @@ class BackupRepositoryTest {
         } finally {
             fresh.close()
         }
+    }
+
+    // ---- archive gaps (#105) ----
+
+    private fun archivedProv(id: Int, archived: Boolean = true, archivedOn: String = "$ok") =
+        prov(id = "$id", archivedOn = archivedOn).replace("\"archived\":false", "\"archived\":$archived")
+
+    private fun periodJson(id: Int, providerId: Int, archivedOn: Long, restoredOn: Long?) =
+        """{"id":$id,"providerId":$providerId,"archivedOnEpochDay":$archivedOn,"restoredOnEpochDay":${restoredOn ?: "null"}}"""
+
+    private fun v5(providers: String, vararg periods: String) =
+        """{"format":"postpole-backup","version":5,"providers":[$providers],"rate_changes":[],"day_marks":[],""" +
+            """"month_settlements":[],"month_adjustments":[],"inactive_periods":[${periods.joinToString(",")}]}"""
+
+    @Test fun v5_roundTrip_keepsClosedAndOpenPeriods() = runBlocking {
+        val a = db.providerDao().upsert(provider("A"))
+        db.providerDao().archive(a, 20_100)
+        db.providerDao().restore(a, 20_110)
+        db.providerDao().archive(a, 20_120)
+        val before = db.providerInactivePeriodDao().getAll()
+        assertEquals(2, before.size)
+        val json = export()
+
+        db.providerDao().deleteAll()
+        assertEquals(0, db.providerInactivePeriodDao().getAll().size)
+        importText(json)
+
+        assertEquals(before, db.providerInactivePeriodDao().getAll())
+    }
+
+    @Test fun v4_archivedProvider_backfillsOpenPeriod() = runBlocking {
+        val v4 = file(provider = archivedProv(1), version = 4).replace(""","month_adjustments":[${adjJson()}]""", "")
+        assertEquals(1, importText(v4))
+        val periods = db.providerInactivePeriodDao().getAll()
+        assertEquals(1, periods.size)
+        assertEquals(ok, periods.single().archivedOnEpochDay)
+        assertEquals(null, periods.single().restoredOnEpochDay)
+    }
+
+    @Test fun v4_activeProvider_getsNoPeriod() = runBlocking {
+        importText(file(version = 4))
+        assertEquals(0, db.providerInactivePeriodDao().getAll().size)
+    }
+
+    @Test fun v5_missingArray_backfillsLikeOlderFiles() = runBlocking {
+        val noArray = v5(archivedProv(1)).replace(""","inactive_periods":[]""", "")
+        importText(noArray)
+        assertEquals(1, db.providerInactivePeriodDao().getAll().size)
+    }
+
+    @Test fun v5_overlappingPeriods_rejected() = runBlocking {
+        db.providerDao().upsert(provider("keep"))
+        listOf(
+            v5(prov(), periodJson(1, 1, ok, ok + 10), periodJson(2, 1, ok + 5, ok + 20)), // overlap
+            v5(prov(), periodJson(1, 1, ok, null), periodJson(2, 1, ok + 5, null)), // two open
+            v5(prov(), periodJson(1, 1, ok, null), periodJson(2, 1, ok + 5, ok + 8)), // open one is not last
+            v5(prov(), periodJson(1, 1, ok, ok), periodJson(2, 1, ok, ok + 3)), // same archive day twice
+            v5(prov(), periodJson(1, 1, ok + 5, ok)), // restored before archived
+            v5(prov(), periodJson(0, 1, ok, null)), // id < 1
+            v5(prov(), periodJson(1, 1, ok, null), periodJson(1, 1, ok + 9, null)), // duplicate id
+            v5(prov(), periodJson(1, 9, ok, null)), // unknown provider
+            v5(prov(), periodJson(1, 1, -30_000L, null)), // before 1900
+            v5(prov(), periodJson(1, 1, ok, 99_999_999L)), // after 2100
+        ).forEach { bad ->
+            assertThrows(bad, InvalidBackupException::class.java) { runBlocking { importText(bad) } }
+        }
+        assertEquals(listOf("keep"), db.providerDao().getAll().map { it.name })
+    }
+
+    @Test fun v5_touchingAndSameDayPeriods_accepted() = runBlocking {
+        val json = v5(prov(), periodJson(1, 1, ok, ok + 5), periodJson(2, 1, ok + 5, ok + 5), periodJson(3, 1, ok + 9, null))
+        assertEquals(1, importText(json))
+        assertEquals(3, db.providerInactivePeriodDao().getAll().size)
     }
 
     @Test fun olderV2AndV3Backups_stillImport() {

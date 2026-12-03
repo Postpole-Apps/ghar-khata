@@ -30,12 +30,38 @@ interface ProviderDao {
     @Upsert
     suspend fun upsert(provider: ProviderEntity): Long
 
+    /** Un-archives and clears the archive date; the period history is closed by [restore]. */
+    @Query("UPDATE providers SET archived = 0, archivedOnEpochDay = NULL WHERE id = :id")
+    suspend fun clearArchived(id: Long)
+
+    @Query("UPDATE providers SET archived = 1, archivedOnEpochDay = :onEpochDay WHERE id = :id")
+    suspend fun markArchived(id: Long, onEpochDay: Long)
+
+    /** Re-opens a gap that was closed the very day it began (archive, restore and archive again on one day). */
     @Query(
-        "UPDATE providers SET archived = :archived, archivedOnEpochDay = " +
-            "CASE WHEN :archived THEN CAST(strftime('%s', 'now', 'localtime') / 86400 AS INTEGER) ELSE NULL END " +
-            "WHERE id = :id",
+        "UPDATE provider_inactive_periods SET restoredOnEpochDay = NULL " +
+            "WHERE providerId = :id AND archivedOnEpochDay = :onEpochDay AND restoredOnEpochDay = :onEpochDay " +
+            "AND NOT EXISTS (SELECT 1 FROM provider_inactive_periods WHERE providerId = :id AND restoredOnEpochDay IS NULL)",
     )
-    suspend fun setArchived(id: Long, archived: Boolean)
+    suspend fun reopenPeriod(id: Long, onEpochDay: Long)
+
+    @Query(
+        "INSERT INTO provider_inactive_periods (providerId, archivedOnEpochDay, restoredOnEpochDay) " +
+            "SELECT :id, :onEpochDay, NULL WHERE NOT EXISTS " +
+            "(SELECT 1 FROM provider_inactive_periods WHERE providerId = :id AND restoredOnEpochDay IS NULL)",
+    )
+    suspend fun openPeriodIfNone(id: Long, onEpochDay: Long)
+
+    @Query("UPDATE provider_inactive_periods SET restoredOnEpochDay = :onEpochDay WHERE providerId = :id AND restoredOnEpochDay IS NULL")
+    suspend fun closeOpenPeriod(id: Long, onEpochDay: Long)
+
+    /** Archives on [onEpochDay] (the last billed day) and opens a gap, unless one is already open. */
+    @Transaction
+    suspend fun archive(id: Long, onEpochDay: Long) {
+        markArchived(id, onEpochDay)
+        reopenPeriod(id, onEpochDay)
+        openPeriodIfNone(id, onEpochDay)
+    }
 
     @Query("UPDATE providers SET sortOrder = :order WHERE id = :id")
     suspend fun setSortOrder(id: Long, order: Int)
@@ -46,11 +72,15 @@ interface ProviderDao {
         idsInOrder.forEachIndexed { i, id -> setSortOrder(id, i) }
     }
 
-    /** Makes an archived provider active again, last in the active order. Rates, marks and settlements are untouched. */
+    /**
+     * Makes an archived provider active again, last in the active order, and closes the open gap with
+     * [onEpochDay] (the first billed day again). Rates, marks and settlements are untouched.
+     */
     @Transaction
-    suspend fun restore(id: Long) {
-        setArchived(id, false)
+    suspend fun restore(id: Long, onEpochDay: Long) {
+        clearArchived(id)
         setSortOrder(id, maxSortOrder() + 1)
+        closeOpenPeriod(id, onEpochDay)
     }
 
     @Query("SELECT COALESCE(MAX(sortOrder), -1) FROM providers")
