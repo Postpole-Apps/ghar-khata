@@ -518,6 +518,12 @@
     <string name="month_already_given_clear_message">This removes the amount already given for %1$s in %2$s. The bill goes back to the full due. This is only a record for you. No money moves through the app.</string>
     <string name="billtext_already_given">Already given: %1$s</string>
     <string name="bill_line_already_given">Already given</string>
+    <string name="provider_opening_due">Already due when you started</string>
+    <string name="provider_opening_due_hint">Amount you already owed this person when you started this khata. It is added to the first month\'s bill.</string>
+    <string name="provider_opening_due_invalid">Enter a valid amount, or leave this blank.</string>
+    <string name="provider_opening_due_locked_hint">This month is already marked paid, so this amount can\'t be changed. It is already in the bill.</string>
+    <string name="bill_line_opening_due">Due from before this khata started</string>
+    <string name="billtext_opening_due">Due from before this khata started: %1$s</string>
     <string name="bill_compare_title">Compared with last month</string>
     <string name="bill_compare_more">%1$s more than %2$s</string>
     <string name="bill_compare_less">%1$s less than %2$s</string>

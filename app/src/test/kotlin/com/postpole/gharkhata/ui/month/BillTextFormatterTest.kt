@@ -131,4 +131,16 @@ class BillTextFormatterTest {
         assertTrue(text, text.contains("Total due: ₹1,212"))
         assertTrue(text, !text.contains("Previous balance"))
     }
+
+    @Test fun openingDue_lineAppearsInText() {
+        val opening = com.postpole.gharkhata.data.MonthAdjustmentEntity(
+            providerId = 1, yearMonth = 202610, kind = com.postpole.gharkhata.data.AdjustmentKind.OPENING_DUE,
+            amountPaise = 15_050, recordedOnEpochDay = 0,
+        )
+        val base = BillCalculator.compute(milk, rates, marks, 202610, day(11, 5), settled)
+        val b = BillCalculator.compute(milk, rates, marks, 202610, day(11, 5), settled, listOf(opening))
+        assertEquals(base.totalPaise + 15_050, b.totalPaise)
+        val text = formatter.format(milk, b)
+        assertTrue(text, text.contains("Due from before this khata started: ₹150.50"))
+    }
 }

@@ -75,6 +75,7 @@ class BillTextFormatter(private val strings: StringSource, private val locale: L
             else s(R.string.billtext_paid_leaves, qty(line.quantity))
         BillLineKind.DEDUCTION -> s(R.string.billtext_deduction, qty(line.quantity), money(line.amountPaise))
         BillLineKind.ALREADY_GIVEN -> s(R.string.billtext_already_given, money(-line.amountPaise))
+        BillLineKind.OPENING_DUE -> s(R.string.billtext_opening_due, money(line.amountPaise))
         BillLineKind.PREVIOUS_BALANCE -> null // printed after the month total
     }
 

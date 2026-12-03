@@ -43,7 +43,8 @@ internal data class BackupData(
  * Versioned JSON backup of all Room data. Works on plain streams; the UI supplies them from the
  * Storage Access Framework, so no storage permission is needed.
  *
- * Format v5 (v2 to v4 are still read; `month_adjustments` is absent before v4 and `inactive_periods` before v5; an
+ * Format v6 (v2 to v5 are still read; `month_adjustments` is absent before v4 and `inactive_periods` before v5; v6 adds the
+ * adjustment kind `OPENING_DUE`, so an older app rejects a v6 file as newer; an
  * older file gets one open period per archived provider that has a date):
  * `{"format":"postpole-backup","version":2,"exportedAt":<ms>,"providers":[…],
  * "rate_changes":[…],"day_marks":[…],"month_settlements":[…],"month_adjustments":[…],"inactive_periods":[…]}`; each row object uses the entity's
@@ -454,7 +455,7 @@ class BackupRepository @Inject constructor(
 
     companion object {
         const val FORMAT_NAME = "postpole-backup"
-        const val FORMAT_VERSION = 5
+        const val FORMAT_VERSION = 6
         private const val MIN_READABLE_VERSION = 2
 
         /** Largest backup file read (20 MiB); about ten times a heavy household's file. */
