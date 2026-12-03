@@ -16,10 +16,12 @@ import com.postpole.gharkhata.domain.RateHistory
 import com.postpole.gharkhata.domain.RateHistoryRow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -86,6 +88,13 @@ class ProviderEditViewModel internal constructor(
     )
     val form: StateFlow<ProviderForm> = _form.asStateFlow()
 
+    /** Snapshot of the form as last loaded; null until an existing provider's load has arrived. */
+    private val original = MutableStateFlow<ProviderForm?>(if (isNew) _form.value else null)
+
+    /** True when the form differs from what was loaded (or the opening preset); false before the first load. */
+    val isDirty: StateFlow<Boolean> = combine(_form, original) { f, o -> o != null && f != o }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     private val _errors = MutableStateFlow<Set<FormError>>(emptySet())
     val errors: StateFlow<Set<FormError>> = _errors.asStateFlow()
 
@@ -117,7 +126,7 @@ class ProviderEditViewModel internal constructor(
                     existing = p
                     originalRatePaise = RateHistory.currentRatePaise(repository.observeRates(providerId).first(), today())
                     _archived.value = p.archived
-                    _form.value = ProviderForm(
+                    val loadedForm = ProviderForm(
                         type = p.type,
                         name = p.name,
                         billingMode = p.billingMode,
@@ -131,6 +140,8 @@ class ProviderEditViewModel internal constructor(
                         phone = p.phone.orEmpty(),
                         note = p.note.orEmpty(),
                     )
+                    original.value = loadedForm
+                    _form.value = loadedForm
                 }
                 _loaded.value = true
             }
@@ -250,6 +261,8 @@ class ProviderEditViewModel internal constructor(
         val now = RateHistory.currentRatePaise(repository.observeRates(providerId).first(), today())
         if (now != null && Money.parse(_form.value.rate) == before) {
             _form.update { it.copy(rate = paiseToInput(now)) }
+            // The rate followed the stored one, so it is not an unsaved edit; other edits stay dirty.
+            original.update { o -> o?.copy(rate = paiseToInput(now)) }
         }
         originalRatePaise = now
         return true

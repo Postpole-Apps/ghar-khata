@@ -551,4 +551,10 @@
     <string name="rate_history_remove_message">%1$s से आगे के दिनों में पहले वाली दर, %2$s, लगेगी। उन दिनों के बिल बदल जाएँगे।</string>
     <string name="rate_history_remove_settled">इनमें से कुछ महीनों का पेमेंट पहले ही दर्ज है। उनके बिल बदल जाएँगे।</string>
     <string name="rate_history_remove_action">हटाएँ</string>
+    <!-- NEEDS NATIVE REVIEW -->
+    <string name="provider_discard_title">बदलाव हटाएँ?</string>
+    <string name="provider_discard_message">%1$s के आपके बदलाव सहेजे नहीं गए हैं।</string>
+    <string name="provider_discard_message_unnamed">यह सेवा देने वाला सहेजा नहीं गया है।</string>
+    <string name="provider_discard_action">हटाएँ</string>
+    <string name="provider_keep_editing">संपादन जारी रखें</string>
 </resources>

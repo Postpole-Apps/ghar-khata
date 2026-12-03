@@ -525,6 +525,76 @@ class ProviderEditViewModelTest {
         assertEquals("75", v.form.value.rate)
     }
 
+    // ---- dirty state ----
+
+    @Test
+    fun newProvider_notDirty_withOnlyPreset() = runTest {
+        assertFalse(vm().isDirty.value)
+    }
+
+    @Test
+    fun newProvider_dirty_afterNameEdit() = runTest {
+        val v = vm()
+        v.update { it.copy(name = "Raju") }
+        assertTrue(v.isDirty.value)
+        v.update { it.copy(name = "") }
+        assertFalse(v.isDirty.value)
+    }
+
+    @Test
+    fun newProvider_dirty_afterTypeChange() = runTest {
+        val v = vm()
+        v.selectType(ProviderType.MAID)
+        assertTrue(v.isDirty.value)
+    }
+
+    @Test
+    fun existingProvider_notDirty_afterLoad() = runTest {
+        val id = providerWithThreeRates()
+        val v = vmToday(id, START + 70)
+        assertTrue(v.loaded.value)
+        assertEquals("A", v.form.value.name)
+        assertFalse(v.isDirty.value)
+    }
+
+    @Test
+    fun existingProvider_dirty_afterPhoneOrRateEdit() = runTest {
+        val id = providerWithThreeRates()
+        val v = vmToday(id, START + 70)
+        v.update { it.copy(phone = "9876543210") }
+        assertTrue(v.isDirty.value)
+        v.update { it.copy(phone = "") }
+        assertFalse(v.isDirty.value)
+        v.update { it.copy(rate = "75") }
+        assertTrue(v.isDirty.value)
+    }
+
+    @Test
+    fun removeRate_success_notLeftDirty() = runTest {
+        val id = providerWithThreeRates()
+        val v = vmToday(id, START + 70)
+        assertTrue(v.removeRate(rateIdAt(START + 60)))
+        assertEquals("60", v.form.value.rate)
+        assertFalse(v.isDirty.value)
+    }
+
+    @Test
+    fun removeRate_success_keepsOtherEditsDirty() = runTest {
+        val id = providerWithThreeRates()
+        val v = vmToday(id, START + 70)
+        v.update { it.copy(phone = "9876543210") }
+        assertTrue(v.removeRate(rateIdAt(START + 60)))
+        assertTrue(v.isDirty.value)
+    }
+
+    @Test
+    fun invalidSave_leavesFormDirty() = runTest {
+        val v = vm()
+        v.update { it.copy(name = "Raju") }
+        assertTrue(v.save() is SaveResult.Invalid)
+        assertTrue(v.isDirty.value)
+    }
+
     @Test
     fun rateHistory_emptyForNewProvider() = runTest {
         assertTrue(vm().rateHistory.value.isEmpty())
