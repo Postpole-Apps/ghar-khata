@@ -1,6 +1,5 @@
 package com.postpole.gharkhata.ui.month
 
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -171,7 +170,7 @@ fun BillPreviewScreen(
         snackbarHostState = snackbarHostState,
         onShareWhatsApp = {
             BillTextFormatter.whatsAppUrl(provider?.phone, shareText)?.let {
-                openUrl(context, it); viewModel.onShared("whatsapp")
+                if (openUrl(context, it, shareText) != LaunchResult.FAILED) viewModel.onShared("whatsapp")
             }
         },
         onMarkPaid = { showPaid = true },
@@ -195,11 +194,7 @@ fun BillPreviewScreen(
 
 /** Plain text via the system share sheet. Needs no permission. */
 private fun shareAsText(context: Context, text: String) {
-    val send = Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        putExtra(Intent.EXTRA_TEXT, text)
-    }
-    startSafely(context, Intent.createChooser(send, context.getString(R.string.bill_share_chooser)))
+    startShareSafely(context, textShareChooser(text, context.getString(R.string.bill_share_chooser)))
 }
 
 /** Puts [text] on the clipboard as plain text. Needs no permission. Returns false if the clipboard is unavailable. */
@@ -217,17 +212,13 @@ internal fun copyToClipboard(context: Context, label: String, text: String): Boo
 internal fun copyDueToClipboard(context: Context, label: String, duePaise: Long): Boolean =
     copyToClipboard(context, label, BillTextFormatter.money(duePaise))
 
-private fun openUrl(context: Context, url: String) =
-    startSafely(context, Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-
-private fun startSafely(context: Context, intent: Intent) {
-    try {
-        if (context !is android.app.Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(intent)
-    } catch (_: ActivityNotFoundException) {
-        android.widget.Toast.makeText(context, R.string.bill_share_failed, android.widget.Toast.LENGTH_SHORT).show()
-    }
-}
+/** Opens WhatsApp; if nothing handles the link, falls back to the generic share sheet with [fallbackText]. */
+private fun openUrl(context: Context, url: String, fallbackText: String): LaunchResult =
+    startShareSafely(
+        context,
+        Intent(Intent.ACTION_VIEW, Uri.parse(url)),
+        textShareChooser(fallbackText, context.getString(R.string.bill_share_chooser)),
+    )
 
 /** Stateless bill preview (also used by the screenshot tests). */
 @OptIn(ExperimentalLayoutApi::class)

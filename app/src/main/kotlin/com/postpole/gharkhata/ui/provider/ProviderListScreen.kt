@@ -1,8 +1,6 @@
 package com.postpole.gharkhata.ui.provider
 
-import android.content.ActivityNotFoundException
 import android.content.Context
-import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -68,7 +66,10 @@ import com.postpole.gharkhata.ui.month.HouseholdBillCardBuilder
 import com.postpole.gharkhata.ui.month.HouseholdBillTextFormatter
 import com.postpole.gharkhata.ui.month.HouseholdShareResult
 import com.postpole.gharkhata.ui.month.shareHouseholdFile
+import com.postpole.gharkhata.ui.month.LaunchResult
 import com.postpole.gharkhata.ui.month.StringSource
+import com.postpole.gharkhata.ui.month.startShareSafely
+import com.postpole.gharkhata.ui.month.textShareChooser
 import com.postpole.gharkhata.ui.pro.ProInlineCard
 import com.postpole.gharkhata.ui.pro.ProReason
 import com.postpole.gharkhata.ui.pro.ProSheet
@@ -175,19 +176,8 @@ fun ProviderListScreen(
 
 /** Plain text via the system share sheet; false (after a Toast) when nothing can handle it. */
 private fun shareBillsText(context: Context, text: String): Boolean {
-    val send = Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        putExtra(Intent.EXTRA_TEXT, text)
-    }
-    val chooser = Intent.createChooser(send, context.getString(R.string.household_bill_share_chooser))
-    return try {
-        if (context !is android.app.Activity) chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(chooser)
-        true
-    } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, R.string.bill_share_failed, Toast.LENGTH_SHORT).show()
-        false
-    }
+    val chooser = textShareChooser(text, context.getString(R.string.household_bill_share_chooser))
+    return startShareSafely(context, chooser) != LaunchResult.FAILED
 }
 
 /** The automatic marked-days Pro card and what its buttons do. */

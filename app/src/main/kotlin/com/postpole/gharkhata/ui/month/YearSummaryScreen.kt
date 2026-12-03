@@ -1,8 +1,6 @@
 package com.postpole.gharkhata.ui.month
 
-import android.content.ActivityNotFoundException
 import android.content.Context
-import android.content.Intent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -88,17 +86,7 @@ fun YearSummaryScreen(
 
 /** Plain text via the system share sheet. Needs no permission. */
 private fun shareYearText(context: Context, text: String) {
-    val send = Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        putExtra(Intent.EXTRA_TEXT, text)
-    }
-    val chooser = Intent.createChooser(send, context.getString(R.string.year_share_chooser))
-    try {
-        if (context !is android.app.Activity) chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(chooser)
-    } catch (_: ActivityNotFoundException) {
-        android.widget.Toast.makeText(context, R.string.bill_share_failed, android.widget.Toast.LENGTH_SHORT).show()
-    }
+    startShareSafely(context, textShareChooser(text, context.getString(R.string.year_share_chooser)))
 }
 
 /** Stateless year summary (also used by the screenshot tests). */
