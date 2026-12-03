@@ -384,4 +384,69 @@ class BillCalculatorTest {
     @Test fun noRates_stillBillsZero() {
         assertEquals(0L, compute(provider(BillingMode.PER_UNIT, Schedule.ALL_DAYS), emptyList()).totalPaise)
     }
+
+    // ---- Opening due ----
+
+    private fun opening(ym: Int, paise: Long) = com.postpole.gharkhata.data.MonthAdjustmentEntity(
+        providerId = 1, yearMonth = ym, kind = com.postpole.gharkhata.data.AdjustmentKind.OPENING_DUE,
+        amountPaise = paise, recordedOnEpochDay = 0,
+    )
+
+    // ₹3,000 monthly maid, starts 16 Nov (15 of 30 days = ₹1,500), ₹500 already due: ₹2,000.
+    @Test fun openingDue_addedInFull_onStartMonth() {
+        val p = provider(BillingMode.MONTHLY_FIXED, Schedule.ALL_DAYS, start = day(16))
+        val bill = computeGiven(p, listOf(rate(day(16), 300_000)), listOf(opening(nov, 50_000)))
+        assertEquals(200_000L, bill.totalPaise)
+        assertEquals(200_000L, bill.duePaise)
+        assertEquals(150_000L, bill.lines.single { it.kind == BillLineKind.RATE_SEGMENT }.amountPaise)
+        assertEquals(50_000L, bill.lines.single { it.kind == BillLineKind.OPENING_DUE }.amountPaise)
+        assertEquals(0L, bill.previousBalancePaise)
+        assertTrue(bill.lines.none { it.kind == BillLineKind.PREVIOUS_BALANCE })
+    }
+
+    @Test fun openingDue_carriesIntoNextMonth_whenUnsettled() {
+        val p = provider(BillingMode.MONTHLY_FIXED, Schedule.ALL_DAYS)
+        val dec = computeGiven(p, listOf(rate(longAgo, 300_000)), listOf(opening(nov, 50_000)), ym = 202612)
+        // December is billed only up to today (15 Dec): check the carry and that due = own total + carry.
+        assertEquals(350_000L, dec.previousBalancePaise)
+        assertEquals(dec.totalPaise + 350_000L, dec.duePaise)
+        assertTrue(dec.lines.none { it.kind == BillLineKind.OPENING_DUE })
+    }
+
+    @Test fun openingDue_notAddedAgain_afterFullSettlement() {
+        val p = provider(BillingMode.MONTHLY_FIXED, Schedule.ALL_DAYS)
+        val s = listOf(MonthSettlementEntity(1, nov, 350_000, 350_000, 0))
+        val dec = computeGiven(p, listOf(rate(longAgo, 300_000)), listOf(opening(nov, 50_000)), s, ym = 202612)
+        assertEquals(0L, dec.previousBalancePaise)
+        assertEquals(dec.totalPaise, dec.duePaise)
+        assertTrue(dec.lines.none { it.kind == BillLineKind.OPENING_DUE || it.kind == BillLineKind.PREVIOUS_BALANCE })
+    }
+
+    @Test fun openingDue_shortSettlement_carriesRemainder() {
+        val p = provider(BillingMode.MONTHLY_FIXED, Schedule.ALL_DAYS)
+        val s = listOf(MonthSettlementEntity(1, nov, 350_000, 300_000, 0))
+        val dec = computeGiven(p, listOf(rate(longAgo, 300_000)), listOf(opening(nov, 50_000)), s, ym = 202612)
+        assertEquals(50_000L, dec.previousBalancePaise)
+        assertEquals(dec.totalPaise + 50_000L, dec.duePaise)
+    }
+
+    @Test fun openingDue_plusAlreadyGiven_onSameMonth() {
+        val p = provider(BillingMode.MONTHLY_FIXED, Schedule.ALL_DAYS)
+        val bill = computeGiven(p, listOf(rate(longAgo, 300_000)), listOf(opening(nov, 50_000), given(nov, 20_000)))
+        assertEquals(330_000L, bill.totalPaise)
+        assertEquals(50_000L, bill.lines.single { it.kind == BillLineKind.OPENING_DUE }.amountPaise)
+        assertEquals(-20_000L, bill.lines.single { it.kind == BillLineKind.ALREADY_GIVEN }.amountPaise)
+    }
+
+    // A settled-short month before the start month (earlier settlement) still shows PREVIOUS_BALANCE too.
+    @Test fun openingDue_doesNotReplaceGenuinePrevious() {
+        val p = provider(BillingMode.MONTHLY_FIXED, Schedule.ALL_DAYS, start = day(1))
+        val s = listOf(MonthSettlementEntity(1, 202610, 100_000, 40_000, 0))
+        val bill = computeGiven(p, listOf(rate(longAgo, 300_000)), listOf(opening(nov, 50_000)), s)
+        assertEquals(60_000L, bill.previousBalancePaise)
+        assertEquals(350_000L, bill.totalPaise)
+        assertEquals(410_000L, bill.duePaise)
+        assertEquals(50_000L, bill.lines.single { it.kind == BillLineKind.OPENING_DUE }.amountPaise)
+        assertEquals(60_000L, bill.lines.single { it.kind == BillLineKind.PREVIOUS_BALANCE }.amountPaise)
+    }
 }

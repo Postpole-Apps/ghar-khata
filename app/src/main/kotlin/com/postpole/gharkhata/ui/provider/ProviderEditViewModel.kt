@@ -6,7 +6,10 @@ import androidx.lifecycle.viewModelScope
 import com.postpole.gharkhata.analytics.Analytics
 import com.postpole.gharkhata.analytics.AnalyticsEvents
 import com.postpole.gharkhata.analytics.AnalyticsParams
+import com.postpole.gharkhata.data.BackupRepository
 import com.postpole.gharkhata.data.BillingMode
+import com.postpole.gharkhata.data.AdjustmentKind
+import com.postpole.gharkhata.data.MonthAdjustmentEntity
 import com.postpole.gharkhata.data.ProviderEntity
 import com.postpole.gharkhata.data.ProviderRepository
 import com.postpole.gharkhata.data.ProviderType
@@ -25,6 +28,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.YearMonth
 import javax.inject.Inject
 
 const val NEW_PROVIDER_ID = 0L
@@ -45,9 +49,11 @@ data class ProviderForm(
     val startEpochDay: Long = 0,
     val phone: String = "",
     val note: String = "",
+    /** Rupees already due when the khata started; blank = none. Stored as an OPENING_DUE adjustment. */
+    val openingDue: String = "",
 )
 
-enum class FormError { NAME_REQUIRED, RATE_INVALID, QTY_INVALID, WEEKEND_QTY_INVALID, LEAVES_INVALID }
+enum class FormError { NAME_REQUIRED, RATE_INVALID, QTY_INVALID, WEEKEND_QTY_INVALID, LEAVES_INVALID, OPENING_DUE_INVALID }
 
 sealed interface SaveResult {
     data object Saved : SaveResult
@@ -104,6 +110,11 @@ class ProviderEditViewModel internal constructor(
     private val _loaded = MutableStateFlow(isNew)
     val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
 
+    private val _openingDueLocked = MutableStateFlow(false)
+
+    /** True when the month holding the opening due is already marked paid; the field is then read-only. */
+    val openingDueLocked: StateFlow<Boolean> = _openingDueLocked.asStateFlow()
+
     private var existing: ProviderEntity? = null
     private var originalRatePaise: Long? = null
 
@@ -126,6 +137,9 @@ class ProviderEditViewModel internal constructor(
                     existing = p
                     originalRatePaise = RateHistory.currentRatePaise(repository.observeRates(providerId).first(), today())
                     _archived.value = p.archived
+                    val openingRow = repository.getOpeningDue(providerId)
+                    _openingDueLocked.value =
+                        openingRow != null && repository.getSettlement(providerId, openingRow.yearMonth) != null
                     val loadedForm = ProviderForm(
                         type = p.type,
                         name = p.name,
@@ -139,6 +153,7 @@ class ProviderEditViewModel internal constructor(
                         startEpochDay = p.startEpochDay,
                         phone = p.phone.orEmpty(),
                         note = p.note.orEmpty(),
+                        openingDue = openingRow?.amountPaise?.let(::paiseToInput).orEmpty(),
                     )
                     original.value = loadedForm
                     _form.value = loadedForm
@@ -177,6 +192,41 @@ class ProviderEditViewModel internal constructor(
         }
         val leaves = f.paidLeaves.trim().ifEmpty { "0" }.toIntOrNull()
         if (leaves == null || leaves < 0) add(FormError.LEAVES_INVALID)
+        // Skipped when locked: the stored amount is shown read-only and never rewritten.
+        if (!_openingDueLocked.value && f.openingDue.isNotBlank()) {
+            val due = Money.parse(f.openingDue)
+            if (due == null || due < 0 || due > BackupRepository.MAX_PAISE) add(FormError.OPENING_DUE_INVALID)
+        }
+    }
+
+    private fun yearMonthOf(epochDay: Long): Int =
+        YearMonth.from(LocalDate.ofEpochDay(epochDay)).let { it.year * 100 + it.monthValue }
+
+    /**
+     * Writes, moves or clears the OPENING_DUE row after the provider row is stored. A row whose month is already
+     * settled is left alone (the settlement snapshot already includes it).
+     */
+    private suspend fun saveOpeningDue(providerId: Long, f: ProviderForm) {
+        val row = repository.getOpeningDue(providerId)
+        if (row != null && repository.getSettlement(providerId, row.yearMonth) != null) return
+        val paise = Money.parse(f.openingDue)?.takeIf { it > 0 }
+        if (paise == null) {
+            if (row != null) repository.deleteOpeningDue(providerId, row.yearMonth)
+            return
+        }
+        val ym = yearMonthOf(f.startEpochDay)
+        if (row != null && row.yearMonth != ym) repository.deleteOpeningDue(providerId, row.yearMonth)
+        repository.saveAdjustment(
+            MonthAdjustmentEntity(
+                id = if (row != null && row.yearMonth == ym) row.id else 0,
+                providerId = providerId,
+                yearMonth = ym,
+                kind = AdjustmentKind.OPENING_DUE,
+                amountPaise = paise,
+                note = null,
+                recordedOnEpochDay = today(),
+            ),
+        )
     }
 
     /**
@@ -222,6 +272,7 @@ class ProviderEditViewModel internal constructor(
                 ),
             )
             repository.addRate(RateChangeEntity(providerId = id, effectiveFromEpochDay = f.startEpochDay, amountPaise = paise))
+            saveOpeningDue(id, f)
             analytics.logEvent(AnalyticsEvents.PROVIDER_ADDED, mapOf(AnalyticsParams.PROVIDER_TYPE to f.type.name))
             return SaveResult.Saved
         }
@@ -247,6 +298,7 @@ class ProviderEditViewModel internal constructor(
             repository.addRate(RateChangeEntity(providerId = prev.id, effectiveFromEpochDay = effectiveFrom, amountPaise = paise))
             originalRatePaise = RateHistory.currentRatePaise(repository.observeRates(prev.id).first(), today())
         }
+        saveOpeningDue(prev.id, f)
         return SaveResult.Saved
     }
 

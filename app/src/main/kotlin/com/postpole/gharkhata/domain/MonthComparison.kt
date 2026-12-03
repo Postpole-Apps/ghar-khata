@@ -59,9 +59,9 @@ data class MonthComparison(
             return MonthComparison(last.yearMonth, deltaTotal, deltaQty, deltaAbs, reasons)
         }
 
-        /** The bill's total before any "already given" deduction (that line's amount is negative). */
+        /** The bill's total before any "already given" deduction (negative line) or opening due (one-off). */
         private fun attendanceTotal(b: MonthBill): Long =
-            b.totalPaise - b.lines.filter { it.kind == BillLineKind.ALREADY_GIVEN }.sumOf { it.amountPaise }
+            b.totalPaise - b.lines.filter { it.kind == BillLineKind.ALREADY_GIVEN || it.kind == BillLineKind.OPENING_DUE }.sumOf { it.amountPaise }
 
         private fun qty(b: MonthBill): Double =
             b.lines.filter { it.kind == BillLineKind.RATE_SEGMENT }.sumOf { it.quantity }

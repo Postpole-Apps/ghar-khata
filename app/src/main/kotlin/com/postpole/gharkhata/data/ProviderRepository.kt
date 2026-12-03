@@ -70,6 +70,10 @@ class ProviderRepository @Inject constructor(
     fun observeAdjustments(providerId: Long): Flow<List<MonthAdjustmentEntity>> = adjustments.observeFor(providerId)
     suspend fun getAlreadyGiven(providerId: Long, yyyymm: Int): MonthAdjustmentEntity? =
         adjustments.get(providerId, yyyymm, AdjustmentKind.ALREADY_GIVEN)
+    suspend fun getOpeningDue(providerId: Long): MonthAdjustmentEntity? =
+        adjustments.observeFor(providerId).first().firstOrNull { it.kind == AdjustmentKind.OPENING_DUE }
+    suspend fun deleteOpeningDue(providerId: Long, yyyymm: Int) =
+        adjustments.delete(providerId, yyyymm, AdjustmentKind.OPENING_DUE)
     suspend fun saveAdjustment(a: MonthAdjustmentEntity) { adjustments.upsert(a) }
     suspend fun deleteAlreadyGiven(providerId: Long, yyyymm: Int) =
         adjustments.delete(providerId, yyyymm, AdjustmentKind.ALREADY_GIVEN)

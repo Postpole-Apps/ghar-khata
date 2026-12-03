@@ -43,6 +43,7 @@ class BillCardBuilder(private val strings: StringSource, private val locale: Loc
                     BillCardLine(s(R.string.bill_line_paid_leaves), if (line.amountPaise != 0L) money(line.amountPaise) else qty(line.quantity))
                 BillLineKind.DEDUCTION -> BillCardLine(s(R.string.bill_line_deduction, qty(line.quantity)), money(line.amountPaise))
                 BillLineKind.ALREADY_GIVEN -> BillCardLine(s(R.string.bill_line_already_given), money(line.amountPaise))
+                BillLineKind.OPENING_DUE -> BillCardLine(s(R.string.bill_line_opening_due), money(line.amountPaise))
                 BillLineKind.PREVIOUS_BALANCE -> null
             }
         }

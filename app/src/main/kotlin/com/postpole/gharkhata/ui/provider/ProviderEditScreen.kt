@@ -127,6 +127,7 @@ fun ProviderEditScreen(onBack: () -> Unit, onDeleted: () -> Unit = onBack, viewM
     val errors by viewModel.errors.collectAsStateWithLifecycle()
     val archived by viewModel.archived.collectAsStateWithLifecycle()
     val rateHistory by viewModel.rateHistory.collectAsStateWithLifecycle()
+    val openingDueLocked by viewModel.openingDueLocked.collectAsStateWithLifecycle()
     val dirty by viewModel.isDirty.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
@@ -161,6 +162,7 @@ fun ProviderEditScreen(onBack: () -> Unit, onDeleted: () -> Unit = onBack, viewM
         errors = errors,
         isNew = viewModel.isNew,
         archived = archived,
+        openingDueLocked = openingDueLocked,
         onUpdate = viewModel::update,
         onSelectType = viewModel::selectType,
         onToggleDay = viewModel::toggleDay,
@@ -311,6 +313,7 @@ internal fun ProviderEditContent(
     onRestore: () -> Unit = {},
     rateHistory: List<RateHistoryRow> = emptyList(),
     onRemoveRate: (Long) -> Unit = {},
+    openingDueLocked: Boolean = false,
 ) {
     val gk = MaterialTheme.gharColors
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).statusBarsPadding()) {
@@ -507,6 +510,34 @@ internal fun ProviderEditContent(
             )
 
             DateField(stringResource(R.string.provider_start_date), form.startEpochDay, onPickStart)
+
+            val openingInvalid = FormError.OPENING_DUE_INVALID in errors
+            OutlinedTextField(
+                value = form.openingDue,
+                onValueChange = { v -> onUpdate { it.copy(openingDue = v) } },
+                label = { Text(stringResource(R.string.provider_opening_due)) },
+                prefix = { Text(stringResource(R.string.currency_symbol)) },
+                supportingText = {
+                    Column {
+                        Text(
+                            stringResource(
+                                when {
+                                    openingInvalid -> R.string.provider_opening_due_invalid
+                                    openingDueLocked -> R.string.provider_opening_due_locked_hint
+                                    else -> R.string.provider_opening_due_hint
+                                },
+                            ),
+                        )
+                        Text(stringResource(R.string.already_given_disclaimer))
+                    }
+                },
+                isError = openingInvalid,
+                readOnly = openingDueLocked,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                shape = MaterialTheme.shapes.large,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            )
 
             OutlinedTextField(
                 value = form.phone,

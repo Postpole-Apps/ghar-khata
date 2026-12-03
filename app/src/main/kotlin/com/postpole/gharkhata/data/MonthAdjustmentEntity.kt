@@ -5,8 +5,11 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
-/** What a [MonthAdjustmentEntity] row means. Only [ALREADY_GIVEN] is written today; keep it extensible. */
-enum class AdjustmentKind { ALREADY_GIVEN }
+/**
+ * What a [MonthAdjustmentEntity] row means. [ALREADY_GIVEN] deducts from a month's bill; [OPENING_DUE] adds an amount
+ * already owed when the khata started, on the month of the provider's start date. Keep it extensible.
+ */
+enum class AdjustmentKind { ALREADY_GIVEN, OPENING_DUE }
 
 /** A personal record of an amount adjusting one month's bill. At most one row per provider, month and kind. */
 @Entity(

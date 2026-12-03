@@ -600,6 +600,96 @@ class ProviderEditViewModelTest {
         assertTrue(vm().rateHistory.value.isEmpty())
     }
 
+    // ---- Opening due ----
+
+    private fun ym(day: Long) = java.time.YearMonth.from(java.time.LocalDate.ofEpochDay(day)).let { it.year * 100 + it.monthValue }
+    private fun openingRows() =
+        db.adjustments.all.value.filter { it.kind == com.postpole.gharkhata.data.AdjustmentKind.OPENING_DUE }
+
+    @Test
+    fun save_writesOpeningDueOnStartMonth() = runTest {
+        val v = vm(pro = FakeProStatus(true))
+        v.fill("A")
+        v.update { it.copy(openingDue = "150.50") }
+        assertEquals(SaveResult.Saved, v.save())
+        val row = openingRows().single()
+        assertEquals(15_050L, row.amountPaise)
+        assertEquals(ym(START), row.yearMonth)
+        assertEquals(null, row.note)
+        assertTrue(analytics.events.none { it.contains("opening") })
+    }
+
+    @Test
+    fun save_blankOpeningDue_writesNothing_andInvalidIsRejected() = runTest {
+        val v = vm(pro = FakeProStatus(true))
+        v.fill("A")
+        v.update { it.copy(openingDue = "0") }
+        assertEquals(SaveResult.Saved, v.save())
+        assertTrue(openingRows().isEmpty())
+        val bad = vm(pro = FakeProStatus(true))
+        bad.fill("B")
+        bad.update { it.copy(openingDue = "-5") }
+        assertEquals(SaveResult.Invalid(setOf(FormError.OPENING_DUE_INVALID)), bad.save())
+    }
+
+    @Test
+    fun save_blank_deletesUnlockedOpeningDue() = runTest {
+        val v = vm(pro = FakeProStatus(true))
+        v.fill("A")
+        v.update { it.copy(openingDue = "500") }
+        v.save()
+        val id = idOf("A")
+        val edit = vmToday(id, START)
+        assertEquals("500", edit.form.value.openingDue)
+        assertFalse(edit.openingDueLocked.value)
+        edit.update { it.copy(openingDue = "") }
+        assertEquals(SaveResult.Saved, edit.save())
+        assertTrue(openingRows().isEmpty())
+    }
+
+    @Test
+    fun save_movesUnlockedOpeningDue_withStartDate() = runTest {
+        val v = vm(pro = FakeProStatus(true))
+        v.fill("A")
+        v.update { it.copy(openingDue = "500") }
+        v.save()
+        val edit = vmToday(idOf("A"), START)
+        val newStart = START + 40
+        edit.update { it.copy(startEpochDay = newStart) }
+        edit.save()
+        assertEquals(ym(newStart), openingRows().single().yearMonth)
+    }
+
+    @Test
+    fun save_doesNotChangeLockedOpeningDue() = runTest {
+        val v = vm(pro = FakeProStatus(true))
+        v.fill("A")
+        v.update { it.copy(openingDue = "500") }
+        v.save()
+        val id = idOf("A")
+        db.settlements.upsert(com.postpole.gharkhata.data.MonthSettlementEntity(id, ym(START), 50_000, 50_000, START))
+        val edit = vmToday(id, START)
+        assertTrue(edit.openingDueLocked.value)
+        assertEquals("500", edit.form.value.openingDue)
+        edit.update { it.copy(openingDue = "900", startEpochDay = START + 40) }
+        assertEquals(SaveResult.Saved, edit.save())
+        val row = openingRows().single()
+        assertEquals(50_000L, row.amountPaise)
+        assertEquals(ym(START), row.yearMonth)
+    }
+
+    @Test
+    fun isDirty_tracksOpeningDue() = runTest {
+        val v = vm(pro = FakeProStatus(true))
+        v.fill("A")
+        v.update { it.copy(openingDue = "500") }
+        v.save()
+        val edit = vmToday(idOf("A"), START)
+        assertFalse(edit.isDirty.value)
+        edit.update { it.copy(openingDue = "600") }
+        assertTrue(edit.isDirty.value)
+    }
+
     private companion object {
         const val START = 20_400L
     }

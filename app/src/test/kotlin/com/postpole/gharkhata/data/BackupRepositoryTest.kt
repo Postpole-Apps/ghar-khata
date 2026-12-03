@@ -7,6 +7,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -55,13 +56,15 @@ class BackupRepositoryTest {
         db.dayMarkDao().upsert(DayMarkEntity(id, 20_002, DayStatus.ABSENT, updatedAt = 9))
         db.monthSettlementDao().upsert(MonthSettlementEntity(id, 202611, 18000, 18000, 20_030, "paid"))
         db.monthAdjustmentDao().upsert(MonthAdjustmentEntity(providerId = id, yearMonth = 202611, kind = AdjustmentKind.ALREADY_GIVEN, amountPaise = 5000, note = "cash", recordedOnEpochDay = 20_020))
+        db.monthAdjustmentDao().upsert(MonthAdjustmentEntity(providerId = id, yearMonth = 202610, kind = AdjustmentKind.OPENING_DUE, amountPaise = 15050, note = null, recordedOnEpochDay = 20_010))
         val providers = db.providerDao().getAll()
         val rates = db.rateChangeDao().getAll()
         val marks = db.dayMarkDao().getAll()
         val settlements = db.monthSettlementDao().getAll()
         val adjustments = db.monthAdjustmentDao().getAll()
-        assertEquals(1, adjustments.size)
+        assertEquals(2, adjustments.size)
         val json = export()
+        assertTrue(json.contains("\"OPENING_DUE\""))
 
         db.providerDao().deleteAll()
         db.providerDao().upsert(provider("other data that must be replaced"))
@@ -87,7 +90,7 @@ class BackupRepositoryTest {
     fun export_isVersionedAndNamed() {
         val json = export()
         assertEquals(true, json.contains("\"format\": \"postpole-backup\""))
-        assertEquals(true, json.contains("\"version\": 5"))
+        assertEquals(true, json.contains("\"version\": 6"))
     }
 
     @Test
@@ -254,7 +257,20 @@ class BackupRepositoryTest {
         assertRejected("""{"version":4,"providers":[]}""", BackupRejectReason.NOT_BACKUP)
     }
 
-    @Test fun newerVersion_reasonNewer() = assertRejected(file(version = 6), BackupRejectReason.NEWER_VERSION)
+    @Test fun newerVersion_reasonNewer() = assertRejected(file(version = 7), BackupRejectReason.NEWER_VERSION)
+
+    @Test fun v6_openingDueKind_imports() {
+        assertAccepted(file(version = 6, adjustment = adjJson().replace("ALREADY_GIVEN", "OPENING_DUE")))
+        assertEquals(AdjustmentKind.OPENING_DUE, runBlocking { db.monthAdjustmentDao().getAll() }.single().kind)
+    }
+
+    @Test fun v5_fileStillImports_withoutOpeningDue() {
+        assertAccepted(file(version = 5))
+        assertEquals(AdjustmentKind.ALREADY_GIVEN, runBlocking { db.monthAdjustmentDao().getAll() }.single().kind)
+    }
+
+    @Test fun v6_unknownAdjustmentKind_isInvalidData() =
+        assertRejected(file(version = 6, adjustment = adjJson().replace("ALREADY_GIVEN", "SOMETHING_NEW")))
 
     @Test fun olderThanMinimum_reasonInvalid() = assertRejected(file(version = 1))
 

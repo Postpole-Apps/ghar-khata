@@ -537,6 +537,13 @@
     <string name="billtext_already_given">पहले दी गई राशि: %1$s</string>
     <string name="bill_line_already_given">पहले दी गई राशि</string>
     <!-- NEEDS NATIVE REVIEW -->
+    <string name="provider_opening_due">शुरू करते समय पहले से देय</string>
+    <string name="provider_opening_due_hint">जब आपने यह खाता शुरू किया तब इस व्यक्ति के लिए पहले से कितना देना था। यह पहली महीने के बिल में जुड़ जाएगा।</string>
+    <string name="provider_opening_due_invalid">कोई सही राशि लिखें, या इसे खाली छोड़ दें।</string>
+    <string name="provider_opening_due_locked_hint">इस महीने का भुगतान पहले ही दर्ज है, इसलिए यह राशि अब नहीं बदल सकती। यह बिल में पहले से शामिल है।</string>
+    <string name="bill_line_opening_due">इस खाते से पहले का देय</string>
+    <string name="billtext_opening_due">इस खाते से पहले का देय: %1$s</string>
+    <!-- NEEDS NATIVE REVIEW -->
     <string name="bill_compare_title">पिछले महीने से तुलना</string>
     <string name="bill_compare_more">%2$s से %1$s अधिक</string>
     <string name="bill_compare_less">%2$s से %1$s कम</string>
