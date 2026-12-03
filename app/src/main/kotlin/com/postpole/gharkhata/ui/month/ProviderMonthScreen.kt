@@ -149,6 +149,7 @@ fun ProviderMonthScreen(
                 onSave = { status, qty, note -> viewModel.saveDay(day, status, qty, note); editDay = null },
                 onReset = { viewModel.resetDay(day); editDay = null },
                 onDismiss = { editDay = null },
+                settled = state.settlement != null,
             )
         }
     }

@@ -28,6 +28,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.ui.graphics.Color
@@ -90,13 +91,14 @@ fun DayMarkSheet(
     onSave: (status: DayStatus, qty: Double?, note: String?) -> Unit,
     onReset: () -> Unit,
     onDismiss: () -> Unit,
+    settled: Boolean = false,
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         shape = GharShapesExtra.SheetTop,
         containerColor = MaterialTheme.colorScheme.surface,
     ) {
-        DayMarkSheetContent(provider, epochDay, mark, onSave, onReset)
+        DayMarkSheetContent(provider, epochDay, mark, onSave, onReset, settled)
     }
 }
 
@@ -108,6 +110,7 @@ internal fun DayMarkSheetContent(
     mark: DayMarkEntity?,
     onSave: (status: DayStatus, qty: Double?, note: String?) -> Unit,
     onReset: () -> Unit,
+    settled: Boolean = false,
 ) {
     val gk = MaterialTheme.gharColors
     val cs = MaterialTheme.colorScheme
@@ -137,6 +140,17 @@ internal fun DayMarkSheetContent(
                         color = cs.onSurfaceVariant,
                     )
                     Text(provider.name, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+
+            if (settled) {
+                Surface(color = gk.saffronContainer, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        stringResource(R.string.daysheet_settled_warning),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = gk.onSaffronContainer,
+                        modifier = Modifier.padding(12.dp),
+                    )
                 }
             }
 

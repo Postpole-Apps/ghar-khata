@@ -8,6 +8,7 @@ import com.postpole.gharkhata.analytics.AnalyticsParams
 import com.postpole.gharkhata.data.BillingMode
 import com.postpole.gharkhata.data.DayMarkEntity
 import com.postpole.gharkhata.data.DayStatus
+import com.postpole.gharkhata.data.MonthSettlementEntity
 import com.postpole.gharkhata.data.ProviderEntity
 import com.postpole.gharkhata.data.ProviderRepository
 import com.postpole.gharkhata.data.SettingsRepository
@@ -89,6 +90,8 @@ data class TodayState(
     val prevBills: PrevBillsCue? = null,
     /** Quiet "save a copy" card at the top of the sheet (see [BackupNudge]). */
     val showBackupNudge: Boolean = false,
+    /** Visible [rows] whose provider has a settlement (marked paid) for the month of [epochDay]. */
+    val settledCount: Int = 0,
 ) {
     val noProviders: Boolean get() = activeCount == 0
     val canAddProvider: Boolean get() = canAddActiveProvider(activeCount, isPro)
@@ -133,9 +136,12 @@ class TodayViewModel internal constructor(
             observePrevBills(),
             observeBackupTimes(),
             repository.observeAllInactivePeriods(),
-        ) { prevBills, backup, periods -> Triple(prevBills, backup, periods) },
+            repository.observeAllSettlements(),
+        ) { prevBills, backup, periods, settlements -> Extras(prevBills, backup, periods, settlements) },
     ) { day, providers, marks, isPro, extras ->
-        val (prevBills, backup, allPeriods) = extras
+        val (prevBills, backup, allPeriods, allSettlements) = extras
+        val dayMonth = yearMonthOf(day)
+        val settledIds = allSettlements.filter { it.yearMonth == dayMonth }.map { it.providerId }.toSet()
         val periodsByProvider = allPeriods.groupBy { it.providerId }
         val byProvider = marks.associateBy { it.providerId }
         // A day in an archive gap is not billed or counted, so the provider is not listed (even with a mark).
@@ -158,6 +164,7 @@ class TodayViewModel internal constructor(
             activeProviders = providers,
             isPro = isPro,
             prevBills = prevBills,
+            settledCount = rows.count { it.provider.id in settledIds },
             // Hidden until the stored timestamps have loaded, so the card never flashes for a recent backup.
             showBackupNudge = backup != null && BackupNudge.shouldShow(
                 nowMillis = System.currentTimeMillis(),
@@ -168,6 +175,13 @@ class TodayViewModel internal constructor(
             ),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayState(todayEpochDay, todayEpochDay))
+
+    private data class Extras(
+        val prevBills: PrevBillsCue?,
+        val backup: Pair<Long?, Long?>?,
+        val periods: List<ProviderInactivePeriodEntity>,
+        val settlements: List<MonthSettlementEntity>,
+    )
 
     /** (last backup, last dismiss); null until DataStore has answered. */
     private fun observeBackupTimes(): Flow<Pair<Long?, Long?>?> =
