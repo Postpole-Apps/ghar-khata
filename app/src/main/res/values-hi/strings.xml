@@ -298,6 +298,10 @@
     <string name="bill_copy_cd">बिल टेक्स्ट कॉपी करें</string>
     <string name="bill_copy_clip_label">घर खाता बिल</string>
     <string name="bill_copied">बिल कॉपी हो गया।</string>
+    <!-- NEEDS NATIVE REVIEW -->
+    <string name="bill_copy_due_cd">देय राशि कॉपी करें</string>
+    <string name="bill_copy_due_clip_label">देय राशि</string>
+    <string name="bill_due_copied">देय राशि कॉपी हो गई।</string>
     <string name="bill_share_chooser">बिल शेयर करें</string>
     <string name="bill_share_failed">शेयर विकल्प नहीं खुल पाया।</string>
     <string name="bill_nothing_yet">इस महीने का बिल बनाने के लिए अभी कुछ नहीं है।</string>
