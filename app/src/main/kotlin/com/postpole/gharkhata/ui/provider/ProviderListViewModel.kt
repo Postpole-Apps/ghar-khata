@@ -11,9 +11,11 @@ import com.postpole.gharkhata.data.DayStatus
 import com.postpole.gharkhata.data.MonthAdjustmentEntity
 import com.postpole.gharkhata.data.MonthSettlementEntity
 import com.postpole.gharkhata.data.ProviderEntity
+import com.postpole.gharkhata.data.ProviderInactivePeriodEntity
 import com.postpole.gharkhata.data.ProviderRepository
 import com.postpole.gharkhata.data.ProviderWithRates
 import com.postpole.gharkhata.domain.BillCalculator
+import com.postpole.gharkhata.domain.InactivePeriods
 import com.postpole.gharkhata.domain.PreviousMonthBills
 import com.postpole.gharkhata.domain.Schedule
 import com.postpole.gharkhata.ui.month.HouseholdBillCardBuilder
@@ -75,12 +77,21 @@ const val STRIP_DAYS = 30
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class ProviderListViewModel @Inject constructor(
+class ProviderListViewModel internal constructor(
     private val repository: ProviderRepository,
     private val proStatus: ProStatus,
     private val prompts: ProPrompts = NoProPrompts,
     private val analytics: Analytics = NoOpAnalytics,
+    private val today: () -> Long = { LocalDate.now().toEpochDay() },
 ) : ViewModel() {
+
+    @Inject
+    constructor(
+        repository: ProviderRepository,
+        proStatus: ProStatus,
+        prompts: ProPrompts,
+        analytics: Analytics,
+    ) : this(repository, proStatus, prompts, analytics, { LocalDate.now().toEpochDay() })
 
     /**
      * Persists [idsInOrder] (active providers, top to bottom) as sortOrder 0..n-1. Does nothing, and logs
@@ -103,7 +114,7 @@ class ProviderListViewModel @Inject constructor(
             analytics.logEvent(AnalyticsEvents.PROVIDER_LIMIT_REACHED)
             return RestoreResult.LIMIT_REACHED
         }
-        repository.restoreProvider(id)
+        repository.restoreProvider(id, today())
         analytics.logEvent(AnalyticsEvents.PROVIDER_RESTORED, mapOf(AnalyticsParams.PROVIDER_TYPE to p.type.name))
         return RestoreResult.RESTORED
     }
@@ -123,7 +134,10 @@ class ProviderListViewModel @Inject constructor(
                             repository.observeMarks(pr.provider.id, from, today),
                             repository.observeSettlements(pr.provider.id),
                             repository.observeAdjustments(pr.provider.id),
-                        ) { marks, settlements, adjustments -> row(pr, marks, settlements, adjustments, yearMonth, today) }
+                            repository.observeInactivePeriods(pr.provider.id),
+                        ) { marks, settlements, adjustments, periods ->
+                            row(pr, marks, settlements, adjustments, periods, yearMonth, today)
+                        }
                     },
                 ) { it.toList() }
             }
@@ -135,10 +149,11 @@ class ProviderListViewModel @Inject constructor(
         marks: List<DayMarkEntity>,
         settlements: List<MonthSettlementEntity>,
         adjustments: List<MonthAdjustmentEntity>,
+        periods: List<ProviderInactivePeriodEntity>,
         yearMonth: Int,
         today: Long,
     ): ProviderRow {
-        val bill = BillCalculator.compute(pr.provider, pr.rates, marks, yearMonth, today, settlements, adjustments)
+        val bill = BillCalculator.compute(pr.provider, pr.rates, marks, yearMonth, today, settlements, adjustments, periods)
         val rate = pr.rates.filter { it.effectiveFromEpochDay <= today }.maxByOrNull { it.effectiveFromEpochDay }?.amountPaise
         val current = settlements.firstOrNull { it.yearMonth == yearMonth }
         val netDue = bill.totalPaise + bill.previousBalancePaise - (current?.paidPaise ?: 0L)
@@ -146,7 +161,7 @@ class ProviderListViewModel @Inject constructor(
             provider = pr.provider,
             monthTotalPaise = bill.totalPaise,
             ratePaise = rate,
-            strip = strip(pr.provider, marks, today),
+            strip = strip(pr.provider, marks, today, periods),
             previousBalancePaise = bill.previousBalancePaise,
             netDuePaise = netDue,
             isCurrentMonthSettled = current != null && netDue == 0L,
@@ -154,7 +169,7 @@ class ProviderListViewModel @Inject constructor(
     }
 
     val state: StateFlow<ProviderListState> = combine(
-        activeRows(LocalDate.now().toEpochDay()),
+        activeRows(today()),
         repository.observeAll().map { all -> all.filter { it.archived } },
         proStatus.isPro,
     ) { active, archived, isPro -> ProviderListState(active, archived, isPro, loaded = true) }
@@ -172,14 +187,15 @@ class ProviderListViewModel @Inject constructor(
         builder.build(yearMonth, householdItems(yearMonth))
 
     private suspend fun householdItems(yearMonth: Int): List<HouseholdBillItem> {
-        val today = LocalDate.now().toEpochDay()
+        val today = today()
         return repository.observeActiveWithRates().first().map { pr ->
             val marks = repository.observeMarks(pr.provider.id, Long.MIN_VALUE, Long.MAX_VALUE).first()
             val settlements = repository.observeSettlements(pr.provider.id).first()
             val adjustments = repository.observeAdjustments(pr.provider.id).first()
+            val periods = repository.getInactivePeriods(pr.provider.id)
             HouseholdBillItem(
                 pr.provider,
-                BillCalculator.compute(pr.provider, pr.rates, marks, yearMonth, today, settlements, adjustments),
+                BillCalculator.compute(pr.provider, pr.rates, marks, yearMonth, today, settlements, adjustments, periods),
                 settlements.firstOrNull { it.yearMonth == yearMonth },
             )
         }
@@ -255,10 +271,15 @@ class ProviderListViewModel @Inject constructor(
         fun previousYearMonth(today: LocalDate): Int =
             YearMonth.from(today).minusMonths(1).let { it.year * 100 + it.monthValue }
 
-        internal fun strip(provider: ProviderEntity, marks: List<DayMarkEntity>, today: Long): List<StripDay> {
+        internal fun strip(
+            provider: ProviderEntity,
+            marks: List<DayMarkEntity>,
+            today: Long,
+            periods: List<ProviderInactivePeriodEntity> = emptyList(),
+        ): List<StripDay> {
             val byDay = marks.associateBy { it.epochDay }
             return (today - (STRIP_DAYS - 1)..today).map { d ->
-                if (d < provider.startEpochDay) {
+                if (d < provider.startEpochDay || InactivePeriods.covers(d, periods)) {
                     StripDay.NONE
                 } else {
                     when (byDay[d]?.status) {

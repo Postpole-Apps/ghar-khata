@@ -58,6 +58,7 @@ class ReminderWorker @AssistedInject constructor(
                     providers.observeMarks(pr.provider.id, pr.provider.startEpochDay, today).first(),
                     providers.observeSettlements(pr.provider.id).first(),
                     providers.observeAdjustments(pr.provider.id).first(),
+                    providers.getInactivePeriods(pr.provider.id),
                 )
             },
         )

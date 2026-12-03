@@ -13,6 +13,7 @@ class ProviderRepository @Inject constructor(
     private val marks: DayMarkDao,
     private val settlements: MonthSettlementDao,
     private val adjustments: MonthAdjustmentDao,
+    private val periods: ProviderInactivePeriodDao,
 ) {
     fun observeActive(): Flow<List<ProviderEntity>> = providers.observeActive()
     fun observeAll(): Flow<List<ProviderEntity>> = providers.observeAll()
@@ -20,8 +21,11 @@ class ProviderRepository @Inject constructor(
     fun countActive(): Flow<Int> = providers.countActive()
     suspend fun getProvider(id: Long): ProviderEntity? = providers.getById(id)
     suspend fun saveProvider(provider: ProviderEntity): Long = providers.upsert(provider)
-    suspend fun setArchived(id: Long, archived: Boolean) = providers.setArchived(id, archived)
-    suspend fun restoreProvider(id: Long) = providers.restore(id)
+    suspend fun archiveProvider(id: Long, onEpochDay: Long) = providers.archive(id, onEpochDay)
+    suspend fun restoreProvider(id: Long, onEpochDay: Long) = providers.restore(id, onEpochDay)
+    fun observeAllInactivePeriods(): Flow<List<ProviderInactivePeriodEntity>> = periods.observeAll()
+    fun observeInactivePeriods(providerId: Long): Flow<List<ProviderInactivePeriodEntity>> = periods.observeFor(providerId)
+    suspend fun getInactivePeriods(providerId: Long): List<ProviderInactivePeriodEntity> = periods.getFor(providerId)
     suspend fun reorder(idsInOrder: List<Long>) = providers.reorder(idsInOrder)
     suspend fun nextSortOrder(): Int = providers.maxSortOrder() + 1
     suspend fun deleteProvider(provider: ProviderEntity) = providers.delete(provider)

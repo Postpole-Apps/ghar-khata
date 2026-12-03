@@ -148,7 +148,7 @@
     <string name="rate_change_old_new">From %1$s to %2$s</string>
     <string name="provider_archive">Archive</string>
     <string name="provider_archive_title">Archive this provider?</string>
-    <string name="provider_archive_message">%1$s moves to Archived and frees a slot. Old months and balances are kept.</string>
+    <string name="provider_archive_message">%1$s moves to Archived and frees a slot. Days after today are not billed. Old months and balances are kept.</string>
     <string name="provider_restore">Restore</string>
     <string name="provider_restore_cd">Restore %1$s to active providers</string>
     <string name="provider_restored_toast">%1$s is active again.</string>
@@ -253,6 +253,8 @@
     <string name="month_cell_before_start">Before billing started</string>
     <string name="month_cell_future">Upcoming day</string>
     <string name="month_cell_not_scheduled">Not scheduled</string>
+    <string name="month_cell_inactive">Not billed — archived</string>
+    <string name="month_unbilled_hint">Not billed: %1$s</string>
     <string name="month_cell_edit">Edit this day</string>
     <string name="month_not_found">This provider no longer exists.</string>
 

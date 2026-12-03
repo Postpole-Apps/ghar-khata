@@ -96,6 +96,67 @@ class MigrationTest {
         db.close()
     }
 
+    private fun insertV4Provider(db: androidx.sqlite.db.SupportSQLiteDatabase, id: Int, archived: Int, archivedOn: String) {
+        db.execSQL(
+            "INSERT INTO providers (id, name, type, billingMode, unitLabel, defaultQty, weekendQty, scheduleMask, " +
+                "paidLeavesPerMonth, startEpochDay, archived, archivedOnEpochDay, phone, note, sortOrder, createdAt) " +
+                "VALUES ($id, 'P$id', 'MILK', 'PER_UNIT', 'L', 1.0, NULL, 127, 0, 19000, $archived, $archivedOn, NULL, NULL, 0, 5)",
+        )
+    }
+
+    @Test
+    fun migrate4To5_backfillsOpenPeriodForArchivedProvider_keepsRows() {
+        helper.createDatabase(DB, 4).apply {
+            insertV4Provider(this, 1, 1, "20000")
+            insertV4Provider(this, 2, 0, "NULL")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(DB, 5, true, MIGRATION_4_5)
+
+        db.query("SELECT providerId, archivedOnEpochDay, restoredOnEpochDay FROM provider_inactive_periods").use { c ->
+            assertEquals(1, c.count)
+            assertTrue(c.moveToFirst())
+            assertEquals(1, c.getInt(0))
+            assertEquals(20000L, c.getLong(1))
+            assertTrue(c.isNull(2))
+        }
+        db.query("SELECT id, archived, archivedOnEpochDay FROM providers ORDER BY id").use { c ->
+            assertEquals(2, c.count)
+            c.moveToFirst()
+            assertEquals(1, c.getInt(1))
+            assertEquals(20000L, c.getLong(2))
+            c.moveToNext()
+            assertEquals(0, c.getInt(1))
+            assertTrue(c.isNull(2))
+        }
+        db.close()
+    }
+
+    @Test
+    fun migrate4To5_archivedWithoutDate_setsUpgradeDayAndInsertsPeriod() {
+        helper.createDatabase(DB, 4).apply {
+            insertV4Provider(this, 1, 1, "NULL")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(DB, 5, true, MIGRATION_4_5)
+
+        var column = 0L
+        db.query("SELECT archivedOnEpochDay FROM providers WHERE id = 1").use { c ->
+            assertTrue(c.moveToFirst())
+            assertTrue(!c.isNull(0))
+            column = c.getLong(0)
+        }
+        db.query("SELECT archivedOnEpochDay, restoredOnEpochDay FROM provider_inactive_periods WHERE providerId = 1").use { c ->
+            assertEquals(1, c.count)
+            assertTrue(c.moveToFirst())
+            assertEquals(column, c.getLong(0))
+            assertTrue(c.isNull(1))
+        }
+        db.close()
+    }
+
     private companion object {
         const val DB = "migration-test"
     }

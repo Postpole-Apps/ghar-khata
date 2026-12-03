@@ -11,8 +11,9 @@ import androidx.room.TypeConverters
         DayMarkEntity::class,
         MonthSettlementEntity::class,
         MonthAdjustmentEntity::class,
+        ProviderInactivePeriodEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -22,6 +23,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun dayMarkDao(): DayMarkDao
     abstract fun monthSettlementDao(): MonthSettlementDao
     abstract fun monthAdjustmentDao(): MonthAdjustmentDao
+    abstract fun providerInactivePeriodDao(): ProviderInactivePeriodDao
 }
 
 /** v1 -> v2: remember the day a provider was archived (shown on the Providers list). */
@@ -50,6 +52,34 @@ val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
         db.execSQL(
             "CREATE UNIQUE INDEX IF NOT EXISTS `index_month_adjustments_providerId_yearMonth_kind` " +
                 "ON `month_adjustments` (`providerId`, `yearMonth`, `kind`)",
+        )
+    }
+}
+
+/**
+ * v4 -> v5: period history of archived spells, so an archived provider stops billing. A provider archived
+ * without a recorded date gets the upgrade day (days before the upgrade stay billed). One open period per
+ * currently archived provider.
+ */
+val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
+    override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `provider_inactive_periods` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`providerId` INTEGER NOT NULL, `archivedOnEpochDay` INTEGER NOT NULL, `restoredOnEpochDay` INTEGER, " +
+                "FOREIGN KEY(`providerId`) REFERENCES `providers`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_provider_inactive_periods_providerId` ON `provider_inactive_periods` (`providerId`)")
+        db.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_provider_inactive_periods_providerId_archivedOnEpochDay` " +
+                "ON `provider_inactive_periods` (`providerId`, `archivedOnEpochDay`)",
+        )
+        db.execSQL(
+            "UPDATE providers SET archivedOnEpochDay = CAST(strftime('%s', 'now', 'localtime') / 86400 AS INTEGER) " +
+                "WHERE archived = 1 AND archivedOnEpochDay IS NULL",
+        )
+        db.execSQL(
+            "INSERT INTO provider_inactive_periods (providerId, archivedOnEpochDay, restoredOnEpochDay) " +
+                "SELECT id, archivedOnEpochDay, NULL FROM providers WHERE archived = 1 AND archivedOnEpochDay IS NOT NULL",
         )
     }
 }

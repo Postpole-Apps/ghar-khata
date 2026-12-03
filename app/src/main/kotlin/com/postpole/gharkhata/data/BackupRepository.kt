@@ -33,17 +33,20 @@ internal data class BackupData(
     val dayMarks: List<DayMarkEntity>,
     val settlements: List<MonthSettlementEntity>,
     val adjustments: List<MonthAdjustmentEntity> = emptyList(),
+    val inactivePeriods: List<ProviderInactivePeriodEntity> = emptyList(),
 ) {
-    val rowCount: Int get() = providers.size + rateChanges.size + dayMarks.size + settlements.size + adjustments.size
+    val rowCount: Int
+        get() = providers.size + rateChanges.size + dayMarks.size + settlements.size + adjustments.size + inactivePeriods.size
 }
 
 /**
  * Versioned JSON backup of all Room data. Works on plain streams; the UI supplies them from the
  * Storage Access Framework, so no storage permission is needed.
  *
- * Format v4 (v2 and v3 are still read; `month_adjustments` is absent before v4 and reads as empty):
+ * Format v5 (v2 to v4 are still read; `month_adjustments` is absent before v4 and `inactive_periods` before v5; an
+ * older file gets one open period per archived provider that has a date):
  * `{"format":"postpole-backup","version":2,"exportedAt":<ms>,"providers":[…],
- * "rate_changes":[…],"day_marks":[…],"month_settlements":[…],"month_adjustments":[…]}`; each row object uses the entity's
+ * "rate_changes":[…],"day_marks":[…],"month_settlements":[…],"month_adjustments":[…],"inactive_periods":[…]}`; each row object uses the entity's
  * field names, enums as their names. Add new tables as new top-level arrays and bump
  * [FORMAT_VERSION]; keep reading older versions once the app is released.
  */
@@ -60,6 +63,7 @@ class BackupRepository @Inject constructor(
                 dayMarks = db.dayMarkDao().getAll(),
                 settlements = db.monthSettlementDao().getAll(),
                 adjustments = db.monthAdjustmentDao().getAll(),
+                inactivePeriods = db.providerInactivePeriodDao().getAll(),
             )
         }
         out.write(encode(data, now))
@@ -76,6 +80,7 @@ class BackupRepository @Inject constructor(
         .put("day_marks", JSONArray().apply { data.dayMarks.forEach { put(it.toJson()) } })
         .put("month_settlements", JSONArray().apply { data.settlements.forEach { put(it.toJson()) } })
         .put("month_adjustments", JSONArray().apply { data.adjustments.forEach { put(it.toJson()) } })
+        .put("inactive_periods", JSONArray().apply { data.inactivePeriods.forEach { put(it.toJson()) } })
         .toString(2).toByteArray(Charsets.UTF_8)
 
     /**
@@ -103,6 +108,7 @@ class BackupRepository @Inject constructor(
                 dayMarks = db.dayMarkDao().getAll(),
                 settlements = db.monthSettlementDao().getAll(),
                 adjustments = db.monthAdjustmentDao().getAll(),
+                inactivePeriods = db.providerInactivePeriodDao().getAll(),
             )
             // Deleting providers cascades to rates, marks and settlements.
             db.providerDao().deleteAll()
@@ -111,6 +117,7 @@ class BackupRepository @Inject constructor(
             db.dayMarkDao().insertAll(data.dayMarks)
             db.monthSettlementDao().insertAll(data.settlements)
             db.monthAdjustmentDao().insertAll(data.adjustments)
+            db.providerInactivePeriodDao().insertAll(data.inactivePeriods)
             current.takeIf { it.providers.isNotEmpty() }
         }
         return ImportOutcome(data.providers.size, previous?.let { encode(it, now) })
@@ -128,10 +135,12 @@ class BackupRepository @Inject constructor(
                 dayMarks = db.dayMarkDao().getAll(),
                 settlements = db.monthSettlementDao().getAll(),
                 adjustments = db.monthAdjustmentDao().getAll(),
+                inactivePeriods = db.providerInactivePeriodDao().getAll(),
             )
         }
         val csv = com.postpole.gharkhata.domain.AttendanceCsv.build(
             data.providers, data.rateChanges, data.dayMarks, data.settlements, today, data.adjustments,
+            data.inactivePeriods,
         )
         out.write(csv.toByteArray(Charsets.UTF_8))
         out.flush()
@@ -211,6 +220,43 @@ class BackupRepository @Inject constructor(
         return this
     }
 
+    private fun ProviderInactivePeriodEntity.validated(): ProviderInactivePeriodEntity {
+        if (id < 1) invalid("Period id must be positive")
+        checkDay(archivedOnEpochDay, "Archived date")
+        restoredOnEpochDay?.let {
+            checkDay(it, "Restored date")
+            if (it < archivedOnEpochDay) invalid("Restored before archived")
+        }
+        return this
+    }
+
+    private fun validatePeriods(periods: List<ProviderInactivePeriodEntity>, providerIds: Set<Long>) {
+        val ids = HashSet<Long>()
+        periods.forEach {
+            if (!ids.add(it.id)) invalid("Duplicate period id ${it.id}")
+            if (it.providerId !in providerIds) invalid("Period for unknown provider ${it.providerId}")
+        }
+        periods.groupBy { it.providerId }.values.forEach { own ->
+            if (own.count { it.restoredOnEpochDay == null } > 1) invalid("More than one open period")
+            val sorted = own.sortedBy { it.archivedOnEpochDay }
+            sorted.forEachIndexed { i, p ->
+                val next = sorted.getOrNull(i + 1) ?: return@forEachIndexed
+                val restored = p.restoredOnEpochDay ?: invalid("Overlapping periods")
+                if (restored > next.archivedOnEpochDay) invalid("Overlapping periods")
+                if (restored == next.archivedOnEpochDay && p.archivedOnEpochDay == next.archivedOnEpochDay) {
+                    invalid("Duplicate period")
+                }
+            }
+        }
+    }
+
+    /** Files from before v5: one open period per archived provider with a date, so billing stays stopped. */
+    private fun backfillPeriods(providers: List<ProviderEntity>): List<ProviderInactivePeriodEntity> =
+        providers.filter { it.archived && it.archivedOnEpochDay != null }
+            .mapIndexed { i, p ->
+                ProviderInactivePeriodEntity(id = i + 1L, providerId = p.id, archivedOnEpochDay = p.archivedOnEpochDay!!)
+            }
+
     internal fun parse(text: String): BackupData {
         try {
             val root = try {
@@ -270,7 +316,13 @@ class BackupRepository @Inject constructor(
                 }
                 if (it.amountPaise <= 0L) throw InvalidBackupException("Adjustment amount must be positive")
             }
-            return BackupData(providers, rates, marks, settlements, adjustments)
+            val periodArray = root.optJSONArray("inactive_periods")
+            val periods = if (periodArray == null) {
+                backfillPeriods(providers)
+            } else {
+                periodArray.map { it.toPeriod().validated() }.also { validatePeriods(it, providerIds) }
+            }
+            return BackupData(providers, rates, marks, settlements, adjustments, periods)
         } catch (e: JSONException) {
             throw InvalidBackupException("Malformed backup file", e)
         } catch (e: IllegalArgumentException) {
@@ -387,9 +439,22 @@ class BackupRepository @Inject constructor(
         recordedOnEpochDay = getLong("recordedOnEpochDay"),
     )
 
+    private fun ProviderInactivePeriodEntity.toJson() = JSONObject()
+        .put("id", id)
+        .put("providerId", providerId)
+        .put("archivedOnEpochDay", archivedOnEpochDay)
+        .put("restoredOnEpochDay", restoredOnEpochDay ?: JSONObject.NULL)
+
+    private fun JSONObject.toPeriod() = ProviderInactivePeriodEntity(
+        id = getLong("id"),
+        providerId = getLong("providerId"),
+        archivedOnEpochDay = getLong("archivedOnEpochDay"),
+        restoredOnEpochDay = if (isNull("restoredOnEpochDay")) null else getLong("restoredOnEpochDay"),
+    )
+
     companion object {
         const val FORMAT_NAME = "postpole-backup"
-        const val FORMAT_VERSION = 4
+        const val FORMAT_VERSION = 5
         private const val MIN_READABLE_VERSION = 2
 
         /** Largest backup file read (20 MiB); about ten times a heavy household's file. */

@@ -141,7 +141,7 @@ class GharKhataDaoTest {
         val gone = dao.upsert(provider("Gone"))
 
         assertEquals(4, dao.countActive().first())
-        dao.setArchived(gone, true)
+        dao.archive(gone, 20_100)
 
         assertEquals(listOf("Bob", "Zed", "Amy"), dao.observeActive().first().map { it.name })
         assertEquals(4, dao.observeAll().first().size)
@@ -254,10 +254,10 @@ class GharKhataDaoTest {
         val a = dao.upsert(provider("A", sortOrder = 0))
         val b = dao.upsert(provider("B", sortOrder = 1))
         val c = dao.upsert(provider("C", sortOrder = 2))
-        dao.setArchived(a, true)
+        dao.archive(a, 20_100)
         assertNotNull(dao.getById(a)!!.archivedOnEpochDay)
 
-        dao.restore(a)
+        dao.restore(a, 20_110)
 
         val restored = dao.getById(a)!!
         assertEquals(false, restored.archived)
@@ -274,12 +274,98 @@ class GharKhataDaoTest {
         db.rateChangeDao().insert(RateChangeEntity(providerId = id, effectiveFromEpochDay = 1, amountPaise = 5000))
         db.dayMarkDao().upsert(DayMarkEntity(id, 10, DayStatus.ABSENT, updatedAt = 1))
         db.monthSettlementDao().upsert(MonthSettlementEntity(id, 202611, 100, 100, 5))
-        db.providerDao().setArchived(id, true)
+        db.providerDao().archive(id, 20_100)
 
-        db.providerDao().restore(id)
+        db.providerDao().restore(id, 20_110)
 
         assertEquals(1, db.rateChangeDao().getAll().size)
         assertEquals(1, db.dayMarkDao().getAll().size)
         assertEquals(1, db.monthSettlementDao().getAll().size)
+    }
+
+    @Test
+    fun archive_writesColumnAndOpenPeriod() = runBlocking {
+        val dao = db.providerDao()
+        val id = dao.upsert(provider("A"))
+
+        dao.archive(id, 20_100)
+
+        val p = dao.getById(id)!!
+        assertEquals(true, p.archived)
+        assertEquals(20_100L, p.archivedOnEpochDay)
+        val period = db.providerInactivePeriodDao().openPeriod(id)!!
+        assertEquals(20_100L, period.archivedOnEpochDay)
+        assertNull(period.restoredOnEpochDay)
+    }
+
+    @Test
+    fun archive_whenAlreadyArchived_doesNotInsertSecondOpenPeriod() = runBlocking {
+        val dao = db.providerDao()
+        val id = dao.upsert(provider("A"))
+
+        dao.archive(id, 20_100)
+        dao.archive(id, 20_105)
+
+        val rows = db.providerInactivePeriodDao().getFor(id)
+        assertEquals(1, rows.size)
+        assertEquals(20_100L, rows.single().archivedOnEpochDay)
+    }
+
+    @Test
+    fun restore_clearsColumn_closesPeriodWithRestoreDay_movesToEnd() = runBlocking {
+        val dao = db.providerDao()
+        val a = dao.upsert(provider("A", sortOrder = 0))
+        val b = dao.upsert(provider("B", sortOrder = 1))
+        dao.archive(a, 20_100)
+
+        dao.restore(a, 20_110)
+
+        val restored = dao.getById(a)!!
+        assertEquals(false, restored.archived)
+        assertNull(restored.archivedOnEpochDay)
+        assertEquals(2, restored.sortOrder)
+        assertEquals(listOf(b, a), dao.observeActive().first().map { it.id })
+        val period = db.providerInactivePeriodDao().getFor(a).single()
+        assertEquals(20_100L, period.archivedOnEpochDay)
+        assertEquals(20_110L, period.restoredOnEpochDay)
+        assertNull(db.providerInactivePeriodDao().openPeriod(a))
+    }
+
+    @Test
+    fun restore_withoutOpenPeriod_stillUnarchives() = runBlocking {
+        val dao = db.providerDao()
+        val id = dao.upsert(provider("A", archived = true))
+
+        dao.restore(id, 20_110)
+
+        assertEquals(false, dao.getById(id)!!.archived)
+        assertEquals(emptyList<ProviderInactivePeriodEntity>(), db.providerInactivePeriodDao().getFor(id))
+    }
+
+    @Test
+    fun archiveRestoreArchive_sameDay_reopensTheSameGap() = runBlocking {
+        val dao = db.providerDao()
+        val id = dao.upsert(provider("A"))
+
+        dao.archive(id, 20_100)
+        dao.restore(id, 20_100)
+        dao.archive(id, 20_100)
+
+        val rows = db.providerInactivePeriodDao().getFor(id)
+        assertEquals(1, rows.size)
+        assertNull(rows.single().restoredOnEpochDay)
+    }
+
+    @Test
+    fun secondCycle_keepsTheFirstGap() = runBlocking {
+        val dao = db.providerDao()
+        val id = dao.upsert(provider("A"))
+
+        dao.archive(id, 20_100)
+        dao.restore(id, 20_110)
+        dao.archive(id, 20_120)
+
+        val rows = db.providerInactivePeriodDao().getFor(id)
+        assertEquals(listOf(20_100L to 20_110L, 20_120L to null), rows.map { it.archivedOnEpochDay to it.restoredOnEpochDay })
     }
 }

@@ -13,9 +13,11 @@ import com.postpole.gharkhata.data.AdjustmentKind
 import com.postpole.gharkhata.data.MonthAdjustmentEntity
 import com.postpole.gharkhata.data.MonthSettlementEntity
 import com.postpole.gharkhata.data.ProviderEntity
+import com.postpole.gharkhata.data.ProviderInactivePeriodEntity
 import com.postpole.gharkhata.data.ProviderRepository
 import com.postpole.gharkhata.domain.BillCalculator
 import com.postpole.gharkhata.domain.BillLineKind
+import com.postpole.gharkhata.domain.InactivePeriods
 import com.postpole.gharkhata.domain.MonthBill
 import com.postpole.gharkhata.domain.MonthComparison
 import com.postpole.gharkhata.domain.Schedule
@@ -41,7 +43,7 @@ import java.time.YearMonth
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
-enum class DayCellKind { BEFORE_START, FUTURE, UNSCHEDULED, PRESENT, ABSENT, HALF, CHANGED, EXTRA }
+enum class DayCellKind { BEFORE_START, INACTIVE, FUTURE, UNSCHEDULED, PRESENT, ABSENT, HALF, CHANGED, EXTRA }
 
 /** One calendar day. [qty] is set for CHANGED and EXTRA cells. */
 data class DayCell(
@@ -51,7 +53,8 @@ data class DayCell(
     val mark: DayMarkEntity?,
     val qty: Double? = null,
 ) {
-    val editable: Boolean get() = kind != DayCellKind.BEFORE_START && kind != DayCellKind.FUTURE
+    val editable: Boolean
+        get() = kind != DayCellKind.BEFORE_START && kind != DayCellKind.INACTIVE && kind != DayCellKind.FUTURE
     val delivered: Boolean
         get() = kind == DayCellKind.PRESENT || kind == DayCellKind.CHANGED ||
             kind == DayCellKind.EXTRA || kind == DayCellKind.HALF
@@ -80,6 +83,10 @@ data class MonthState(
     val ratePaise: Long? = null,
     /** This month's attendance total against last calendar month's; null hides the Bill preview card. */
     val comparison: MonthComparison? = null,
+    /** Days of the billed range that are in an archive gap (not billed, not counted), as merged ranges. */
+    val unbilledRanges: List<LongRange> = emptyList(),
+    /** The provider's archive gaps; used to ignore taps on gap days. */
+    val inactivePeriods: List<ProviderInactivePeriodEntity> = emptyList(),
 ) {
     /** A past month ([canGoNext] means it is before the current one) in which the user marked a day. */
     val isClosedWithMarks: Boolean
@@ -138,10 +145,14 @@ class ProviderMonthViewModel internal constructor(
         repository.observeAll().map { all -> all.firstOrNull { it.id == providerId } },
         repository.observeRates(providerId),
         repository.observeMarks(providerId, Long.MIN_VALUE, Long.MAX_VALUE),
-        combine(repository.observeSettlements(providerId), repository.observeAdjustments(providerId)) { s, a -> s to a },
-    ) { ym, provider, rates, marks, (settlements, adjustments) ->
+        combine(
+            repository.observeSettlements(providerId),
+            repository.observeAdjustments(providerId),
+            repository.observeInactivePeriods(providerId),
+        ) { s, a, per -> Triple(s, a, per) },
+    ) { ym, provider, rates, marks, (settlements, adjustments, periods) ->
         if (provider == null) return@combine MonthState(ym, todayEpochDay, loaded = true)
-        build(provider, rates, marks, settlements, adjustments, ym)
+        build(provider, rates, marks, settlements, adjustments, periods, ym)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MonthState(selected.value, todayEpochDay))
 
     init {
@@ -158,22 +169,25 @@ class ProviderMonthViewModel internal constructor(
         marks: List<DayMarkEntity>,
         settlements: List<MonthSettlementEntity>,
         adjustments: List<MonthAdjustmentEntity>,
+        periods: List<ProviderInactivePeriodEntity>,
         ym: Int,
     ): MonthState {
-        val bill = BillCalculator.compute(provider, rates, marks, ym, todayEpochDay, settlements, adjustments)
+        val bill = BillCalculator.compute(provider, rates, marks, ym, todayEpochDay, settlements, adjustments, periods)
         val month = YearMonth.of(ym / 100, ym % 100)
         val markByDay = marks.associateBy { it.epochDay }
         val cells = (1..month.lengthOfMonth()).map { dom ->
-            cellFor(provider, month.atDay(dom).toEpochDay(), markByDay[month.atDay(dom).toEpochDay()], todayEpochDay)
+            cellFor(provider, month.atDay(dom).toEpochDay(), markByDay[month.atDay(dom).toEpochDay()], todayEpochDay, periods)
         }
-        val inRange = cells.filter { it.epochDay >= provider.startEpochDay && it.epochDay <= todayEpochDay }
+        val inRange = cells.filter {
+            it.epochDay >= provider.startEpochDay && it.epochDay <= todayEpochDay && it.kind != DayCellKind.INACTIVE
+        }
         val counted = inRange.filter { it.scheduled || it.mark != null }
         val startMonth = YearMonth.from(LocalDate.ofEpochDay(provider.startEpochDay))
         val lastMonth = month.minusMonths(1)
         // Full last month against month-to-date this month; computed from the marks already in memory.
         val comparison = if (lastMonth < startMonth) null else MonthComparison.compute(
             provider, bill,
-            BillCalculator.compute(provider, rates, marks, lastMonth.year * 100 + lastMonth.monthValue, todayEpochDay, settlements, adjustments),
+            BillCalculator.compute(provider, rates, marks, lastMonth.year * 100 + lastMonth.monthValue, todayEpochDay, settlements, adjustments, periods),
         )
         return MonthState(
             yearMonth = ym,
@@ -195,6 +209,12 @@ class ProviderMonthViewModel internal constructor(
             ratePaise = rates.filter { it.effectiveFromEpochDay <= todayEpochDay }
                 .maxByOrNull { it.effectiveFromEpochDay }?.amountPaise,
             comparison = comparison,
+            inactivePeriods = periods,
+            unbilledRanges = InactivePeriods.gapRanges(
+                maxOf(month.atDay(1).toEpochDay(), provider.startEpochDay),
+                minOf(month.atEndOfMonth().toEpochDay(), todayEpochDay),
+                periods,
+            ),
         )
     }
 
@@ -215,6 +235,7 @@ class ProviderMonthViewModel internal constructor(
     fun saveDay(epochDay: Long, status: DayStatus, qty: Double?, note: String?) {
         val provider = state.value.provider ?: return
         if (epochDay > todayEpochDay) return
+        if (InactivePeriods.covers(epochDay, state.value.inactivePeriods)) return
         val scheduled = TodayViewModel.isScheduledOn(provider, epochDay)
         val stored = if (status == DayStatus.PRESENT && !scheduled) DayStatus.EXTRA else status
         val cleanNote = note?.trim()?.ifEmpty { null }
@@ -352,9 +373,18 @@ class ProviderMonthViewModel internal constructor(
         internal fun resetComparisonMilestoneForTest() = comparisonMilestoneRecorded.set(false)
 
         /** What a day looks like in the calendar grid. */
-        fun cellFor(p: ProviderEntity, epochDay: Long, mark: DayMarkEntity?, today: Long): DayCell {
+        fun cellFor(
+            p: ProviderEntity,
+            epochDay: Long,
+            mark: DayMarkEntity?,
+            today: Long,
+            periods: List<ProviderInactivePeriodEntity> = emptyList(),
+        ): DayCell {
             val scheduled = TodayViewModel.isScheduledOn(p, epochDay)
             if (epochDay < p.startEpochDay) return DayCell(epochDay, DayCellKind.BEFORE_START, scheduled, mark)
+            if (epochDay <= today && InactivePeriods.covers(epochDay, periods)) {
+                return DayCell(epochDay, DayCellKind.INACTIVE, scheduled, mark)
+            }
             if (epochDay > today) return DayCell(epochDay, DayCellKind.FUTURE, scheduled, mark)
             val kind = when (mark?.status) {
                 null -> if (scheduled) DayCellKind.PRESENT else DayCellKind.UNSCHEDULED

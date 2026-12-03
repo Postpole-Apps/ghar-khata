@@ -5,6 +5,7 @@ import com.postpole.gharkhata.data.DayStatus
 import com.postpole.gharkhata.data.MonthAdjustmentEntity
 import com.postpole.gharkhata.data.MonthSettlementEntity
 import com.postpole.gharkhata.data.ProviderEntity
+import com.postpole.gharkhata.data.ProviderInactivePeriodEntity
 import com.postpole.gharkhata.data.RateChangeEntity
 import java.time.LocalDate
 import java.time.YearMonth
@@ -40,6 +41,7 @@ object YearSummaryBuilder {
         year: Int,
         today: Long,
         adjustments: List<MonthAdjustmentEntity> = emptyList(),
+        inactivePeriods: List<ProviderInactivePeriodEntity> = emptyList(),
     ): YearSummary {
         val first = maxOf(YearMonth.of(year, 1), YearMonth.from(LocalDate.ofEpochDay(provider.startEpochDay)))
         val last = minOf(YearMonth.of(year, 12), YearMonth.from(LocalDate.ofEpochDay(today)))
@@ -52,12 +54,13 @@ object YearSummaryBuilder {
         var m = first
         while (m <= last) {
             val code = m.year * 100 + m.monthValue
-            val bill = BillCalculator.compute(provider, rates, marks, code, today, settlements, adjustments)
+            val bill = BillCalculator.compute(provider, rates, marks, code, today, settlements, adjustments, inactivePeriods)
             val from = maxOf(m.atDay(1).toEpochDay(), provider.startEpochDay)
             val to = minOf(m.atEndOfMonth().toEpochDay(), today)
             var delivered = 0
             var absent = 0
             for (d in from..to) {
+                if (InactivePeriods.covers(d, inactivePeriods)) continue
                 val status = markByDay[d]?.status ?: if (Schedule.isScheduled(provider.scheduleMask, d)) DayStatus.PRESENT else null
                 when (status) {
                     DayStatus.PRESENT, DayStatus.HALF, DayStatus.EXTRA -> delivered++

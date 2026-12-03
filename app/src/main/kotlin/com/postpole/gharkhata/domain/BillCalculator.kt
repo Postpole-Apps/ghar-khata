@@ -7,6 +7,7 @@ import com.postpole.gharkhata.data.DayStatus
 import com.postpole.gharkhata.data.MonthAdjustmentEntity
 import com.postpole.gharkhata.data.MonthSettlementEntity
 import com.postpole.gharkhata.data.ProviderEntity
+import com.postpole.gharkhata.data.ProviderInactivePeriodEntity
 import com.postpole.gharkhata.data.RateChangeEntity
 import java.math.BigDecimal
 import java.math.MathContext
@@ -17,7 +18,8 @@ import java.time.YearMonth
 /**
  * Pure bill computation; no Android or Room runtime use.
  *
- * Billed range = [max(month start, provider start), min(month end, today)].
+ * Billed range = [max(month start, provider start), min(month end, today)], minus the days of any archive gap
+ * ([InactivePeriods]).
  * MONTHLY_FIXED prorates the salary over that range using scheduled days in the *whole* month as divisor.
  * Previous balance walks the months from the provider's start month up to (not including) the requested one,
  * carrying a running balance: a settled month resets it to `billedPaise - paidPaise` (the snapshot is the
@@ -48,6 +50,7 @@ object BillCalculator {
         today: Long,
         settlements: List<MonthSettlementEntity>,
         adjustments: List<MonthAdjustmentEntity> = emptyList(),
+        inactivePeriods: List<ProviderInactivePeriodEntity> = emptyList(),
     ): MonthBill {
         val own = settlements.filter { it.providerId == provider.id }.associateBy { it.yearMonth }
         val given = adjustments
@@ -61,10 +64,10 @@ object BillCalculator {
             val code = m.year * 100 + m.monthValue
             val s = own[code]
             previous = if (s != null) s.billedPaise - s.paidPaise
-            else previous + month(provider, rates, marks, code, today, given[code] ?: 0L).totalPaise
+            else previous + month(provider, rates, marks, code, today, given[code] ?: 0L, inactivePeriods).totalPaise
             m = m.plusMonths(1)
         }
-        val bill = month(provider, rates, marks, yearMonth, today, given[yearMonth] ?: 0L)
+        val bill = month(provider, rates, marks, yearMonth, today, given[yearMonth] ?: 0L, inactivePeriods)
         if (previous == 0L) return bill
         val lines = bill.lines + BillLine(BillLineKind.PREVIOUS_BALANCE, amountPaise = previous)
         return MonthBill(yearMonth, lines, bill.totalPaise, previous, bill.totalPaise + previous)
@@ -78,6 +81,7 @@ object BillCalculator {
         yearMonth: Int,
         today: Long,
         givenPaise: Long,
+        inactivePeriods: List<ProviderInactivePeriodEntity>,
     ): MonthBill {
         val ym =YearMonth.of(yearMonth / 100, yearMonth % 100)
         val monthStart = ym.atDay(1).toEpochDay()
@@ -98,6 +102,11 @@ object BillCalculator {
 
         var d = start
         while (d <= end) {
+            // A day in an archive gap is neither billed nor counted, whatever mark it has.
+            if (InactivePeriods.covers(d, inactivePeriods)) {
+                d++
+                continue
+            }
             val rate = sortedRates.lastOrNull { it.effectiveFromEpochDay <= d }?.amountPaise
                 ?: sortedRates.firstOrNull()?.amountPaise
                 ?: 0L
