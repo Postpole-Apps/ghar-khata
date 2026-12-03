@@ -22,6 +22,9 @@ interface DayMarkDao {
     @Upsert
     suspend fun upsert(mark: DayMarkEntity)
 
+    @Upsert
+    suspend fun upsertAll(marks: List<DayMarkEntity>)
+
     /** Removes the exception, returning the day to the provider's default. */
     @Query("DELETE FROM day_marks WHERE providerId = :providerId AND epochDay = :epochDay")
     suspend fun clear(providerId: Long, epochDay: Long)

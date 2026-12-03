@@ -48,6 +48,7 @@ class ProviderRepository @Inject constructor(
     fun observeMarks(providerId: Long, fromDay: Long, toDay: Long): Flow<List<DayMarkEntity>> =
         marks.observeRange(providerId, fromDay, toDay)
     suspend fun setMark(mark: DayMarkEntity) = marks.upsert(mark)
+    suspend fun setMarks(newMarks: List<DayMarkEntity>) = marks.upsertAll(newMarks)
     suspend fun clearMark(providerId: Long, epochDay: Long) = marks.clear(providerId, epochDay)
 
     /** Inserts [newMarks] without overwriting existing days; returns only the rows actually inserted, in order. */

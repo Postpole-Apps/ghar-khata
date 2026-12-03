@@ -526,6 +526,14 @@
     <string name="household_bills_empty">उस महीने के लिए भेजने को अभी कुछ नहीं है।</string>
     <string name="billtext_footer_play">https://play.google.com/store/apps/details?id=com.postpole.gharkhata</string>
     <!-- NEEDS NATIVE REVIEW -->
+    <!-- NEEDS NATIVE REVIEW -->
+    <string name="month_mark_days_off">छुट्टी के दिन मार्क करें</string>
+    <string name="month_days_off_title">किन दिनों डिलीवरी नहीं हुई?</string>
+    <string name="month_days_off_apply">मार्क करें</string>
+    <plurals name="month_days_off_done">
+        <item quantity="one">%d दिन की छुट्टी मार्क की गई</item>
+        <item quantity="other">%d दिनों की छुट्टी मार्क की गई</item>
+    </plurals>
     <string name="month_already_given">पहले दी गई राशि</string>
     <string name="month_already_given_title">पहले दी गई राशि</string>
     <string name="month_already_given_amount">राशि</string>

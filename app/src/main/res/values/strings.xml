@@ -508,6 +508,13 @@
     <string name="household_billtext_grand_due">All providers, total due: %1$s</string>
     <string name="household_bills_empty">Nothing to share for that month yet.</string>
     <string name="billtext_footer_play">https://play.google.com/store/apps/details?id=com.postpole.gharkhata</string>
+    <string name="month_mark_days_off">Mark days off</string>
+    <string name="month_days_off_title">Which days had no delivery?</string>
+    <string name="month_days_off_apply">Mark days off</string>
+    <plurals name="month_days_off_done">
+        <item quantity="one">%d day marked off</item>
+        <item quantity="other">%d days marked off</item>
+    </plurals>
     <string name="month_already_given">Already given</string>
     <string name="month_already_given_title">Amount already given</string>
     <string name="month_already_given_amount">Amount</string>
