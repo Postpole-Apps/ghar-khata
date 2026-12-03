@@ -330,6 +330,9 @@
     <string name="billtext_segment_unit">%1$s: %2$s × %3$s = %4$s</string>
     <string name="billtext_segment_visit">%1$s: %2$s फेरे × %3$s = %4$s</string>
     <string name="billtext_segment_monthly">%1$s: %3$s/माह में से %2$s दिन = %4$s</string>
+    <string name="billtext_notes_header">टिप्पणियाँ:</string>
+    <string name="billtext_day_note">%1$s: %2$s</string>
+    <string name="month_cell_has_note">टिप्पणी: %1$s</string>
     <string name="billtext_absences">गैरहाज़िरी: %1$s</string>
     <string name="billtext_paid_leaves">इस्तेमाल हुई सवेतन छुट्टियाँ: %1$s</string>
     <string name="billtext_paid_leaves_amount">इस्तेमाल हुई सवेतन छुट्टियाँ: %1$s = %2$s</string>

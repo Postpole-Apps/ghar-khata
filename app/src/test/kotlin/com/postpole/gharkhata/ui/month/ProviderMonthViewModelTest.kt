@@ -223,6 +223,26 @@ class ProviderMonthViewModelTest {
         assertTrue(db.marks.all.value.isEmpty())
     }
 
+    @Test fun dayNote_savesEditsClearsAndIsCappedAt80() = runTest {
+        val p = milk()
+        val v = vm(p, 202611)
+        val d = day(11, 5)
+        fun note() = v.state.value.cells.first { it.epochDay == d }.mark?.note
+
+        v.saveDay(d, DayStatus.PRESENT, 1.0, "  extra 1L for guests ")
+        assertEquals("extra 1L for guests", note())
+
+        v.saveDay(d, DayStatus.PRESENT, 1.0, "maid half day")
+        assertEquals("maid half day", note())
+
+        v.saveDay(d, DayStatus.PRESENT, 1.0, "x".repeat(200))
+        assertEquals(80, note()!!.length)
+
+        v.saveDay(d, DayStatus.PRESENT, 1.0, "   ")
+        assertNull(note())
+        assertTrue(db.marks.all.value.isEmpty()) // default day with no note: row removed
+    }
+
     @Test fun unscheduledDay_presentIsExtra() = runTest {
         val p = milk(mask = Schedule.WEEKDAYS)
         val v = vm(p, 202611)

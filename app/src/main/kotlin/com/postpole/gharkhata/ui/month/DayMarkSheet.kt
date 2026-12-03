@@ -213,7 +213,7 @@ internal fun DayMarkSheetContent(
 
             TextField(
                 value = note,
-                onValueChange = { note = it },
+                onValueChange = { note = it.take(com.postpole.gharkhata.domain.DayNotes.MAX_LENGTH) },
                 label = { Text(stringResource(R.string.today_note)) },
                 singleLine = true,
                 shape = MaterialTheme.shapes.large,

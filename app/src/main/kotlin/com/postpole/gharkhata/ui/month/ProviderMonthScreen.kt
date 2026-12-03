@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.Chat
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Receipt
+import androidx.compose.material.icons.outlined.StickyNote2
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -664,22 +665,36 @@ private fun DayCellView(cell: DayCell, state: MonthState, modifier: Modifier, on
         )
     }
     val editLabel = stringResource(R.string.month_cell_edit)
-    Column(
+    val noteText = cell.mark?.note?.takeIf { it.isNotBlank() }
+    val fullDesc = if (noteText != null) desc + ", " + stringResource(R.string.month_cell_has_note, noteText) else desc
+    Box(
         modifier.height(52.dp).clip(RoundedCornerShape(16.dp)).background(finalBg)
-            .semantics(mergeDescendants = true) { contentDescription = desc }
+            .semantics(mergeDescendants = true) { contentDescription = fullDesc }
             .clickable(enabled = cell.editable, onClickLabel = editLabel, role = Role.Button, onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
     ) {
-        Text(dom.toString(), style = MaterialTheme.typography.labelLarge, color = finalFg, maxLines = 1)
-        if (symbol.isNotEmpty()) {
-            Text(
-                symbol,
-                style = MaterialTheme.typography.labelMedium,
-                color = finalFg,
-                maxLines = 1,
-                overflow = TextOverflow.Clip,
+        if (noteText != null) {
+            Icon(
+                Icons.Outlined.StickyNote2,
+                contentDescription = null,
+                tint = finalFg,
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 3.dp, end = 3.dp).size(12.dp),
             )
+        }
+        Column(
+            Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(dom.toString(), style = MaterialTheme.typography.labelLarge, color = finalFg, maxLines = 1)
+            if (symbol.isNotEmpty()) {
+                Text(
+                    symbol,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = finalFg,
+                    maxLines = 1,
+                    overflow = TextOverflow.Clip,
+                )
+            }
         }
     }
 }

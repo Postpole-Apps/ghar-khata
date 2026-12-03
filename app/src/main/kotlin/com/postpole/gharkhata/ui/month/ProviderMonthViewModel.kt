@@ -253,7 +253,7 @@ class ProviderMonthViewModel internal constructor(
         if (InactivePeriods.covers(epochDay, state.value.inactivePeriods)) return
         val scheduled = TodayViewModel.isScheduledOn(provider, epochDay)
         val stored = if (status == DayStatus.PRESENT && !scheduled) DayStatus.EXTRA else status
-        val cleanNote = note?.trim()?.ifEmpty { null }
+        val cleanNote = com.postpole.gharkhata.domain.DayNotes.clean(note)
         val storedQty = if (provider.billingMode == BillingMode.PER_UNIT && stored != DayStatus.ABSENT) qty else null
         viewModelScope.launch {
             val isDefault = scheduled && stored == DayStatus.PRESENT &&

@@ -318,6 +318,9 @@
     <string name="billtext_segment_unit">%1$s: %2$s × %3$s = %4$s</string>
     <string name="billtext_segment_visit">%1$s: %2$s visits × %3$s = %4$s</string>
     <string name="billtext_segment_monthly">%1$s: %2$s days of %3$s/month = %4$s</string>
+    <string name="billtext_notes_header">Notes:</string>
+    <string name="billtext_day_note">%1$s: %2$s</string>
+    <string name="month_cell_has_note">note: %1$s</string>
     <string name="billtext_absences">Absences: %1$s</string>
     <string name="billtext_paid_leaves">Paid leaves used: %1$s</string>
     <string name="billtext_paid_leaves_amount">Paid leaves used: %1$s = %2$s</string>

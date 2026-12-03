@@ -2,6 +2,7 @@ package com.postpole.gharkhata.ui.month
 
 import com.postpole.gharkhata.R
 import com.postpole.gharkhata.data.BillingMode
+import com.postpole.gharkhata.data.DayMarkEntity
 import com.postpole.gharkhata.data.MonthSettlementEntity
 import com.postpole.gharkhata.data.ProviderEntity
 import com.postpole.gharkhata.domain.BillLine
@@ -31,11 +32,18 @@ class BillTextFormatter(private val strings: StringSource, private val locale: L
         bill: MonthBill,
         settlement: MonthSettlementEntity? = null,
         includeFooter: Boolean = true,
+        marks: List<DayMarkEntity> = emptyList(),
     ): String = buildString {
         val ym = YearMonth.of(bill.yearMonth / 100, bill.yearMonth % 100)
         appendLine(s(R.string.billtext_title, provider.name, monthLabel(ym, locale)))
         appendLine()
         for (line in bill.lines) lineText(provider, line)?.let { appendLine(it) }
+        val notes = dayNotes(ym, marks)
+        if (notes.isNotEmpty()) {
+            appendLine()
+            appendLine(s(R.string.billtext_notes_header))
+            for (n in notes) appendLine(s(R.string.billtext_day_note, n.first, n.second))
+        }
         appendLine()
         appendLine(s(R.string.billtext_total, monthName(ym, locale), money(bill.totalPaise)))
         if (bill.previousBalancePaise != 0L) {
@@ -51,6 +59,16 @@ class BillTextFormatter(private val strings: StringSource, private val locale: L
             appendLine()
             append(s(R.string.billtext_footer))
         }
+    }
+
+    /** "DD Mon" and note for each day of [ym] that has a note, in date order. */
+    private fun dayNotes(ym: YearMonth, marks: List<DayMarkEntity>): List<Pair<String, String>> {
+        val from = ym.atDay(1).toEpochDay()
+        val to = ym.atEndOfMonth().toEpochDay()
+        val fmt = DateTimeFormatter.ofPattern("dd MMM", locale)
+        return marks.filter { it.epochDay in from..to && !it.note.isNullOrBlank() }
+            .sortedBy { it.epochDay }
+            .map { LocalDate.ofEpochDay(it.epochDay).format(fmt) to it.note!!.trim() }
     }
 
     private fun lineText(p: ProviderEntity, line: BillLine): String? = when (line.kind) {
