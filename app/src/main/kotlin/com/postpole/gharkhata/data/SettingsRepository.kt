@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.postpole.gharkhata.domain.WeekStart
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.util.Currency
@@ -35,6 +36,14 @@ class SettingsRepository @Inject constructor(
 
     val themeMode: Flow<ThemeMode> = dataStore.data.map { prefs ->
         prefs[THEME_MODE]?.let { name -> ThemeMode.entries.firstOrNull { it.name == name } } ?: ThemeMode.SYSTEM
+    }
+
+    val weekStart: Flow<WeekStart> = dataStore.data.map { prefs ->
+        prefs[WEEK_START]?.let { name -> WeekStart.entries.firstOrNull { it.name == name } } ?: WeekStart.SYSTEM
+    }
+
+    suspend fun setWeekStart(mode: WeekStart) {
+        dataStore.edit { it[WEEK_START] = mode.name }
     }
 
     /** User's choice, or the device-locale currency until they pick one. */
@@ -90,6 +99,7 @@ class SettingsRepository @Inject constructor(
         val BACKUP_NUDGE_DISMISSED_AT = longPreferencesKey("backup_nudge_dismissed_at_millis")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val THEME_MODE = stringPreferencesKey("theme_mode")
-        val DEFAULT_CURRENCY = stringPreferencesKey("default_currency")
+        val WEEK_START = stringPreferencesKey("week_start")
+        val DEFAULT_CURRENCY =stringPreferencesKey("default_currency")
     }
 }

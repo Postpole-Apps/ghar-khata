@@ -170,6 +170,11 @@
     <string name="day_letter_sat">S</string>
     <string name="day_letter_sun">S</string>
     <string name="today_label_today">TODAY · %1$s</string>
+    <string name="today_label_yesterday">YESTERDAY · %1$s</string>
+    <string name="settings_week_start">Week starts on</string>
+    <string name="settings_week_start_system">System default</string>
+    <string name="settings_week_start_sunday">Sunday</string>
+    <string name="settings_week_start_monday">Monday</string>
     <string name="today_pick_date">Pick a date</string>
     <string name="today_more">More options</string>
     <string name="today_add_extra">Add extra delivery</string>
