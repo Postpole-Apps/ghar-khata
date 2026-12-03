@@ -2,6 +2,7 @@ package com.postpole.gharkhata.ui.month
 
 import com.postpole.gharkhata.R
 import com.postpole.gharkhata.data.BillingMode
+import com.postpole.gharkhata.data.DayMarkEntity
 import com.postpole.gharkhata.data.MonthSettlementEntity
 import com.postpole.gharkhata.data.ProviderEntity
 import com.postpole.gharkhata.domain.BillLine
@@ -31,11 +32,17 @@ class BillTextFormatter(private val strings: StringSource, private val locale: L
         bill: MonthBill,
         settlement: MonthSettlementEntity? = null,
         includeFooter: Boolean = true,
+        marks: List<DayMarkEntity> = emptyList(),
     ): String = buildString {
         val ym = YearMonth.of(bill.yearMonth / 100, bill.yearMonth % 100)
         appendLine(s(R.string.billtext_title, provider.name, monthLabel(ym, locale)))
         appendLine()
         for (line in bill.lines) lineText(provider, line)?.let { appendLine(it) }
+        val noted = notedDays(provider, ym, marks)
+        if (noted.isNotEmpty()) {
+            appendLine()
+            noted.forEach { appendLine(it) }
+        }
         appendLine()
         appendLine(s(R.string.billtext_total, monthName(ym, locale), money(bill.totalPaise)))
         if (bill.previousBalancePaise != 0L) {
@@ -51,6 +58,16 @@ class BillTextFormatter(private val strings: StringSource, private val locale: L
             appendLine()
             append(s(R.string.billtext_footer))
         }
+    }
+
+    /** "04 Oct: extra 1L for guests" for each day of [ym] that has a note, in date order. */
+    private fun notedDays(provider: ProviderEntity, ym: YearMonth, marks: List<DayMarkEntity>): List<String> {
+        val dayFormat = DateTimeFormatter.ofPattern("dd MMM", locale)
+        return marks
+            .filter { it.providerId == provider.id && !it.note.isNullOrBlank() }
+            .filter { YearMonth.from(LocalDate.ofEpochDay(it.epochDay)) == ym }
+            .sortedBy { it.epochDay }
+            .map { "${LocalDate.ofEpochDay(it.epochDay).format(dayFormat)}: ${it.note!!.trim().replace(WHITESPACE, " ")}" }
     }
 
     private fun lineText(p: ProviderEntity, line: BillLine): String? = when (line.kind) {
@@ -80,6 +97,8 @@ class BillTextFormatter(private val strings: StringSource, private val locale: L
     }
 
     companion object {
+        private val WHITESPACE = Regex("\\s+")
+
         /** "₹870", or "₹870.50" when there are paise. */
         fun money(paise: Long): String = if (paise % 100 == 0L) Money.format(paise) else Money.formatWithPaise(paise)
 

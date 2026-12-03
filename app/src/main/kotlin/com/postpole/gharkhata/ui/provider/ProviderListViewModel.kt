@@ -197,6 +197,7 @@ class ProviderListViewModel internal constructor(
                 pr.provider,
                 BillCalculator.compute(pr.provider, pr.rates, marks, yearMonth, today, settlements, adjustments, periods),
                 settlements.firstOrNull { it.yearMonth == yearMonth },
+                marks.filter { !it.note.isNullOrBlank() },
             )
         }
     }

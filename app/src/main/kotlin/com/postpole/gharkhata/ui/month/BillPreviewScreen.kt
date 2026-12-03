@@ -119,8 +119,12 @@ fun BillPreviewScreen(
     val comparisonShown = state.comparison != null
     LaunchedEffect(comparisonShown) { if (comparisonShown) viewModel.onComparisonShown() }
     val formatter = remember(context) { BillTextFormatter(StringSource { id, args -> context.getString(id, *args) }) }
-    val shareText = remember(provider, bill, state.settlement) {
-        if (provider != null && bill != null) formatter.format(provider, bill, state.settlement) else ""
+    val shareText = remember(provider, bill, state.settlement, state.cells) {
+        if (provider != null && bill != null) {
+            formatter.format(provider, bill, state.settlement, marks = state.cells.mapNotNull { it.mark })
+        } else {
+            ""
+        }
     }
     val snackbarHostState = remember { SnackbarHostState() }
     val copiedMessage = stringResource(R.string.bill_copied)

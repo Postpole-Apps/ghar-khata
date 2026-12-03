@@ -54,6 +54,7 @@ class BackupRepositoryTest {
         db.rateChangeDao().insert(RateChangeEntity(providerId = id, effectiveFromEpochDay = 20_000, amountPaise = 6000))
         db.dayMarkDao().upsert(DayMarkEntity(id, 20_001, DayStatus.PRESENT, qty = 2.0, updatedAt = 9))
         db.dayMarkDao().upsert(DayMarkEntity(id, 20_002, DayStatus.ABSENT, updatedAt = 9))
+        db.dayMarkDao().upsert(DayMarkEntity(id, 20_003, DayStatus.PRESENT, qty = 2.0, note = "extra 1L for \"guests\" ₹", updatedAt = 9))
         db.monthSettlementDao().upsert(MonthSettlementEntity(id, 202611, 18000, 18000, 20_030, "paid"))
         db.monthAdjustmentDao().upsert(MonthAdjustmentEntity(providerId = id, yearMonth = 202611, kind = AdjustmentKind.ALREADY_GIVEN, amountPaise = 5000, note = "cash", recordedOnEpochDay = 20_020))
         db.monthAdjustmentDao().upsert(MonthAdjustmentEntity(providerId = id, yearMonth = 202610, kind = AdjustmentKind.OPENING_DUE, amountPaise = 15050, note = null, recordedOnEpochDay = 20_010))

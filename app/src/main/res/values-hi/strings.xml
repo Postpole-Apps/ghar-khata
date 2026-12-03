@@ -200,6 +200,7 @@
     <string name="today_row_subtitle">%1$s · %2$s</string>
     <string name="today_edit_qty">मात्रा बदलें</string>
     <string name="today_note">टिप्पणी (वैकल्पिक)</string>
+    <string name="month_cell_has_note">टिप्पणी है</string>
     <string name="today_reset">रीसेट</string>
     <string name="status_present">हाज़िर</string>
     <string name="status_delivered">पहुँचाया</string>

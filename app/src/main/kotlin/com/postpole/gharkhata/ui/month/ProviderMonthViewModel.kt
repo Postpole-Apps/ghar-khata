@@ -9,6 +9,7 @@ import com.postpole.gharkhata.analytics.AnalyticsParams
 import com.postpole.gharkhata.data.BillingMode
 import com.postpole.gharkhata.data.DayMarkEntity
 import com.postpole.gharkhata.data.DayStatus
+import com.postpole.gharkhata.data.MAX_DAY_NOTE_LENGTH
 import com.postpole.gharkhata.data.AdjustmentKind
 import com.postpole.gharkhata.data.MonthAdjustmentEntity
 import com.postpole.gharkhata.data.MonthSettlementEntity
@@ -253,7 +254,7 @@ class ProviderMonthViewModel internal constructor(
         if (InactivePeriods.covers(epochDay, state.value.inactivePeriods)) return
         val scheduled = TodayViewModel.isScheduledOn(provider, epochDay)
         val stored = if (status == DayStatus.PRESENT && !scheduled) DayStatus.EXTRA else status
-        val cleanNote = note?.trim()?.ifEmpty { null }
+        val cleanNote = note?.trim()?.take(MAX_DAY_NOTE_LENGTH)?.trim()?.ifEmpty { null }
         val storedQty = if (provider.billingMode == BillingMode.PER_UNIT && stored != DayStatus.ABSENT) qty else null
         viewModelScope.launch {
             val isDefault = scheduled && stored == DayStatus.PRESENT &&

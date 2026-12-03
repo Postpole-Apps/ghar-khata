@@ -191,6 +191,7 @@
     <string name="today_row_subtitle">%1$s · %2$s</string>
     <string name="today_edit_qty">Change quantity</string>
     <string name="today_note">Note (optional)</string>
+    <string name="month_cell_has_note">has a note</string>
     <string name="today_reset">Reset</string>
     <string name="status_present">Present</string>
     <string name="status_delivered">Delivered</string>
