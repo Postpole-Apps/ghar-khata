@@ -50,7 +50,7 @@ class ProviderEditInputValidationTest {
 
     @Test
     fun invalidRate_disablesSaveAndShowsErrorImmediately() {
-        listOf("-5", "0", "abc", "100000000","99999999999999999999").forEach { bad ->
+        listOf("-5", "0", "abc", "100000000", "99999999999999999999").forEach { bad ->
             val v = vm()
             v.set(rate = bad)
             assertFalse("rate $bad", v.saveEnabled.value)
@@ -86,6 +86,22 @@ class ProviderEditInputValidationTest {
         assertFalse(v.saveEnabled.value)
         v.update { it.copy(openingDue = "") }
         assertTrue(v.saveEnabled.value)
+    }
+
+    @Test
+    fun blankRequiredFields_showErrorAfterSave_andBlockIt() = runTest {
+        listOf(
+            Triple("", "60", "1") to FormError.NAME_REQUIRED,
+            Triple("A", "", "1") to FormError.RATE_INVALID,
+            Triple("A", "60", "") to FormError.QTY_INVALID,
+        ).forEach { (fields, expected) ->
+            val v = vm()
+            v.set(name = fields.first, rate = fields.second, qty = fields.third)
+            assertTrue(v.liveErrors.value.isEmpty())
+            assertTrue(v.save() is SaveResult.Invalid)
+            assertEquals(setOf(expected), v.liveErrors.value)
+            assertTrue(db.providers.all.value.isEmpty())
+        }
     }
 
     @Test

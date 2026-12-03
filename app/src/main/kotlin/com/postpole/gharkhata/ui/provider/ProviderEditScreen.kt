@@ -125,7 +125,6 @@ private val DAYS = listOf(
 fun ProviderEditScreen(onBack: () -> Unit, onDeleted: () -> Unit = onBack, viewModel: ProviderEditViewModel = hiltViewModel()) {
     val form by viewModel.form.collectAsStateWithLifecycle()
     val errors by viewModel.liveErrors.collectAsStateWithLifecycle()
-    val saveEnabled by viewModel.saveEnabled.collectAsStateWithLifecycle()
     val archived by viewModel.archived.collectAsStateWithLifecycle()
     val rateHistory by viewModel.rateHistory.collectAsStateWithLifecycle()
     val openingDueLocked by viewModel.openingDueLocked.collectAsStateWithLifecycle()
@@ -161,7 +160,8 @@ fun ProviderEditScreen(onBack: () -> Unit, onDeleted: () -> Unit = onBack, viewM
     ProviderEditContent(
         form = form,
         errors = errors,
-        saveEnabled = saveEnabled,
+        // Save stays tappable so a blank required field surfaces its error; viewModel.save() blocks invalid input.
+        saveEnabled = true,
         isNew = viewModel.isNew,
         archived = archived,
         openingDueLocked = openingDueLocked,

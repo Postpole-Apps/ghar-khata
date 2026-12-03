@@ -66,6 +66,7 @@ import com.postpole.gharkhata.data.BillingMode
 import com.postpole.gharkhata.data.DayMarkEntity
 import com.postpole.gharkhata.data.DayStatus
 import com.postpole.gharkhata.data.ProviderEntity
+import com.postpole.gharkhata.domain.NumberInput
 import com.postpole.gharkhata.domain.Schedule
 import com.postpole.gharkhata.domain.usualQty
 import com.postpole.gharkhata.ui.provider.ProviderAvatar
@@ -118,8 +119,10 @@ internal fun DayMarkSheetContent(
     var status by remember { mutableStateOf(if (mark?.status == DayStatus.EXTRA || mark == null) DayStatus.PRESENT else mark.status) }
     var qty by remember { mutableStateOf(formatQty(mark?.qty ?: Schedule.usualQty(provider, epochDay))) }
     var note by remember { mutableStateOf(mark?.note.orEmpty()) }
-    val value = com.postpole.gharkhata.domain.NumberInput.parseQty(qty)
+    var attempted by remember { mutableStateOf(false) }
+    val value = NumberInput.parseQty(qty)
     val canSave = status == DayStatus.ABSENT || !perUnit || (value != null && value > 0.0)
+    val showQtyError = attempted && !canSave
     val unit = provider.unitLabel
     val step = if (unit.trim().equals("L", ignoreCase = true)) "0.5" else "1"
 
@@ -183,8 +186,15 @@ internal fun DayMarkSheetContent(
                         Text(qty, style = GharNumerals.L)
                         Text(unit, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 6.dp, bottom = 6.dp))
                     }
+                    if (showQtyError) {
+                        Text(
+                            stringResource(R.string.provider_qty_invalid),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = cs.error,
+                        )
+                    }
                     Text(
-                        stringResource(R.string.daysheet_usual, "${formatQty(Schedule.usualQty(provider, epochDay))} $unit", step),
+                        stringResource(R.string.daysheet_usual,"${formatQty(Schedule.usualQty(provider, epochDay))} $unit", step),
                         style = MaterialTheme.typography.bodyMedium,
                         color = cs.onSurfaceVariant,
                     )
@@ -242,8 +252,12 @@ internal fun DayMarkSheetContent(
                 Box(
                     Modifier.heightIn(min = 48.dp).clip(CircleShape)
                         .background(if (canSave) gk.hero else cs.surfaceContainerHigh)
-                        .clickable(enabled = canSave, role = Role.Button) {
-                            onSave(status, if (perUnit && status != DayStatus.ABSENT) value else null, note)
+                        .clickable(role = Role.Button) {
+                            if (canSave) {
+                                onSave(status, if (perUnit && status != DayStatus.ABSENT) value else null, note)
+                            } else {
+                                attempted = true
+                            }
                         }
                         .padding(horizontal = 32.dp),
                     contentAlignment = Alignment.Center,

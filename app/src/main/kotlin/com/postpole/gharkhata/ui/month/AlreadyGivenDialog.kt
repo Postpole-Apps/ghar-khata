@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.postpole.gharkhata.R
 import com.postpole.gharkhata.domain.Money
+import com.postpole.gharkhata.domain.NumberInput
 import com.postpole.gharkhata.ui.theme.GharNumerals
 import com.postpole.gharkhata.ui.theme.GharShapesExtra
 import java.time.YearMonth
@@ -57,7 +58,9 @@ internal fun AlreadyGivenDialog(
     var amount by rememberSaveable { mutableStateOf(initialPaise?.let(::plainAmount).orEmpty()) }
     var note by rememberSaveable { mutableStateOf(initialNote.orEmpty()) }
     var showClearConfirm by rememberSaveable { mutableStateOf(false) }
-    val paise = com.postpole.gharkhata.domain.NumberInput.parseAmountPaise(amount)
+    var attempted by rememberSaveable { mutableStateOf(false) }
+    val paise = NumberInput.parseAmountPaise(amount)
+    val showError = paise == null && (amount.isNotEmpty() || attempted)
 
     val title: @Composable () -> Unit = {
         Text(stringResource(R.string.month_already_given_title), style = MaterialTheme.typography.headlineSmall)
@@ -69,8 +72,8 @@ internal fun AlreadyGivenDialog(
                 onValueChange = { amount = it },
                 label = { Text(stringResource(R.string.month_already_given_amount)) },
                 prefix = { Text("₹") },
-                isError = amount.isNotEmpty() && paise == null,
-                supportingText = if (amount.isNotEmpty() && paise == null) {
+                isError = showError,
+                supportingText = if (showError) {
                     { Text(stringResource(R.string.paid_invalid)) }
                 } else null,
                 singleLine = true,
@@ -103,8 +106,9 @@ internal fun AlreadyGivenDialog(
     val saveLabel = stringResource(R.string.provider_save)
     val confirm: @Composable () -> Unit = {
         Button(
-            enabled = paise != null,
-            onClick = { onSave(paise ?: return@Button, note) },
+            onClick = {
+                if (paise == null) attempted = true else onSave(paise, note)
+            },
             shape = CircleShape,
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.primary,

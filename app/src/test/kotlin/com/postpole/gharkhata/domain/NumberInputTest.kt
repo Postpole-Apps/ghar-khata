@@ -35,7 +35,7 @@ class NumberInputTest {
 
     @Test
     fun amount_rejectsNegativeZeroEmptyLettersAndOverflow() {
-        listOf("-5", "0", "", "abc", "₹", "5x", "100000000","99999999999999999999", "9999999999999999999999999")
+        listOf("-5", "0", "", "abc", "₹", "5x", "100000000", "99999999999999999999", "9999999999999999999999999")
             .forEach { assertNull("'$it'", NumberInput.parseAmountPaise(it)) }
     }
 
@@ -49,6 +49,15 @@ class NumberInputTest {
         assertEquals(0L, NumberInput.parseAmountPaiseOrZero("0"))
         assertNull(NumberInput.parseAmountPaiseOrZero("-1"))
         assertNull(NumberInput.parseAmountPaiseOrZero("99999999999999999999"))
+    }
+
+    @Test
+    fun blankInput_isInvalidForRequiredFieldsAndZeroForOptionalAmount() {
+        listOf("", " ", "\t").forEach {
+            assertNull("qty '$it'", NumberInput.parseQty(it))
+            assertNull("amount '$it'", NumberInput.parseAmountPaise(it))
+        }
+        assertNull(NumberInput.parseAmountPaiseOrZero("abc"))
     }
 
     @Test
