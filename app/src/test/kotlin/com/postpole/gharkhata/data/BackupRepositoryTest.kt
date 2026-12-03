@@ -447,4 +447,47 @@ class BackupRepositoryTest {
         assertEquals(0, importText(empty))
         assertEquals(0, counts()[0])
     }
+
+    private suspend fun seed(name: String) {
+        val id = db.providerDao().upsert(provider(name))
+        db.rateChangeDao().insert(RateChangeEntity(providerId = id, effectiveFromEpochDay = 20_000, amountPaise = 6000))
+        db.dayMarkDao().upsert(DayMarkEntity(id, 20_001, DayStatus.PRESENT, qty = 2.0, updatedAt = 9))
+        db.monthSettlementDao().upsert(MonthSettlementEntity(id, 202611, 18000, 18000, 20_030, "paid"))
+    }
+
+    private val incoming = """{"format":"postpole-backup","version":4,"providers":[$p1],"rate_changes":[],"day_marks":[],""" +
+        """"month_settlements":[],"month_adjustments":[]}"""
+
+    @Test fun keepingPrevious_returnsExportOfPreviousData_andNewCount() = runBlocking {
+        seed("Old")
+        val before = export()
+        val outcome = repo.importJsonKeepingPrevious(ByteArrayInputStream(incoming.toByteArray()), now = 1)
+        assertEquals(1, outcome.count)
+        assertEquals(before, outcome.previous!!.toString(Charsets.UTF_8))
+        // Importing the returned bytes brings the original data back.
+        repo.importJson(ByteArrayInputStream(outcome.previous))
+        assertEquals(before, export())
+    }
+
+    @Test fun keepingPrevious_emptyDatabase_returnsNull() = runBlocking {
+        val outcome = repo.importJsonKeepingPrevious(ByteArrayInputStream(incoming.toByteArray()))
+        assertEquals(1, outcome.count)
+        assertEquals(null, outcome.previous)
+    }
+
+    @Test fun keepingPrevious_invalidFile_throws_dataUntouched() = runBlocking {
+        seed("Keep")
+        val before = export()
+        assertThrows(InvalidBackupException::class.java) {
+            runBlocking { repo.importJsonKeepingPrevious(ByteArrayInputStream("{}".toByteArray())) }
+        }
+        assertEquals(before, export())
+    }
+
+    @Test fun importJson_stillReturnsCount_andIsUnchanged() = runBlocking {
+        seed("A")
+        val json = export()
+        assertEquals(1, importText(json))
+        assertEquals(json, export())
+    }
 }

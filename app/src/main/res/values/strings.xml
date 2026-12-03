@@ -41,7 +41,16 @@
     <string name="backup_import_json">Restore from backup file</string>
     <string name="backup_import_json_hint">Replaces everything in the app with the file\'s contents</string>
         <string name="backup_import_confirm_title">Restore from backup?</string>
-    <string name="backup_import_confirm_message">This replaces all current data in the app with the contents of the selected file. This can\'t be undone.</string>
+    <string name="backup_import_confirm_message">This replaces all current data in the app with the contents of the selected file. Ghar Khata keeps a copy of your current data on this phone for up to 24 hours, so you can undo this from Settings.</string>
+    <string name="backup_undo_title">Undo last restore</string>
+    <string name="backup_undo_hint">Put back the data you had before restoring · %1$s</string>
+    <string name="backup_undo_confirm_title">Undo the last restore?</string>
+    <string name="backup_undo_confirm_message">This replaces the data in the app with the copy Ghar Khata kept before you restored. Changes you made since then will be lost.</string>
+    <string name="backup_undo_confirm_action">Put back</string>
+    <string name="backup_undo_done">Your previous data is back.</string>
+    <string name="backup_undo_unavailable">There\'s nothing to undo any more.</string>
+    <string name="backup_undo_failed">Couldn\'t put the data back. Nothing was changed.</string>
+    <string name="backup_imported_no_undo">Backup restored. Couldn\'t keep a copy of your previous data, so this can\'t be undone.</string>
     <string name="backup_import_confirm_action">Replace data</string>
     <string name="backup_exported_generic">File saved.</string>
     <string name="backup_export_failed">Couldn\'t save the file. Please try again.</string>
