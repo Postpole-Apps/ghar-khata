@@ -22,6 +22,7 @@ import com.postpole.gharkhata.data.ProviderInactivePeriodEntity
 import com.postpole.gharkhata.domain.InactivePeriods
 import com.postpole.gharkhata.domain.ProviderBillInput
 import com.postpole.gharkhata.domain.Schedule
+import com.postpole.gharkhata.domain.WeekStart
 import com.postpole.gharkhata.domain.usualQty
 import com.postpole.gharkhata.ui.provider.ProStatus
 import com.postpole.gharkhata.ui.provider.canAddActiveProvider
@@ -121,6 +122,10 @@ class TodayViewModel internal constructor(
 
     private val todayEpochDay: Long = LocalDate.now().toEpochDay()
     private val selected = MutableStateFlow(todayEpochDay)
+
+    /** Display-only choice for the first column of the day strip. */
+    val weekStart: StateFlow<WeekStart> = settings.weekStart
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WeekStart.SYSTEM)
 
     private val _pendingUndo = MutableStateFlow<UndoableMark?>(null)
 

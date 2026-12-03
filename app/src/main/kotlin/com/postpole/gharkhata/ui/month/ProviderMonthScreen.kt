@@ -74,6 +74,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import com.postpole.gharkhata.data.BillingMode
+import com.postpole.gharkhata.domain.CalendarWeek
 import com.postpole.gharkhata.domain.Money
 import com.postpole.gharkhata.domain.Schedule
 import com.postpole.gharkhata.domain.usualQty
@@ -84,6 +85,7 @@ import com.postpole.gharkhata.ui.theme.GharNumerals
 import com.postpole.gharkhata.ui.theme.GharShapesExtra
 import com.postpole.gharkhata.ui.theme.gharColors
 import com.postpole.gharkhata.ui.today.formatQty
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -99,6 +101,7 @@ fun ProviderMonthScreen(
     autoProSheetRequest: Boolean = false,
     onAutoProSheetConsumed: () -> Unit = {},
     viewModel: ProviderMonthViewModel = hiltViewModel(),
+    weekStartViewModel: WeekStartViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val autoProSheet by viewModel.autoProSheet.collectAsStateWithLifecycle()
@@ -118,8 +121,10 @@ fun ProviderMonthScreen(
     LaunchedEffect(overlayOpen) { onOverlayChanged(overlayOpen) }
     DisposableEffect(Unit) { onDispose { onOverlayChanged(false) } }
     val isPro = rememberIsPro()
+    val weekStart by weekStartViewModel.weekStart.collectAsStateWithLifecycle()
     ProviderMonthContent(
         state = state,
+        firstDay = CalendarWeek.firstDay(weekStart, Locale.getDefault()),
         onBack = onBack,
         onEdit = { onEditProvider(viewModel.providerId) },
         onPrev = viewModel::previousMonth,
@@ -184,6 +189,7 @@ fun ProviderMonthScreen(
 @Composable
 internal fun ProviderMonthContent(
     state: MonthState,
+    firstDay: DayOfWeek = DayOfWeek.MONDAY,
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onPrev: () -> Unit,
@@ -233,7 +239,7 @@ internal fun ProviderMonthContent(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     )
                 }
-                CalendarGrid(state, onCellClick)
+                CalendarGrid(state, firstDay, onCellClick)
                 Legend(state)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     BigButton(
@@ -538,13 +544,20 @@ private fun MonthSwitcher(state: MonthState, onPrev: () -> Unit, onNext: () -> U
 }
 
 @Composable
-private fun CalendarGrid(state: MonthState, onCellClick: (DayCell) -> Unit) {
+internal fun CalendarGrid(state: MonthState, firstDay: DayOfWeek, onCellClick: (DayCell) -> Unit) {
     val first = state.cells.firstOrNull() ?: return
-    val lead = com.postpole.gharkhata.domain.Schedule.weekdayIndex(first.epochDay)
-    val names = listOf(
-        R.string.day_short_mon, R.string.day_short_tue, R.string.day_short_wed, R.string.day_short_thu,
-        R.string.day_short_fri, R.string.day_short_sat, R.string.day_short_sun,
-    )
+    val lead = CalendarWeek.leadDays(first.epochDay, firstDay)
+    val names = CalendarWeek.daysFrom(firstDay).map {
+        when (it) {
+            DayOfWeek.MONDAY -> R.string.day_short_mon
+            DayOfWeek.TUESDAY -> R.string.day_short_tue
+            DayOfWeek.WEDNESDAY -> R.string.day_short_wed
+            DayOfWeek.THURSDAY -> R.string.day_short_thu
+            DayOfWeek.FRIDAY -> R.string.day_short_fri
+            DayOfWeek.SATURDAY -> R.string.day_short_sat
+            DayOfWeek.SUNDAY -> R.string.day_short_sun
+        }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             names.forEach {

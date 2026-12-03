@@ -19,6 +19,7 @@ import com.postpole.gharkhata.data.RestoreUndoStore
 import com.postpole.gharkhata.data.UndoResult
 import com.postpole.gharkhata.data.SettingsRepository
 import com.postpole.gharkhata.data.ThemeMode
+import com.postpole.gharkhata.domain.WeekStart
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -91,6 +92,8 @@ class SettingsViewModel @Inject constructor(
 
     val themeMode: StateFlow<ThemeMode> = settings.themeMode
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ThemeMode.SYSTEM)
+    val weekStart: StateFlow<WeekStart> = settings.weekStart
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WeekStart.SYSTEM)
     val dynamicColor: StateFlow<Boolean> = settings.dynamicColor
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
     val defaultCurrency: StateFlow<String?> = settings.defaultCurrency
@@ -145,6 +148,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { settings.setThemeMode(mode) }
+    }
+
+    fun setWeekStart(mode: WeekStart) {
+        viewModelScope.launch { settings.setWeekStart(mode) }
     }
 
     fun setDynamicColor(enabled: Boolean) {

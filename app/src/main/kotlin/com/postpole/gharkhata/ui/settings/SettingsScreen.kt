@@ -53,6 +53,7 @@ import com.postpole.gharkhata.BuildConfig
 import com.postpole.gharkhata.R
 import com.postpole.gharkhata.data.BackupRejectReason
 import com.postpole.gharkhata.data.ThemeMode
+import com.postpole.gharkhata.domain.WeekStart
 import com.postpole.gharkhata.ui.pro.ProBadge
 import com.postpole.gharkhata.ui.pro.ProReason
 import com.postpole.gharkhata.ui.pro.ProSheet
@@ -83,6 +84,7 @@ import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.TableChart
 import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.material.icons.outlined.ViewWeek
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.Icon
 import androidx.compose.ui.draw.clip
@@ -117,6 +119,7 @@ fun SettingsScreen(
     val removeAdsPending by viewModel.removeAdsPending.collectAsStateWithLifecycle()
     val removeAdsUnavailable by viewModel.removeAdsUnavailable.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+    val weekStart by viewModel.weekStart.collectAsStateWithLifecycle()
     val dynamicColor by viewModel.dynamicColor.collectAsStateWithLifecycle()
     val reminderMinutes by viewModel.reminderMinutes.collectAsStateWithLifecycle()
     val lastBackupAtMillis by viewModel.lastBackupAtMillis.collectAsStateWithLifecycle()
@@ -130,6 +133,7 @@ fun SettingsScreen(
 
     var showPro by rememberSaveable { mutableStateOf<String?>(null) }
     var showTheme by rememberSaveable { mutableStateOf(false) }
+    var showWeekStart by rememberSaveable { mutableStateOf(false) }
     var showLanguage by rememberSaveable { mutableStateOf(false) }
     var language by remember { mutableStateOf(AppLanguage.fromLocales(AppCompatDelegate.getApplicationLocales())) }
     var showReminderPicker by rememberSaveable { mutableStateOf(false) }
@@ -207,6 +211,8 @@ fun SettingsScreen(
             ),
             onRemoveAds = { context.findActivity()?.let(viewModel::buyRemoveAds) },
             themeMode = themeMode,
+            weekStart = weekStart,
+            onWeekStart = { showWeekStart = true },
             dynamicColor = dynamicColor,
             reminderMinutes = reminderMinutes,
             lastBackupAtMillis = lastBackupAtMillis,
@@ -316,6 +322,26 @@ fun SettingsScreen(
         }
     }
 
+    if (showWeekStart) {
+        ChoiceDialog(
+            title = R.string.settings_week_start,
+            onDismiss = { showWeekStart = false },
+        ) {
+            WeekStart.entries.forEach { mode ->
+                Row(
+                    Modifier.fillMaxWidthClickable {
+                        viewModel.setWeekStart(mode)
+                        showWeekStart = false
+                    },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = mode == weekStart, onClick = null)
+                    Text(stringResource(mode.label()), Modifier.padding(start = 12.dp))
+                }
+            }
+        }
+    }
+
     if (showLanguage) {
         LanguageDialog(
             current = language,
@@ -399,6 +425,8 @@ internal fun SettingsContent(
     removeAds: RemoveAdsOffer? = null,
     onRemoveAds: () -> Unit = {},
     themeMode: ThemeMode,
+    weekStart: WeekStart = WeekStart.SYSTEM,
+    onWeekStart: () -> Unit = {},
     dynamicColor: Boolean,
     reminderMinutes: Int?,
     lastBackupAtMillis: Long? = null,
@@ -514,6 +542,7 @@ internal fun SettingsContent(
             SectionHeader(R.string.settings_section_appearance)
             SettingsGroup {
                 SettingsRow(Icons.Outlined.Palette, stringResource(R.string.settings_theme), stringResource(themeMode.label()), onClick = onTheme)
+                SettingsRow(Icons.Outlined.ViewWeek, stringResource(R.string.settings_week_start), stringResource(weekStart.label()), onClick = onWeekStart)
                 SettingsRow(
                     Icons.Outlined.ColorLens, stringResource(R.string.settings_dynamic_color),
                     if (dynamicSupported) null else stringResource(R.string.settings_dynamic_color_unsupported),
@@ -734,6 +763,12 @@ private fun AppLanguage.optionLabel(): Int = when (this) {
     AppLanguage.SYSTEM -> R.string.settings_language_system_option
     AppLanguage.ENGLISH -> R.string.settings_language_english
     AppLanguage.HINDI -> R.string.settings_language_hindi
+}
+
+private fun WeekStart.label(): Int = when (this) {
+    WeekStart.SYSTEM -> R.string.settings_week_start_system
+    WeekStart.SUNDAY -> R.string.settings_week_start_sunday
+    WeekStart.MONDAY -> R.string.settings_week_start_monday
 }
 
 private fun ThemeMode.label(): Int = when (this) {

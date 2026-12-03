@@ -96,6 +96,7 @@ import com.postpole.gharkhata.data.BillingMode
 import com.postpole.gharkhata.data.DayStatus
 import com.postpole.gharkhata.data.ProviderEntity
 import com.postpole.gharkhata.data.ProviderType
+import com.postpole.gharkhata.domain.CalendarWeek
 import com.postpole.gharkhata.domain.PrevBillsCue
 import com.postpole.gharkhata.ui.month.BillTextFormatter
 import com.postpole.gharkhata.ui.pro.ProReason
@@ -134,9 +135,11 @@ fun TodayScreen(
     val pendingUndo by viewModel.pendingUndo.collectAsStateWithLifecycle()
     val pendingAwayUndo by viewModel.pendingAwayUndo.collectAsStateWithLifecycle()
     val pendingUsualUndo by viewModel.pendingUsualUndo.collectAsStateWithLifecycle()
+    val weekStart by viewModel.weekStart.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { viewModel.recordTodayOpened() }
     TodayContent(
         state = state,
+        firstDay = CalendarWeek.firstDay(weekStart, Locale.getDefault()),
         onSelectDate = viewModel::selectDate,
         onCycle = viewModel::cycleStatus,
         onSetQty = viewModel::setQty,
@@ -171,6 +174,7 @@ fun TodayScreen(
 @Composable
 internal fun TodayContent(
     state: TodayState,
+    firstDay: DayOfWeek = DayOfWeek.MONDAY,
     onSelectDate: (Long) -> Unit,
     onCycle: (TodayRow) -> Unit,
     onSetQty: (TodayRow, Double, String?) -> Unit,
@@ -282,7 +286,7 @@ internal fun TodayContent(
             EmptyHero(state)
             PresetSheet(onPreset)
         } else {
-            Hero(state, onSelectDate, onPickDate = { showPicker = true }, onOpenBills = onOpenBills, onOpenProviderMonth = onOpenProviderMonth)
+            Hero(state, firstDay, onSelectDate, onPickDate = { showPicker = true }, onOpenBills = onOpenBills, onOpenProviderMonth = onOpenProviderMonth)
             Sheet(
                 state, onCycle, onEditQty = { qtyRow = it }, onAddProvider = onAddProvider, onOpenProvider = onOpenProvider,
                 onOpenSettings = onOpenSettings, onDismissBackupNudge = onDismissBackupNudge,
@@ -462,20 +466,24 @@ private fun TopRow(
 }
 
 @Composable
-private fun dateLabel(epochDay: Long, todayEpochDay: Long): String {
+internal fun dateLabel(epochDay: Long, todayEpochDay: Long): String {
     val d = LocalDate.ofEpochDay(epochDay)
     val text = d.format(DateTimeFormatter.ofPattern("EEE, d MMM", Locale.getDefault())).uppercase(Locale.getDefault())
-    return if (epochDay == todayEpochDay) stringResource(R.string.today_label_today, text) else text
+    return when (epochDay) {
+        todayEpochDay -> stringResource(R.string.today_label_today, text)
+        todayEpochDay - 1 -> stringResource(R.string.today_label_yesterday, text)
+        else -> text
+    }
 }
 
 @Composable
-private fun Hero(state: TodayState, onSelectDate: (Long) -> Unit, onPickDate: () -> Unit,
+private fun Hero(state: TodayState, firstDay: DayOfWeek, onSelectDate: (Long) -> Unit, onPickDate: () -> Unit,
     onOpenBills: () -> Unit,
     onOpenProviderMonth: (Long, Int) -> Unit,
 ) {
     val gk = MaterialTheme.gharColors
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        DayStrip(state, onSelectDate)
+        DayStrip(state, firstDay, onSelectDate)
         val pickDesc = stringResource(R.string.today_pick_date)
         Text(
             dateLabel(state.epochDay, state.todayEpochDay),
@@ -609,15 +617,14 @@ private fun NextBillsChip(todayEpochDay: Long, onClick: () -> Unit, modifier: Mo
     }
 }
 
-/** Mon–Sun strip around the selected day. Future days are disabled. */
+/** Seven-day strip starting on [firstDay], for the week containing the selected day. Future days are disabled. */
 @Composable
-private fun DayStrip(state: TodayState, onSelectDate: (Long) -> Unit) {
+internal fun DayStrip(state: TodayState, firstDay: DayOfWeek, onSelectDate: (Long) -> Unit) {
     val gk = MaterialTheme.gharColors
-    val selected = LocalDate.ofEpochDay(state.epochDay)
-    val monday = selected.with(DayOfWeek.MONDAY).toEpochDay()
+    val weekStartDay = CalendarWeek.startOfWeek(state.epochDay, firstDay)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         (0..6).forEach { i ->
-            val day = monday + i
+            val day = weekStartDay + i
             val date = LocalDate.ofEpochDay(day)
             val isSel = day == state.epochDay
             val enabled = day <= state.todayEpochDay

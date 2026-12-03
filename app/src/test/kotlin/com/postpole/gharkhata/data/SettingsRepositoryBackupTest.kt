@@ -1,6 +1,7 @@
 package com.postpole.gharkhata.data
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.postpole.gharkhata.domain.WeekStart
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -12,6 +13,15 @@ class SettingsRepositoryBackupTest {
     private val repo = SettingsRepository(
         PreferenceDataStoreFactory.create { File.createTempFile("backup", ".preferences_pb").also { it.delete() } },
     )
+
+    @Test
+    fun weekStartDefaultsToSystemAndRoundTrips() = runTest {
+        assertEquals(WeekStart.SYSTEM, repo.weekStart.first())
+        repo.setWeekStart(WeekStart.SUNDAY)
+        assertEquals(WeekStart.SUNDAY, repo.weekStart.first())
+        repo.setWeekStart(WeekStart.MONDAY)
+        assertEquals(WeekStart.MONDAY, repo.weekStart.first())
+    }
 
     @Test
     fun timestampsDefaultToNullAndPersist() = runTest {
