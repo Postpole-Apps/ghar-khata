@@ -1,6 +1,5 @@
 package com.postpole.gharkhata.ui.month
 
-import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -144,13 +143,9 @@ private fun launchFileShare(context: Context, file: File, format: BillFileFormat
         clipData = ClipData.newRawUri(null, uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    val chooser = Intent.createChooser(send, chooserTitle).apply {
-        if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-    return try {
-        context.startActivity(chooser)
-        true
-    } catch (_: ActivityNotFoundException) {
-        false
-    }
+    val chooser = Intent.createChooser(send, chooserTitle)
+    return launchSafely({ i ->
+        if (context !is android.app.Activity) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(i)
+    }, chooser) != LaunchResult.FAILED
 }
