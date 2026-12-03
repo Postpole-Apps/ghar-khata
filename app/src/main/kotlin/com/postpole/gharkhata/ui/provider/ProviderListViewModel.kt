@@ -69,11 +69,32 @@ data class ProviderListState(
     val isPro: Boolean = false,
     /** The first emission with real data has arrived. */
     val loaded: Boolean = false,
+    /** What the user typed in the search field; only applied while [showSearch]. */
+    val query: String = "",
 ) {
     val canAdd: Boolean get() = canAddActiveProvider(active.size, isPro)
+
+    /** The search field is shown only with more than [SEARCH_THRESHOLD] active providers. */
+    val showSearch: Boolean get() = active.size > SEARCH_THRESHOLD
+
+    private val needle: String get() = query.trim()
+
+    /** Active providers after the case-insensitive name filter; all of them when not searching. */
+    val visibleActive: List<ProviderRow>
+        get() = if (showSearch && needle.isNotEmpty()) {
+            active.filter { it.provider.name.contains(needle, ignoreCase = true) }
+        } else {
+            active
+        }
+
+    /** A search is in effect and matched nothing. */
+    val noMatch: Boolean get() = showSearch && needle.isNotEmpty() && visibleActive.isEmpty()
 }
 
 const val STRIP_DAYS = 30
+
+/** The Providers list gets a search field above this many active providers. */
+const val SEARCH_THRESHOLD = 5
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -168,11 +189,22 @@ class ProviderListViewModel internal constructor(
         )
     }
 
+    private val query = MutableStateFlow("")
+
+    fun onQueryChange(value: String) {
+        query.value = value
+    }
+
+    fun clearQuery() {
+        query.value = ""
+    }
+
     val state: StateFlow<ProviderListState> = combine(
         activeRows(today()),
         repository.observeAll().map { all -> all.filter { it.archived } },
         proStatus.isPro,
-    ) { active, archived, isPro -> ProviderListState(active, archived, isPro, loaded = true) }
+        query,
+    ) { active, archived, isPro, q -> ProviderListState(active, archived, isPro, loaded = true, query = q) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProviderListState())
 
     /**

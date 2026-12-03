@@ -75,6 +75,9 @@
     <string name="providers_archived_header">Archived</string>
     <string name="providers_add">Add</string>
     <string name="providers_empty">No providers yet. Tap Add to create one.</string>
+    <string name="providers_search_label">Search providers by name</string>
+    <string name="providers_search_no_match">No provider matches</string>
+    <string name="providers_search_clear">Clear</string>
     <string name="providers_this_month">this month</string>
     <string name="providers_archived_subtitle">%1$s · archived</string>
     <string name="providers_free_used">Free providers used</string>
