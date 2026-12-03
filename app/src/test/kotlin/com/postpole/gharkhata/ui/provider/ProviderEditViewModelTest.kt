@@ -166,6 +166,77 @@ class ProviderEditViewModelTest {
         assertEquals(SaveResult.Invalid(setOf(FormError.RATE_INVALID)), v.save())
     }
 
+    @Test
+    fun saveEnabled_followsRateValidity() {
+        val v = vm()
+        v.fill("Raju", rate = "60")
+        assertTrue(v.saveEnabled.value)
+        for (bad in listOf("", "0", "-5", "abc", "100000000", "9".repeat(30))) {
+            v.update { it.copy(rate = bad) }
+            assertFalse("rate '$bad'", v.saveEnabled.value)
+        }
+        v.update { it.copy(rate = "60,5") }
+        assertTrue(v.saveEnabled.value)
+    }
+
+    @Test
+    fun saveEnabled_followsQuantityValidity() {
+        val v = vm()
+        v.fill("Raju")
+        for (bad in listOf("", "0", "-1", "1000", "x")) {
+            v.update { it.copy(defaultQty = bad) }
+            assertFalse("qty '$bad'", v.saveEnabled.value)
+        }
+        v.update { it.copy(defaultQty = "1,5") }
+        assertTrue(v.saveEnabled.value)
+        v.update { it.copy(weekendQty = "-2") }
+        assertFalse(v.saveEnabled.value)
+        v.update { it.copy(weekendQty = "2.5") }
+        assertTrue(v.saveEnabled.value)
+    }
+
+    @Test
+    fun saveEnabled_followsOpeningDueValidity() {
+        val v = vm()
+        v.fill("Raju")
+        v.update { it.copy(openingDue = "-5") }
+        assertFalse(v.saveEnabled.value)
+        v.update { it.copy(openingDue = "100000000") }
+        assertFalse(v.saveEnabled.value)
+        v.update { it.copy(openingDue = "") }
+        assertTrue(v.saveEnabled.value)
+    }
+
+    @Test
+    fun invalidTypedNumbers_showInlineErrorsBeforeSave() {
+        val v = vm()
+        v.fill("Raju")
+        assertTrue(v.errors.value.isEmpty())
+        v.update { it.copy(rate = "-5", defaultQty = "5000") }
+        assertEquals(setOf(FormError.RATE_INVALID, FormError.QTY_INVALID), v.errors.value)
+    }
+
+    @Test
+    fun commaDecimalsSaveAsTheDotValue() = runTest {
+        val v = vm()
+        v.fill("Raju", rate = "60,5")
+        v.update { it.copy(defaultQty = "1,5") }
+        assertEquals(SaveResult.Saved, v.save())
+        val p = db.providers.all.value.single()
+        assertEquals(1.5, p.defaultQty, 0.0)
+        assertEquals(6_050L, db.rates.all.value.single().amountPaise)
+    }
+
+    @Test
+    fun overflowAndHugeValues_neverCrashSave() = runTest {
+        val v = vm()
+        v.fill("Raju", rate = "9".repeat(40))
+        assertEquals(SaveResult.Invalid(setOf(FormError.RATE_INVALID)), v.save())
+        v.update { it.copy(rate = "60", defaultQty = "9".repeat(400)) }
+        assertEquals(SaveResult.Invalid(setOf(FormError.QTY_INVALID)), v.save())
+        assertTrue(db.providers.all.value.isEmpty())
+    }
+
     // ---- create + rates ----
 
     @Test

@@ -30,7 +30,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.postpole.gharkhata.R
-import com.postpole.gharkhata.domain.Money
+import com.postpole.gharkhata.domain.NumberInput
 import com.postpole.gharkhata.ui.theme.GharNumerals
 import com.postpole.gharkhata.ui.theme.GharShapesExtra
 import java.time.YearMonth
@@ -57,7 +57,7 @@ internal fun AlreadyGivenDialog(
     var amount by rememberSaveable { mutableStateOf(initialPaise?.let(::plainAmount).orEmpty()) }
     var note by rememberSaveable { mutableStateOf(initialNote.orEmpty()) }
     var showClearConfirm by rememberSaveable { mutableStateOf(false) }
-    val paise = Money.parse(amount)?.takeIf { it > 0 }
+    val paise = NumberInput.parseAmountPaise(amount)?.takeIf { it > 0 }
 
     val title: @Composable () -> Unit = {
         Text(stringResource(R.string.month_already_given_title), style = MaterialTheme.typography.headlineSmall)

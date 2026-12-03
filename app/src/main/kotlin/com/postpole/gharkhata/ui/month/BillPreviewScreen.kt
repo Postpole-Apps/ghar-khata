@@ -93,6 +93,7 @@ import com.postpole.gharkhata.domain.BillLineKind
 import com.postpole.gharkhata.domain.ComparisonReason
 import com.postpole.gharkhata.domain.MonthComparison
 import com.postpole.gharkhata.domain.Money
+import com.postpole.gharkhata.domain.NumberInput
 import com.postpole.gharkhata.ui.provider.labelRes
 import com.postpole.gharkhata.ui.theme.GharNumerals
 import com.postpole.gharkhata.ui.theme.GharShapesExtra
@@ -563,7 +564,7 @@ internal fun MarkPaidDialog(
     var note by remember { mutableStateOf(initialNote.orEmpty()) }
     var showPicker by remember { mutableStateOf(false) }
     var showClearConfirm by remember { mutableStateOf(false) }
-    val paise = Money.parse(amount)?.takeIf { it >= 0 }
+    val paise = NumberInput.parseAmountPaise(amount)
     val diff = if (paise == null) 0L else duePaise - paise
     val nextMonth = BillTextFormatter.monthName(yearMonth.plusMonths(1), locale)
 

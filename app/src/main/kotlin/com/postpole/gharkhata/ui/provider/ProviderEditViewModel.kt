@@ -15,6 +15,7 @@ import com.postpole.gharkhata.data.ProviderRepository
 import com.postpole.gharkhata.data.ProviderType
 import com.postpole.gharkhata.data.RateChangeEntity
 import com.postpole.gharkhata.domain.Money
+import com.postpole.gharkhata.domain.NumberInput
 import com.postpole.gharkhata.domain.RateHistory
 import com.postpole.gharkhata.domain.RateHistoryRow
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -102,15 +103,33 @@ class ProviderEditViewModel internal constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     private val _errors = MutableStateFlow<Set<FormError>>(emptySet())
-    val errors: StateFlow<Set<FormError>> = _errors.asStateFlow()
+
+    private val _openingDueLocked = MutableStateFlow(false)
+
+    /**
+     * Errors to show inline: those found by the last Save attempt, plus any number the user has typed that is
+     * invalid right now (negative, zero, too large, not a number). An untouched blank field shows nothing.
+     */
+    val errors: StateFlow<Set<FormError>> = combine(_errors, _form, _openingDueLocked) { saved, f, _ ->
+        saved + validate(f).filterTo(mutableSetOf()) { e ->
+            when (e) {
+                FormError.NAME_REQUIRED -> false
+                FormError.RATE_INVALID -> f.rate.isNotBlank()
+                FormError.QTY_INVALID -> f.defaultQty.isNotBlank()
+                else -> true
+            }
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    /** False while any field is invalid; the Save button stays disabled. */
+    val saveEnabled: StateFlow<Boolean> = combine(_form, _openingDueLocked) { f, _ -> validate(f).isEmpty() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     private val _archived = MutableStateFlow(false)
     val archived: StateFlow<Boolean> = _archived.asStateFlow()
 
     private val _loaded = MutableStateFlow(isNew)
     val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
-
-    private val _openingDueLocked = MutableStateFlow(false)
 
     /** True when the month holding the opening due is already marked paid; the field is then read-only. */
     val openingDueLocked: StateFlow<Boolean> = _openingDueLocked.asStateFlow()
@@ -180,22 +199,21 @@ class ProviderEditViewModel internal constructor(
 
     private fun validate(f: ProviderForm): Set<FormError> = buildSet {
         if (f.name.isBlank()) add(FormError.NAME_REQUIRED)
-        val paise = Money.parse(f.rate)
+        val paise = NumberInput.parseAmountPaise(f.rate)
         if (paise == null || paise <= 0) add(FormError.RATE_INVALID)
-        if (f.billingMode != BillingMode.MONTHLY_FIXED) {
-            val qty = f.defaultQty.trim().toDoubleOrNull()
-            if (qty == null || qty <= 0.0) add(FormError.QTY_INVALID)
+        if (f.billingMode != BillingMode.MONTHLY_FIXED && NumberInput.parseQuantity(f.defaultQty) == null) {
+            add(FormError.QTY_INVALID)
         }
-        if (f.billingMode == BillingMode.PER_UNIT && f.weekendQty.isNotBlank()) {
-            val weekend = f.weekendQty.trim().toDoubleOrNull()
-            if (weekend == null || weekend <= 0.0) add(FormError.WEEKEND_QTY_INVALID)
+        if (f.billingMode == BillingMode.PER_UNIT && f.weekendQty.isNotBlank() &&
+            NumberInput.parseQuantity(f.weekendQty) == null
+        ) {
+            add(FormError.WEEKEND_QTY_INVALID)
         }
         val leaves = f.paidLeaves.trim().ifEmpty { "0" }.toIntOrNull()
         if (leaves == null || leaves < 0) add(FormError.LEAVES_INVALID)
         // Skipped when locked: the stored amount is shown read-only and never rewritten.
         if (!_openingDueLocked.value && f.openingDue.isNotBlank()) {
-            val due = Money.parse(f.openingDue)
-            if (due == null || due < 0 || due > BackupRepository.MAX_PAISE) add(FormError.OPENING_DUE_INVALID)
+            if (NumberInput.parseAmountPaise(f.openingDue) == null) add(FormError.OPENING_DUE_INVALID)
         }
     }
 
@@ -209,7 +227,7 @@ class ProviderEditViewModel internal constructor(
     private suspend fun saveOpeningDue(providerId: Long, f: ProviderForm) {
         val row = repository.getOpeningDue(providerId)
         if (row != null && repository.getSettlement(providerId, row.yearMonth) != null) return
-        val paise = Money.parse(f.openingDue)?.takeIf { it > 0 }
+        val paise = NumberInput.parseAmountPaise(f.openingDue)?.takeIf { it > 0 }
         if (paise == null) {
             if (row != null) repository.deleteOpeningDue(providerId, row.yearMonth)
             return
@@ -238,12 +256,12 @@ class ProviderEditViewModel internal constructor(
         val errors = validate(f)
         _errors.value = errors
         if (errors.isNotEmpty()) return SaveResult.Invalid(errors)
-        val paise = Money.parse(f.rate)!!
-        val qty = f.defaultQty.trim().toDoubleOrNull() ?: 1.0
+        val paise = NumberInput.parseAmountPaise(f.rate)!!
+        val qty = NumberInput.parseQuantity(f.defaultQty) ?: 1.0
         val leaves = f.paidLeaves.trim().ifEmpty { "0" }.toInt()
         // Only PER_UNIT has a weekend amount; blank or equal to the weekday usual means "no special amount".
         val weekendQty = if (f.billingMode == BillingMode.PER_UNIT) {
-            f.weekendQty.trim().toDoubleOrNull()?.takeIf { it != qty }
+            NumberInput.parseQuantity(f.weekendQty)?.takeIf { it != qty }
         } else {
             null
         }

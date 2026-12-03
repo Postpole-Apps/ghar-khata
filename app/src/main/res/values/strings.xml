@@ -104,10 +104,10 @@
     <string name="provider_unit">Unit</string>
     <string name="provider_default_qty">Usual qty / day</string>
     <string name="provider_weekend_qty">Usual on Saturday and Sunday</string>
-    <string name="provider_qty_invalid">Enter a quantity above 0</string>
+    <string name="provider_qty_invalid">Enter a quantity above 0, up to 999</string>
     <string name="provider_rate">Rate</string>
     <string name="provider_monthly_amount">Monthly amount</string>
-    <string name="provider_rate_invalid">Enter an amount above 0</string>
+    <string name="provider_rate_invalid">Enter an amount above 0, up to 9,99,99,999</string>
     <string name="provider_paid_leaves">Paid leaves / month</string>
     <string name="provider_leaves_invalid">Enter 0 or more</string>
     <string name="provider_schedule_hint">Turn on the days they come. No days means on-demand: you mark each delivery yourself.</string>
@@ -305,7 +305,7 @@
     <string name="paid_title">Mark %1$s paid</string>
     <string name="paid_due_line">Total due for %1$s is %2$s.</string>
     <string name="paid_amount_label">Amount paid</string>
-    <string name="paid_invalid">Enter a valid amount</string>
+    <string name="paid_invalid">Enter an amount from 0 to 9,99,99,999</string>
     <string name="paid_short">%1$s short. It will be added to %2$s\'s bill.</string>
     <string name="paid_extra">%1$s extra. It will be taken off %2$s\'s bill.</string>
     <string name="paid_date_label">Paid on</string>

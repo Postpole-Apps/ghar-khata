@@ -97,6 +97,7 @@ import com.postpole.gharkhata.data.DayStatus
 import com.postpole.gharkhata.data.ProviderEntity
 import com.postpole.gharkhata.data.ProviderType
 import com.postpole.gharkhata.domain.CalendarWeek
+import com.postpole.gharkhata.domain.NumberInput
 import com.postpole.gharkhata.domain.PrevBillsCue
 import com.postpole.gharkhata.ui.month.BillTextFormatter
 import com.postpole.gharkhata.ui.pro.ProReason
@@ -842,7 +843,7 @@ private fun QtyDialog(row: TodayRow, onDismiss: () -> Unit, onSave: (Double, Str
     val unit = row.provider.unitLabel
     var qty by remember { mutableStateOf(formatQty(row.qty)) }
     var note by remember { mutableStateOf(row.note.orEmpty()) }
-    val value = qty.toDoubleOrNull()
+    val value = NumberInput.parseQuantity(qty)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(row.provider.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },

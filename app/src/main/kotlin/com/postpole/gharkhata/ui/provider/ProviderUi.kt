@@ -23,6 +23,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import com.postpole.gharkhata.domain.NumberInput
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Size
@@ -110,14 +112,16 @@ internal fun PillButton(
     container: Color,
     modifier: Modifier = Modifier,
     horizontalPadding: Dp = 16.dp,
+    enabled: Boolean = true,
     content: @Composable RowScope.() -> Unit,
 ) {
     Box(
-        modifier.minimumInteractiveComponentSize().clickable(role = Role.Button, onClick = onClick),
+        modifier.minimumInteractiveComponentSize().clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Row(
-            Modifier.height(PILL_HEIGHT).clip(CircleShape).background(container).padding(horizontal = horizontalPadding),
+            Modifier.height(PILL_HEIGHT).clip(CircleShape).background(container).padding(horizontal = horizontalPadding)
+                .alpha(if (enabled) 1f else 0.4f),
             verticalAlignment = Alignment.CenterVertically,
             content = content,
         )
@@ -148,7 +152,7 @@ private val SHORT_DAY_RES = listOf(
 /** Next value of the usual-quantity stepper; [direction] is +1 or -1. Never goes to zero or below. */
 internal fun stepQty(current: String, unitLabel: String, direction: Int): String {
     val step = if (unitLabel.trim().equals("L", ignoreCase = true)) 0.5 else 1.0
-    val value = current.trim().toDoubleOrNull() ?: 1.0
-    val next = (value + direction * step).coerceAtLeast(step)
+    val value = (NumberInput.parseQuantity(current) ?: 1.0)
+    val next = (value + direction * step).coerceIn(step, NumberInput.MAX_QTY)
     return if (next % 1.0 == 0.0) next.toLong().toString() else next.toString()
 }
