@@ -30,6 +30,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.widthIn
@@ -120,6 +121,8 @@ fun ProviderListScreen(
         onSeePro = { showPro = if (state.canAdd) ProReason.GENERAL else ProReason.PROVIDER_LIMIT },
         onOpenSettings = onOpenSettings,
         onSaveOrder = viewModel::saveOrder,
+        onQueryChange = viewModel::onQueryChange,
+        onClearQuery = viewModel::clearQuery,
         onRestoreProvider = { id ->
             scope.launch {
                 val name = state.archived.firstOrNull { it.id == id }?.name.orEmpty()
@@ -202,6 +205,8 @@ internal fun ProviderListContent(
     onShareBills: (Int) -> Unit = {},
     onShareBillsFile: (Int, BillFileFormat) -> Unit = { _, _ -> },
     onRestoreProvider: (Long) -> Unit = {},
+    onQueryChange: (String) -> Unit = {},
+    onClearQuery: () -> Unit = {},
 ) {
     val gk = MaterialTheme.gharColors
     var showArchived by remember { mutableStateOf(showArchivedInitially) }
@@ -297,6 +302,15 @@ internal fun ProviderListContent(
                     Text(stringResource(R.string.providers_add), style = MaterialTheme.typography.labelLarge)
                 }
             }
+            if (state.showSearch) {
+                OutlinedTextField(
+                    value = state.query,
+                    onValueChange = onQueryChange,
+                    label = { Text(stringResource(R.string.providers_search_label)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                )
+            }
             LazyColumn(
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -320,8 +334,23 @@ internal fun ProviderListContent(
                         )
                     }
                 }
-                items(state.active.size, key = { state.active[it].provider.id }) { i ->
-                    ActiveRow(state.active[i], style = i % 3, today = today, onClick = { onOpenProvider(state.active[i].provider.id) })
+                if (state.noMatch) {
+                    item(key = "no-match") {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                stringResource(R.string.providers_search_no_match),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f).padding(8.dp),
+                            )
+                            TextButton(onClick = onClearQuery, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text(stringResource(R.string.providers_search_clear))
+                            }
+                        }
+                    }
+                }
+                val visible = state.visibleActive
+                items(visible.size, key = { visible[it].provider.id }) { i ->
+                    ActiveRow(visible[i], style = i % 3, today = today, onClick = { onOpenProvider(visible[i].provider.id) })
                 }
                 if (showArchived && state.archived.isNotEmpty()) {
                     item(key = "archived-header") {

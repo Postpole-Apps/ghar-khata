@@ -313,6 +313,53 @@ class ProviderListViewModelTest {
     }
 
     @Test
+    fun search_hiddenAtFiveOrFewer_shownAtSix() = runTest {
+        val pro = FakeProStatus(true)
+        listOf("A", "B", "C", "D", "E").forEach { add(it, pro) }
+        val vm = listVm()
+        assertFalse(vm.state.value.showSearch)
+        // A query is ignored while the field is hidden.
+        vm.onQueryChange("zzz")
+        assertEquals(5, vm.state.value.visibleActive.size)
+        assertFalse(vm.state.value.noMatch)
+
+        add("F", pro)
+        assertTrue(vm.state.value.showSearch)
+    }
+
+    @Test
+    fun search_isCaseInsensitive_andDevanagari_andClearRestores() = runTest {
+        val pro = FakeProStatus(true)
+        listOf("Ramesh Milk", "Sita", "Paper Boy", "Maid", "Cook", "दूधवाला").forEach { add(it, pro) }
+        val vm = listVm()
+
+        vm.onQueryChange("rAmEsH")
+        assertEquals(listOf("Ramesh Milk"), vm.state.value.visibleActive.map { it.provider.name })
+
+        vm.onQueryChange("दूध")
+        assertEquals(listOf("दूधवाला"), vm.state.value.visibleActive.map { it.provider.name })
+
+        vm.clearQuery()
+        assertEquals(6, vm.state.value.visibleActive.size)
+        assertEquals("", vm.state.value.query)
+    }
+
+    @Test
+    fun search_noMatch_setsEmptyState_andClearLeavesIt() = runTest {
+        val pro = FakeProStatus(true)
+        listOf("A", "B", "C", "D", "E", "F").forEach { add(it, pro) }
+        val vm = listVm()
+
+        vm.onQueryChange("nobody")
+        assertTrue(vm.state.value.visibleActive.isEmpty())
+        assertTrue(vm.state.value.noMatch)
+
+        vm.clearQuery()
+        assertFalse(vm.state.value.noMatch)
+        assertEquals(6, vm.state.value.visibleActive.size)
+    }
+
+    @Test
     fun restore_missingId_returnsNotArchived() = runTest {
         val analytics = RecordingAnalytics()
         val vm = ProviderListViewModel(db.repository, FakeProStatus(false), analytics = analytics)

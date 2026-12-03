@@ -79,6 +79,9 @@
     <string name="providers_archived_header">संग्रहित</string>
     <string name="providers_add">जोड़ें</string>
     <string name="providers_empty">अभी कोई सेवा नहीं है। नई सेवा बनाने के लिए जोड़ें दबाएँ।</string>
+    <string name="providers_search_label">नाम से सेवा खोजें</string>
+    <string name="providers_search_no_match">कोई सेवा नहीं मिली</string>
+    <string name="providers_search_clear">हटाएँ</string>
     <string name="providers_this_month">इस महीने</string>
     <string name="providers_archived_subtitle">%1$s · संग्रहित</string>
     <string name="providers_free_used">इस्तेमाल हुई मुफ़्त सेवाएँ</string>
