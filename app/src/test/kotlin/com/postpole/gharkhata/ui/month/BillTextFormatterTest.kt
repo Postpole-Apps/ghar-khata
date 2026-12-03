@@ -77,6 +77,23 @@ class BillTextFormatterTest {
         assertTrue(text, text.contains("Balance carried forward: ₹212"))
     }
 
+    @Test fun notedDays_areListedAsDateAndNote_inDateOrder_forThatMonthOnly() {
+        val noted = listOf(
+            DayMarkEntity(1, day(10, 20), DayStatus.ABSENT, note = "maid\nhalf  day", updatedAt = 0),
+            DayMarkEntity(1, day(10, 4), DayStatus.PRESENT, qty = 2.0, note = "extra 1L for guests", updatedAt = 0),
+            DayMarkEntity(1, day(10, 7), DayStatus.ABSENT, note = "   ", updatedAt = 0),
+            DayMarkEntity(1, day(11, 2), DayStatus.ABSENT, note = "next month", updatedAt = 0),
+            DayMarkEntity(2, day(10, 9), DayStatus.ABSENT, note = "other provider", updatedAt = 0),
+        )
+        val text = formatter.format(milk, bill(), marks = noted)
+        assertTrue(text, text.contains("Absences: 2\n\n04 Oct: extra 1L for guests\n20 Oct: maid half day\n\nOctober total"))
+        assertTrue(text, !text.contains("next month") && !text.contains("other provider") && !text.contains("07 Oct"))
+    }
+
+    @Test fun noNotes_leavesTextUnchanged() {
+        assertEquals(formatter.format(milk, bill()), formatter.format(milk, bill(), marks = marks))
+    }
+
     @Test fun formatIsStable() {
         assertEquals(formatter.format(milk, bill()), formatter.format(milk, bill()))
     }

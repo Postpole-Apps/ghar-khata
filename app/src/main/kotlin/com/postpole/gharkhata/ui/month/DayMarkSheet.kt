@@ -65,6 +65,7 @@ import com.postpole.gharkhata.R
 import com.postpole.gharkhata.data.BillingMode
 import com.postpole.gharkhata.data.DayMarkEntity
 import com.postpole.gharkhata.data.DayStatus
+import com.postpole.gharkhata.data.MAX_DAY_NOTE_LENGTH
 import com.postpole.gharkhata.data.ProviderEntity
 import com.postpole.gharkhata.domain.Schedule
 import com.postpole.gharkhata.domain.usualQty
@@ -213,8 +214,9 @@ internal fun DayMarkSheetContent(
 
             TextField(
                 value = note,
-                onValueChange = { note = it },
+                onValueChange = { note = it.take(MAX_DAY_NOTE_LENGTH) },
                 label = { Text(stringResource(R.string.today_note)) },
+                supportingText = { Text("${note.length}/$MAX_DAY_NOTE_LENGTH") },
                 singleLine = true,
                 shape = MaterialTheme.shapes.large,
                 colors = TextFieldDefaults.colors(

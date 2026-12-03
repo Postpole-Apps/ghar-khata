@@ -10,6 +10,9 @@ import androidx.room.Index
  */
 enum class DayStatus { PRESENT, ABSENT, HALF, EXTRA }
 
+/** Longest day note the day sheet accepts. */
+const val MAX_DAY_NOTE_LENGTH = 80
+
 /** Stores only exceptions/overrides; a day without a row follows the provider's schedule. */
 @Entity(
     tableName = "day_marks",

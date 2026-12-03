@@ -32,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Chat
 import androidx.compose.material.icons.outlined.DoneAll
@@ -647,6 +648,8 @@ private fun DayCellView(cell: DayCell, state: MonthState, modifier: Modifier, on
         else -> ""
     }
     val dom = LocalDate.ofEpochDay(cell.epochDay).dayOfMonth
+    val hasNote = !cell.mark?.note.isNullOrBlank()
+    val noteDesc = stringResource(R.string.month_cell_has_note)
     val desc = buildString {
         append(LocalDate.ofEpochDay(cell.epochDay).format(DateTimeFormatter.ofPattern("d MMMM", Locale.getDefault())))
         append(", ")
@@ -662,6 +665,7 @@ private fun DayCellView(cell: DayCell, state: MonthState, modifier: Modifier, on
                 DayCellKind.CHANGED, DayCellKind.EXTRA -> symbol
             },
         )
+        if (hasNote) append(", ").append(noteDesc)
     }
     val editLabel = stringResource(R.string.month_cell_edit)
     Column(
@@ -671,7 +675,17 @@ private fun DayCellView(cell: DayCell, state: MonthState, modifier: Modifier, on
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(dom.toString(), style = MaterialTheme.typography.labelLarge, color = finalFg, maxLines = 1)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(dom.toString(), style = MaterialTheme.typography.labelLarge, color = finalFg, maxLines = 1)
+            if (hasNote) {
+                Icon(
+                    Icons.AutoMirrored.Outlined.Notes,
+                    contentDescription = null,
+                    tint = finalFg,
+                    modifier = Modifier.padding(start = 2.dp).size(10.dp),
+                )
+            }
+        }
         if (symbol.isNotEmpty()) {
             Text(
                 symbol,

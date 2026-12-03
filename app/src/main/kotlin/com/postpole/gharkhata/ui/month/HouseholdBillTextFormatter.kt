@@ -1,6 +1,7 @@
 package com.postpole.gharkhata.ui.month
 
 import com.postpole.gharkhata.R
+import com.postpole.gharkhata.data.DayMarkEntity
 import com.postpole.gharkhata.data.MonthSettlementEntity
 import com.postpole.gharkhata.data.ProviderEntity
 import com.postpole.gharkhata.domain.MonthBill
@@ -12,6 +13,7 @@ class HouseholdBillItem(
     val provider: ProviderEntity,
     val bill: MonthBill,
     val settlement: MonthSettlementEntity?,
+    val marks: List<DayMarkEntity> = emptyList(),
 )
 
 /**
@@ -33,7 +35,7 @@ class HouseholdBillTextFormatter(private val strings: StringSource, private val 
             appendLine(s(R.string.household_billtext_title, BillTextFormatter.monthLabel(ym, locale)))
             appendLine()
             for (item in shown) {
-                appendLine(single.format(item.provider, item.bill, item.settlement, includeFooter = false))
+                appendLine(single.format(item.provider, item.bill, item.settlement, includeFooter = false, marks = item.marks))
                 appendLine()
             }
             appendLine(s(R.string.household_billtext_grand_due, BillTextFormatter.money(grandDuePaise(shown))))
