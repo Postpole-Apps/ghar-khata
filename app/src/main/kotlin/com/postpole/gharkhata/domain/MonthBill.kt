@@ -16,6 +16,9 @@ enum class BillLineKind {
     /** Negative amount: money the household already gave against this month's bill. */
     ALREADY_GIVEN,
 
+    /** Positive amount already due when the khata started; sits on the provider's start month. */
+    OPENING_DUE,
+
     PREVIOUS_BALANCE,
 }
 

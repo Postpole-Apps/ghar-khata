@@ -515,6 +515,7 @@ private fun ExtraLine(line: BillLine) {
         BillLineKind.PAID_LEAVES -> stringResource(R.string.bill_line_paid_leaves)
         BillLineKind.DEDUCTION -> stringResource(R.string.bill_line_deduction, formatQty(line.quantity))
         BillLineKind.ALREADY_GIVEN -> stringResource(R.string.bill_line_already_given)
+        BillLineKind.OPENING_DUE -> stringResource(R.string.bill_line_opening_due)
         else -> return
     }
     val right = if (line.kind == BillLineKind.DEDUCTION || line.kind == BillLineKind.ALREADY_GIVEN || line.amountPaise != 0L) BillTextFormatter.money(line.amountPaise)

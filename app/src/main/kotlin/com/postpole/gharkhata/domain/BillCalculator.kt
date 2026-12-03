@@ -56,6 +56,9 @@ object BillCalculator {
         val given = adjustments
             .filter { it.providerId == provider.id && it.kind == AdjustmentKind.ALREADY_GIVEN }
             .associate { it.yearMonth to it.amountPaise }
+        val opening = adjustments
+            .filter { it.providerId == provider.id && it.kind == AdjustmentKind.OPENING_DUE }
+            .associate { it.yearMonth to it.amountPaise }
         var previous = 0L
         val target = YearMonth.of(yearMonth / 100, yearMonth % 100)
         var m = YearMonth.from(LocalDate.ofEpochDay(provider.startEpochDay))
@@ -64,10 +67,10 @@ object BillCalculator {
             val code = m.year * 100 + m.monthValue
             val s = own[code]
             previous = if (s != null) s.billedPaise - s.paidPaise
-            else previous + month(provider, rates, marks, code, today, given[code] ?: 0L, inactivePeriods).totalPaise
+            else previous + month(provider, rates, marks, code, today, given[code] ?: 0L, opening[code] ?: 0L, inactivePeriods).totalPaise
             m = m.plusMonths(1)
         }
-        val bill = month(provider, rates, marks, yearMonth, today, given[yearMonth] ?: 0L, inactivePeriods)
+        val bill = month(provider, rates, marks, yearMonth, today, given[yearMonth] ?: 0L, opening[yearMonth] ?: 0L, inactivePeriods)
         if (previous == 0L) return bill
         val lines = bill.lines + BillLine(BillLineKind.PREVIOUS_BALANCE, amountPaise = previous)
         return MonthBill(yearMonth, lines, bill.totalPaise, previous, bill.totalPaise + previous)
@@ -81,6 +84,7 @@ object BillCalculator {
         yearMonth: Int,
         today: Long,
         givenPaise: Long,
+        openingPaise: Long,
         inactivePeriods: List<ProviderInactivePeriodEntity>,
     ): MonthBill {
         val ym =YearMonth.of(yearMonth / 100, yearMonth % 100)
@@ -210,12 +214,18 @@ object BillCalculator {
                 }
             }
         }
+        var net = total
+        if (openingPaise > 0L) {
+            // Added in full (not prorated) to this month's own total.
+            lines += BillLine(BillLineKind.OPENING_DUE, amountPaise = openingPaise)
+            net += openingPaise
+        }
         if (givenPaise > 0L) {
             // A deduction, like MONTHLY_FIXED absences. The total (and so the due) may go negative: a credit.
             lines += BillLine(BillLineKind.ALREADY_GIVEN, amountPaise = -givenPaise)
-            return MonthBill(yearMonth, lines, total - givenPaise, 0L, total - givenPaise)
+            net -= givenPaise
         }
-        return MonthBill(yearMonth, lines, total, 0L, total)
+        return MonthBill(yearMonth, lines, net, 0L, net)
     }
 
     private fun BigDecimal.roundPaise(): Long = setScale(0, RoundingMode.HALF_UP).longValueExact()

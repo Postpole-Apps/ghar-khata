@@ -381,6 +381,66 @@ class BillCalculatorTest {
         assertEquals(900_000L, bill.totalPaise)
     }
 
+    // ---- Opening due ----
+
+    private fun opening(ym: Int, paise: Long) = com.postpole.gharkhata.data.MonthAdjustmentEntity(
+        providerId = 1, yearMonth = ym, kind = com.postpole.gharkhata.data.AdjustmentKind.OPENING_DUE,
+        amountPaise = paise, recordedOnEpochDay = 0,
+    )
+
+    // Maid ₹3,000/month, started Nov 16: 15 of 30 days = ₹1,500 of work. ₹500 (50000) already due at start.
+    private val midMonth get() = provider(BillingMode.MONTHLY_FIXED, Schedule.ALL_DAYS, start = day(16))
+    private val monthlyRates get() = listOf(rate(day(16), 300_000))
+
+    @Test fun openingDue_addedInFull_onStartMonth() {
+        val bill = computeGiven(midMonth, monthlyRates, listOf(opening(nov, 50_000)))
+        assertEquals(200_000L, bill.totalPaise) // 150000 prorated work + 50000 in full
+        assertEquals(200_000L, bill.duePaise)
+        assertEquals(150_000L, bill.lines.single { it.kind == BillLineKind.RATE_SEGMENT }.amountPaise)
+        assertEquals(50_000L, bill.lines.single { it.kind == BillLineKind.OPENING_DUE }.amountPaise)
+        assertEquals(150_000L, computeGiven(midMonth, monthlyRates, emptyList()).duePaise)
+    }
+
+    @Test fun openingDue_carriesIntoNextMonth_whenUnsettled() {
+        val dec = computeGiven(midMonth, monthlyRates, listOf(opening(nov, 50_000)), ym = 202612)
+        assertEquals(200_000L, dec.previousBalancePaise)
+        assertEquals(300_000L, dec.totalPaise)
+        assertEquals(500_000L, dec.duePaise)
+        assertTrue(dec.lines.none { it.kind == BillLineKind.OPENING_DUE })
+    }
+
+    @Test fun openingDue_notAddedAgain_afterFullSettlement() {
+        val s = listOf(MonthSettlementEntity(1, nov, 200_000, 200_000, 0))
+        val dec = computeGiven(midMonth, monthlyRates, listOf(opening(nov, 50_000)), s, ym = 202612)
+        assertEquals(0L, dec.previousBalancePaise)
+        assertEquals(300_000L, dec.duePaise)
+    }
+
+    @Test fun openingDue_shortSettlement_carriesRemainder() {
+        val s = listOf(MonthSettlementEntity(1, nov, 200_000, 150_000, 0))
+        val dec = computeGiven(midMonth, monthlyRates, listOf(opening(nov, 50_000)), s, ym = 202612)
+        assertEquals(50_000L, dec.previousBalancePaise)
+        assertEquals(350_000L, dec.duePaise)
+    }
+
+    @Test fun openingDue_plusAlreadyGiven_onSameMonth() {
+        val bill = computeGiven(midMonth, monthlyRates, listOf(opening(nov, 50_000), given(nov, 30_000)))
+        assertEquals(170_000L, bill.totalPaise) // 150000 + 50000 - 30000
+        assertEquals(50_000L, bill.lines.single { it.kind == BillLineKind.OPENING_DUE }.amountPaise)
+        assertEquals(-30_000L, bill.lines.single { it.kind == BillLineKind.ALREADY_GIVEN }.amountPaise)
+    }
+
+    @Test fun openingDue_doesNotReplaceGenuinePrevious() {
+        // An unpaid October settlement exists before the start month: its ₹1,000 still shows as previous balance.
+        val s = listOf(MonthSettlementEntity(1, 202610, 100_000, 0, 0))
+        val bill = computeGiven(midMonth, monthlyRates, listOf(opening(nov, 50_000)), s)
+        assertEquals(100_000L, bill.previousBalancePaise)
+        assertEquals(200_000L, bill.totalPaise)
+        assertEquals(300_000L, bill.duePaise)
+        assertEquals(1, bill.lines.count { it.kind == BillLineKind.OPENING_DUE })
+        assertEquals(100_000L, bill.lines.single { it.kind == BillLineKind.PREVIOUS_BALANCE }.amountPaise)
+    }
+
     @Test fun noRates_stillBillsZero() {
         assertEquals(0L, compute(provider(BillingMode.PER_UNIT, Schedule.ALL_DAYS), emptyList()).totalPaise)
     }

@@ -547,4 +547,10 @@
     <string name="provider_discard_message_unnamed">This provider has not been saved.</string>
     <string name="provider_discard_action">Discard</string>
     <string name="provider_keep_editing">Keep editing</string>
+    <string name="provider_opening_due">Already due when you started</string>
+    <string name="provider_opening_due_hint">Amount you already owed this person when you started this khata. It is added to the first month\'s bill.</string>
+    <string name="provider_opening_due_invalid">Enter a valid amount, or leave this blank.</string>
+    <string name="provider_opening_due_locked_hint">This month is already marked paid, so this amount can\'t be changed. It is already in the bill.</string>
+    <string name="bill_line_opening_due">Due from before this khata started</string>
+    <string name="billtext_opening_due">Due from before this khata started: %1$s</string>
 </resources>

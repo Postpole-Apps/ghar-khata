@@ -73,4 +73,10 @@ class ProviderRepository @Inject constructor(
     suspend fun saveAdjustment(a: MonthAdjustmentEntity) { adjustments.upsert(a) }
     suspend fun deleteAlreadyGiven(providerId: Long, yyyymm: Int) =
         adjustments.delete(providerId, yyyymm, AdjustmentKind.ALREADY_GIVEN)
+
+    /** The provider's single OPENING_DUE row (whatever month it sits on), or null. */
+    suspend fun getOpeningDue(providerId: Long): MonthAdjustmentEntity? =
+        adjustments.observeFor(providerId).first().firstOrNull { it.kind == AdjustmentKind.OPENING_DUE }
+    suspend fun deleteOpeningDue(providerId: Long, yyyymm: Int) =
+        adjustments.delete(providerId, yyyymm, AdjustmentKind.OPENING_DUE)
 }

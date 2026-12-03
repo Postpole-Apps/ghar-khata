@@ -119,6 +119,18 @@ class BillTextFormatterTest {
         assertEquals(null, BillTextFormatter.whatsAppChatUrl("12"))
     }
 
+    @Test fun openingDue_lineAppearsInTextAndAddsToDue() {
+        val opening = com.postpole.gharkhata.data.MonthAdjustmentEntity(
+            providerId = 1, yearMonth = 202610, kind = com.postpole.gharkhata.data.AdjustmentKind.OPENING_DUE,
+            amountPaise = 15_050, recordedOnEpochDay = 0,
+        )
+        val base = BillCalculator.compute(milk, rates, marks, 202610, day(11, 5), settled)
+        val b = BillCalculator.compute(milk, rates, marks, 202610, day(11, 5), settled, listOf(opening))
+        val text = formatter.format(milk, b)
+        assertTrue(text, text.contains("Due from before this khata started: ₹150.50"))
+        assertEquals(base.duePaise + 15_050, b.duePaise)
+    }
+
     @Test fun alreadyGiven_lineAppearsInTextAndReducesDue() {
         val given = com.postpole.gharkhata.data.MonthAdjustmentEntity(
             providerId = 1, yearMonth = 202610, kind = com.postpole.gharkhata.data.AdjustmentKind.ALREADY_GIVEN,

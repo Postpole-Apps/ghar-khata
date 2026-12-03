@@ -87,7 +87,7 @@ class BackupRepositoryTest {
     fun export_isVersionedAndNamed() {
         val json = export()
         assertEquals(true, json.contains("\"format\": \"postpole-backup\""))
-        assertEquals(true, json.contains("\"version\": 5"))
+        assertEquals(true, json.contains("\"version\": 6"))
     }
 
     @Test
@@ -254,7 +254,32 @@ class BackupRepositoryTest {
         assertRejected("""{"version":4,"providers":[]}""", BackupRejectReason.NOT_BACKUP)
     }
 
-    @Test fun newerVersion_reasonNewer() = assertRejected(file(version = 6), BackupRejectReason.NEWER_VERSION)
+    @Test fun newerVersion_reasonNewer() = assertRejected(file(version = 7), BackupRejectReason.NEWER_VERSION)
+
+    @Test fun v6_roundTrip_withOpeningDue() = runBlocking {
+        val id = db.providerDao().upsert(provider("Maid"))
+        db.monthAdjustmentDao().upsert(MonthAdjustmentEntity(providerId = id, yearMonth = 202611, kind = AdjustmentKind.OPENING_DUE, amountPaise = 15_050, recordedOnEpochDay = 20_020))
+        db.monthAdjustmentDao().upsert(MonthAdjustmentEntity(providerId = id, yearMonth = 202611, kind = AdjustmentKind.ALREADY_GIVEN, amountPaise = 5_000, recordedOnEpochDay = 20_020))
+        val before = db.monthAdjustmentDao().getAll()
+        val json = export()
+        assertEquals(true, json.contains("\"kind\": \"OPENING_DUE\""))
+        db.providerDao().deleteAll()
+        assertEquals(1, importText(json))
+        assertEquals(before, db.monthAdjustmentDao().getAll())
+    }
+
+    @Test fun v5_fileWithoutOpeningDue_stillImports() = runBlocking {
+        val v5 = file(version = 5)
+        assertEquals(1, importText(v5))
+        assertEquals(listOf(AdjustmentKind.ALREADY_GIVEN), db.monthAdjustmentDao().getAll().map { it.kind })
+    }
+
+    @Test fun v6_openingDue_importsAndUnknownKindIsInvalid() = runBlocking {
+        val good = file(version = 6, adjustment = adjJson().replace("ALREADY_GIVEN", "OPENING_DUE"))
+        assertEquals(1, importText(good))
+        assertEquals(listOf(AdjustmentKind.OPENING_DUE), db.monthAdjustmentDao().getAll().map { it.kind })
+        assertRejected(file(version = 6, adjustment = adjJson().replace("ALREADY_GIVEN", "BONUS")), BackupRejectReason.INVALID_DATA)
+    }
 
     @Test fun olderThanMinimum_reasonInvalid() = assertRejected(file(version = 1))
 
