@@ -599,8 +599,8 @@ internal fun CalendarGrid(state: MonthState, firstDay: DayOfWeek, onCellClick: (
             DayOfWeek.SUNDAY -> R.string.day_short_sun
         }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column {
+        Row(Modifier.fillMaxWidth()) {
             names.forEach {
                 Text(
                     stringResource(it).take(1),
@@ -613,7 +613,7 @@ internal fun CalendarGrid(state: MonthState, firstDay: DayOfWeek, onCellClick: (
         }
         val slots: List<DayCell?> = List(lead) { null } + state.cells
         slots.chunked(7).forEach { week ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.fillMaxWidth()) {
                 for (i in 0 until 7) {
                     val cell = week.getOrNull(i)
                     if (cell == null) Spacer(Modifier.weight(1f)) else {
@@ -669,9 +669,11 @@ private fun DayCellView(cell: DayCell, state: MonthState, modifier: Modifier, on
     }
     val editLabel = stringResource(R.string.month_cell_edit)
     Column(
-        modifier.height(52.dp).clip(RoundedCornerShape(16.dp)).background(finalBg)
+        // The 2 dp outer padding sits inside the clickable so the touch target grows without changing the look.
+        modifier.height(56.dp)
             .semantics(mergeDescendants = true) { contentDescription = desc }
-            .clickable(enabled = cell.editable, onClickLabel = editLabel, role = Role.Button, onClick = onClick),
+            .clickable(enabled = cell.editable, onClickLabel = editLabel, role = Role.Button, onClick = onClick)
+            .padding(2.dp).clip(RoundedCornerShape(16.dp)).background(finalBg),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
