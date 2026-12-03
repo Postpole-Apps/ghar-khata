@@ -336,7 +336,9 @@ internal fun ProviderEditContent(
                 onClick = onSave,
                 container = gk.hero,
                 horizontalPadding = 20.dp,
-                enabled = saveEnabled,
+                // Stays tappable while invalid: Save then reveals the errors (blank required fields included).
+                enabled = true,
+                dimmed = !saveEnabled,
             ) {
                 Text(stringResource(R.string.provider_save), color = gk.lime, style = MaterialTheme.typography.labelLarge)
             }

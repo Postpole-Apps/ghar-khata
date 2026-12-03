@@ -1,14 +1,17 @@
 package com.postpole.gharkhata.ui.month
 
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -29,43 +32,41 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.ui.graphics.Color
-import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.postpole.gharkhata.R
 import com.postpole.gharkhata.data.BillingMode
 import com.postpole.gharkhata.data.DayMarkEntity
 import com.postpole.gharkhata.data.DayStatus
 import com.postpole.gharkhata.data.ProviderEntity
+import com.postpole.gharkhata.domain.NumberInput
 import com.postpole.gharkhata.domain.Schedule
 import com.postpole.gharkhata.domain.usualQty
 import com.postpole.gharkhata.ui.provider.ProviderAvatar
@@ -118,8 +119,10 @@ internal fun DayMarkSheetContent(
     var status by remember { mutableStateOf(if (mark?.status == DayStatus.EXTRA || mark == null) DayStatus.PRESENT else mark.status) }
     var qty by remember { mutableStateOf(formatQty(mark?.qty ?: Schedule.usualQty(provider, epochDay))) }
     var note by remember { mutableStateOf(mark?.note.orEmpty()) }
-    val value = com.postpole.gharkhata.domain.NumberInput.parseQty(qty)
-    val canSave = status == DayStatus.ABSENT || !perUnit || (value != null && value > 0.0)
+    var submitted by remember { mutableStateOf(false) }
+    val value = NumberInput.parseQty(qty)
+    val canSave = status == DayStatus.ABSENT || !perUnit || value != null
+    val qtyError = submitted && !canSave
     val unit = provider.unitLabel
     val step = if (unit.trim().equals("L", ignoreCase = true)) "0.5" else "1"
 
@@ -183,6 +186,13 @@ internal fun DayMarkSheetContent(
                         Text(qty, style = GharNumerals.L)
                         Text(unit, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 6.dp, bottom = 6.dp))
                     }
+                    if (qtyError) {
+                        Text(
+                            stringResource(R.string.provider_qty_invalid),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = cs.error,
+                        )
+                    }
                     Text(
                         stringResource(R.string.daysheet_usual, "${formatQty(Schedule.usualQty(provider, epochDay))} $unit", step),
                         style = MaterialTheme.typography.bodyMedium,
@@ -242,8 +252,12 @@ internal fun DayMarkSheetContent(
                 Box(
                     Modifier.heightIn(min = 48.dp).clip(CircleShape)
                         .background(if (canSave) gk.hero else cs.surfaceContainerHigh)
-                        .clickable(enabled = canSave, role = Role.Button) {
-                            onSave(status, if (perUnit && status != DayStatus.ABSENT) value else null, note)
+                        .clickable(role = Role.Button) {
+                            if (canSave) {
+                                onSave(status, if (perUnit && status != DayStatus.ABSENT) value else null, note)
+                            } else {
+                                submitted = true
+                            }
                         }
                         .padding(horizontal = 32.dp),
                     contentAlignment = Alignment.Center,

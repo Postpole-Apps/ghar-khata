@@ -6,7 +6,6 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -83,13 +82,20 @@ class AlreadyGivenDialogTest {
         assertEquals(1, taps)
     }
 
-    @Test fun save_disabledUntilPositiveAmount_thenReturnsPaiseAndNote() {
+    @Test fun save_withInvalidAmount_isBlockedAndShowsError() {
         showDialog()
-        compose.onNodeWithContentDescription("Save").assertIsNotEnabled()
         compose.onNodeWithText("Amount").performTextInput("0")
-        compose.onNodeWithContentDescription("Save").assertIsNotEnabled()
-        compose.onNodeWithText("Amount").performTextInput("abc")
-        compose.onNodeWithContentDescription("Save").assertIsNotEnabled()
+        compose.onNodeWithText("Enter an amount up to 9,99,99,999").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Save").performClick()
+        assertNull(saved)
+    }
+
+    @Test fun save_withBlankAmount_showsErrorAndDoesNotSave() {
+        showDialog()
+        compose.onNodeWithText("Enter an amount up to 9,99,99,999").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Save").performClick()
+        compose.onNodeWithText("Enter an amount up to 9,99,99,999").assertIsDisplayed()
+        assertNull(saved)
     }
 
     @Test fun save_withAmount_callsOnSave() {

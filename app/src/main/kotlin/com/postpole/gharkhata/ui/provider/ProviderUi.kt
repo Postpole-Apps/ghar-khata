@@ -113,6 +113,8 @@ internal fun PillButton(
     modifier: Modifier = Modifier,
     horizontalPadding: Dp = 16.dp,
     enabled: Boolean = true,
+    /** Look disabled while still accepting taps (e.g. Save that reveals what is missing). */
+    dimmed: Boolean = !enabled,
     content: @Composable RowScope.() -> Unit,
 ) {
     Box(
@@ -121,7 +123,7 @@ internal fun PillButton(
     ) {
         Row(
             Modifier.height(PILL_HEIGHT).clip(CircleShape).background(container).padding(horizontal = horizontalPadding)
-                .alpha(if (enabled) 1f else 0.38f),
+                .alpha(if (dimmed) 0.38f else 1f),
             verticalAlignment = Alignment.CenterVertically,
             content = content,
         )

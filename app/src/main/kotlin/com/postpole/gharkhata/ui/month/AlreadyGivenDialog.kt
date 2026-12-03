@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -28,9 +29,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.postpole.gharkhata.R
 import com.postpole.gharkhata.domain.Money
+import com.postpole.gharkhata.domain.NumberInput
 import com.postpole.gharkhata.ui.theme.GharNumerals
 import com.postpole.gharkhata.ui.theme.GharShapesExtra
 import java.time.YearMonth
@@ -57,7 +60,10 @@ internal fun AlreadyGivenDialog(
     var amount by rememberSaveable { mutableStateOf(initialPaise?.let(::plainAmount).orEmpty()) }
     var note by rememberSaveable { mutableStateOf(initialNote.orEmpty()) }
     var showClearConfirm by rememberSaveable { mutableStateOf(false) }
-    val paise = com.postpole.gharkhata.domain.NumberInput.parseAmountPaise(amount)
+    var submitted by rememberSaveable { mutableStateOf(false) }
+    val paise = NumberInput.parseAmountPaise(amount)
+    // Blank only complains after a Save attempt; anything else invalid shows at once.
+    val showError = paise == null && (amount.isNotEmpty() || submitted)
 
     val title: @Composable () -> Unit = {
         Text(stringResource(R.string.month_already_given_title), style = MaterialTheme.typography.headlineSmall)
@@ -69,12 +75,14 @@ internal fun AlreadyGivenDialog(
                 onValueChange = { amount = it },
                 label = { Text(stringResource(R.string.month_already_given_amount)) },
                 prefix = { Text("₹") },
-                isError = amount.isNotEmpty() && paise == null,
-                supportingText = if (amount.isNotEmpty() && paise == null) {
+                isError = showError,
+                supportingText = if (showError) {
                     { Text(stringResource(R.string.paid_invalid)) }
-                } else null,
+                } else {
+                    null
+                },
                 singleLine = true,
-                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 textStyle = GharNumerals.M,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -103,8 +111,9 @@ internal fun AlreadyGivenDialog(
     val saveLabel = stringResource(R.string.provider_save)
     val confirm: @Composable () -> Unit = {
         Button(
-            enabled = paise != null,
-            onClick = { onSave(paise ?: return@Button, note) },
+            onClick = {
+                if (paise == null) submitted = true else onSave(paise, note)
+            },
             shape = CircleShape,
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.primary,

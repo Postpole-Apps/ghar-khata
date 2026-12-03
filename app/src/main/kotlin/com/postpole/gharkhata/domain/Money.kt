@@ -6,7 +6,7 @@ import kotlin.math.abs
 object Money {
     private const val RUPEE = "₹"
     private val DECIMAL_COMMA = Regex("""\d+,\d{1,2}""")
-    private val NUMBER =Regex("""\d+(\.\d{1,2})?""")
+    private val NUMBER = Regex("""\d+(\.\d{1,2})?""")
 
     /** Whole rupees, rounded half-up (half away from zero for negatives). */
     fun toDisplayRupees(paise: Long): Long {
