@@ -531,4 +531,9 @@
     <string name="rate_history_remove_message">Days from %1$s will use the earlier rate, %2$s. Bills for those days will change.</string>
     <string name="rate_history_remove_settled">Some of these months are already marked paid. Their bills will change.</string>
     <string name="rate_history_remove_action">Remove</string>
+    <string name="provider_discard_title">Discard changes?</string>
+    <string name="provider_discard_message">Your edits to %1$s have not been saved.</string>
+    <string name="provider_discard_message_unnamed">This provider has not been saved.</string>
+    <string name="provider_discard_action">Discard</string>
+    <string name="provider_keep_editing">Keep editing</string>
 </resources>

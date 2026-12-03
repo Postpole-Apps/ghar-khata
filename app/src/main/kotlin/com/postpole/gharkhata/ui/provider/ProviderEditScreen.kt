@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -126,7 +127,14 @@ fun ProviderEditScreen(onBack: () -> Unit, onDeleted: () -> Unit = onBack, viewM
     val errors by viewModel.errors.collectAsStateWithLifecycle()
     val archived by viewModel.archived.collectAsStateWithLifecycle()
     val rateHistory by viewModel.rateHistory.collectAsStateWithLifecycle()
+    val dirty by viewModel.isDirty.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+
+    var confirmDiscard by rememberSaveable { mutableStateOf(false) }
+    fun requestClose() {
+        if (dirty) confirmDiscard = true else onBack()
+    }
+    BackHandler(enabled = dirty) { requestClose() }
 
     var showProSheet by remember { mutableStateOf(false) }
     var restoreLimitSheet by remember { mutableStateOf(false) }
@@ -157,7 +165,7 @@ fun ProviderEditScreen(onBack: () -> Unit, onDeleted: () -> Unit = onBack, viewM
         onSelectType = viewModel::selectType,
         onToggleDay = viewModel::toggleDay,
         onSave = { save(null) },
-        onClose = onBack,
+        onClose = ::requestClose,
         onPickStart = { showStartPicker = true },
         onArchive = { confirmArchive = true },
         onDelete = { confirmDelete = true },
@@ -208,6 +216,16 @@ fun ProviderEditScreen(onBack: () -> Unit, onDeleted: () -> Unit = onBack, viewM
             showEffectivePicker = false
         }
     }
+    if (confirmDiscard && dirty) {
+        DiscardChangesDialog(
+            name = form.name.trim(),
+            onKeepEditing = { confirmDiscard = false },
+            onDiscard = {
+                confirmDiscard = false
+                onBack()
+            },
+        )
+    }
     if (confirmArchive) {
         AlertDialog(
             onDismissRequest = { confirmArchive = false },
@@ -244,6 +262,35 @@ fun ProviderEditScreen(onBack: () -> Unit, onDeleted: () -> Unit = onBack, viewM
     }
     if (showProSheet) ProSheet(onDismiss = { showProSheet = false })
     if (restoreLimitSheet) ProSheet(onDismiss = { restoreLimitSheet = false }, reason = ProReason.PROVIDER_LIMIT)
+}
+
+/** "Discard changes?" confirm shown when leaving a dirty form. A blank [name] uses the unnamed body. */
+@Composable
+internal fun DiscardChangesDialog(name: String, onKeepEditing: () -> Unit, onDiscard: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onKeepEditing,
+        title = { Text(stringResource(R.string.provider_discard_title)) },
+        text = {
+            Text(
+                if (name.isNotBlank()) {
+                    stringResource(R.string.provider_discard_message, name)
+                } else {
+                    stringResource(R.string.provider_discard_message_unnamed)
+                },
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onDiscard, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.provider_discard_action), color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onKeepEditing, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.provider_keep_editing))
+            }
+        },
+    )
 }
 
 /** Stateless Add/Edit form (also used by the screenshot tests). */
