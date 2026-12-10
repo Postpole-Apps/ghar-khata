@@ -102,7 +102,10 @@ class BillTextFormatter(private val strings: StringSource, private val locale: L
         /** "₹870", or "₹870.50" when there are paise. */
         fun money(paise: Long): String = if (paise % 100 == 0L) Money.format(paise) else Money.formatWithPaise(paise)
 
-        fun qty(q: Double): String = if (q % 1.0 == 0.0) q.toLong().toString() else q.toString()
+        /** Western digits and '.' whatever the device locale; never scientific notation. */
+        fun qty(q: Double): String =
+            if (q % 1.0 == 0.0) q.toLong().toString()
+            else java.math.BigDecimal.valueOf(q).stripTrailingZeros().toPlainString()
 
         fun monthLabel(ym: YearMonth, locale: Locale): String =
             ym.format(DateTimeFormatter.ofPattern("MMMM yyyy", locale))
