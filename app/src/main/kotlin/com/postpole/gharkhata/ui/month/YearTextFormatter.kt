@@ -15,12 +15,12 @@ class YearTextFormatter(private val strings: StringSource, private val locale: L
     private fun s(resId: Int, vararg args: Any) = strings.get(resId, args)
 
     fun format(providerName: String, summary: YearSummary): String = buildString {
-        appendLine(s(R.string.yeartext_title, providerName, summary.year))
+        appendLine(s(R.string.yeartext_title, providerName, summary.year.toString()))
         appendLine()
         if (summary.months.isEmpty()) {
             appendLine(s(R.string.yeartext_empty))
         } else {
-            appendLine(s(R.string.yeartext_billed, summary.year, Money.format(summary.totalBilledPaise)))
+            appendLine(s(R.string.yeartext_billed, summary.year.toString(),Money.format(summary.totalBilledPaise)))
             appendLine(s(R.string.yeartext_paid, Money.format(summary.totalPaidPaise)))
             appendLine(s(R.string.yeartext_outstanding, Money.format(summary.outstandingPaise)))
             appendLine()

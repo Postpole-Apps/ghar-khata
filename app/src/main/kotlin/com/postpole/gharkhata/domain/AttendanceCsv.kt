@@ -82,7 +82,7 @@ object AttendanceCsv {
                 val bill = BillCalculator.compute(p, pRates, pMarks, code, today, pSettlements, pAdjustments, pPeriods)
                 val s = pSettlements.firstOrNull { it.yearMonth == code }
                 row(
-                    "bill", p.name, "%04d-%02d".format(m.year, m.monthValue), "", "", "", "", "",
+                    "bill", p.name, "%04d-%02d".format(java.util.Locale.ROOT, m.year, m.monthValue), "", "", "", "", "",
                     rupees(bill.totalPaise), rupees(bill.previousBalancePaise), rupees(bill.duePaise),
                     s?.let { rupees(it.paidPaise) }.orEmpty(),
                     s?.let { LocalDate.ofEpochDay(it.paidOnEpochDay).toString() }.orEmpty(),
@@ -115,7 +115,7 @@ object AttendanceCsv {
         append(cells.joinToString(",") { escape(it) }).append("\r\n")
     }
 
-    private fun period(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).let { "%04d-%02d".format(it.year, it.monthValue) }
+    private fun period(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).let { "%04d-%02d".format(java.util.Locale.ROOT, it.year, it.monthValue) }
 
     private fun qtyText(q: Double): String = if (q % 1.0 == 0.0) q.toLong().toString() else q.toString()
 
