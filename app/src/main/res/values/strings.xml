@@ -458,6 +458,7 @@
     <string name="year_share">Share year</string>
     <string name="year_share_cd">Share %1$s\'s %2$d summary</string>
     <string name="year_share_chooser">Share year summary</string>
+    <string name="year_share_failed">No app found to share the year summary.</string>
     <string name="yeartext_title">%1$s · %2$s</string>
     <string name="yeartext_billed">Billed in %1$s: %2$s</string>
     <string name="yeartext_paid">Paid: %1$s</string>
