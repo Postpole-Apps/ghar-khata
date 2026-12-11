@@ -35,7 +35,7 @@ object Money {
      * A leading minus is accepted; callers that need a positive amount must check the sign.
      */
     fun parse(text: String): Long? {
-        val raw = text.trim()
+        val raw = NumberInput.ascii(text).trim()
         val negative = raw.startsWith("-") || raw.startsWith("$RUPEE-")
         val body = raw.replace(RUPEE, "").removePrefix("-").trim()
         // A lone comma followed by 1-2 digits ("1,5", "12,50") is a decimal comma; otherwise commas are grouping.
