@@ -95,6 +95,14 @@ data class MonthState(
 
     val yearMonthValue: YearMonth get() = YearMonth.of(yearMonth / 100, yearMonth % 100)
 
+    /** Loaded provider whose visible month has no logged day yet: the Month screen shows a how-to hint. */
+    val hasNoEntries: Boolean
+        get() = loaded && provider != null && cells.none { it.mark != null }
+
+    /** Nothing billable: no rate segments and nothing due. The Bill screen shows a message and disables sharing. */
+    val nothingToBill: Boolean
+        get() = bill != null && bill.duePaise == 0L && bill.lines.none { it.kind == BillLineKind.RATE_SEGMENT }
+
     /** The month is already marked paid, so changing days changes a bill the user has settled. */
     val settled: Boolean get() = settlement != null
 

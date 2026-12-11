@@ -262,6 +262,25 @@ internal fun BillPreviewContent(
             if (state.loaded) Text(stringResource(R.string.month_not_found), color = gk.onHero, modifier = Modifier.padding(24.dp))
             return@Column
         }
+        if (state.nothingToBill) {
+            Column(
+                Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Text(
+                    stringResource(R.string.bill_nothing_to_bill),
+                    style = MaterialTheme.typography.bodyLarge, color = gk.onHero,
+                    modifier = Modifier.testTag("bill_empty_message"),
+                )
+                BigButton(
+                    stringResource(R.string.bill_share_text), Icons.Outlined.Share,
+                    container = cs.surfaceContainerHigh, content = cs.onSurface,
+                    modifier = Modifier.fillMaxWidth().testTag("bill_share_disabled"),
+                    enabled = false, onClick = onShareText,
+                )
+            }
+            return@Column
+        }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),

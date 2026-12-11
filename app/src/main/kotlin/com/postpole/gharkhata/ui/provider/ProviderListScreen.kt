@@ -326,12 +326,33 @@ internal fun ProviderListContent(
                     }
                 }
                 if (state.active.isEmpty() && (!showArchived || state.archived.isEmpty())) {
-                    item {
-                        Text(
-                            stringResource(R.string.providers_empty),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(8.dp),
-                        )
+                    item(key = "empty") {
+                        Column(
+                            Modifier.fillMaxWidth().padding(8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Text(
+                                stringResource(R.string.providers_empty),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            PillButton(
+                                onClick = onAddProvider,
+                                container = MaterialTheme.colorScheme.primary,
+                                horizontalPadding = 24.dp,
+                            ) {
+                                Icon(
+                                    Icons.Outlined.PersonAdd, contentDescription = null,
+                                    modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onPrimary,
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    stringResource(R.string.providers_empty_add),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                )
+                            }
+                        }
                     }
                 }
                 if (state.noMatch) {

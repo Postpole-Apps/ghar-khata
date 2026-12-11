@@ -55,7 +55,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -273,6 +275,14 @@ internal fun ProviderMonthContent(
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    )
+                }
+                if (state.hasNoEntries) {
+                    Text(
+                        stringResource(R.string.month_empty_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("month_empty_hint"),
                     )
                 }
                 CalendarGrid(state, firstDay, onCellClick)
@@ -737,11 +747,12 @@ internal fun BigButton(
     content: Color,
     modifier: Modifier = Modifier,
     badge: Boolean = false,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     Row(
-        modifier.heightIn(min = 56.dp).clip(CircleShape).background(container)
-            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = if (badge) 12.dp else 16.dp),
+        modifier.heightIn(min = 56.dp).alpha(if (enabled) 1f else 0.38f).clip(CircleShape).background(container)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = if (badge) 12.dp else 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {

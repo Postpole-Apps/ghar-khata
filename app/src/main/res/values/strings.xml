@@ -74,7 +74,10 @@
     <string name="providers_active_header">Active · %1$d</string>
     <string name="providers_archived_header">Archived</string>
     <string name="providers_add">Add</string>
-    <string name="providers_empty">No providers yet. Tap Add to create one.</string>
+    <string name="providers_empty">No providers yet. Add your first one to start tracking.</string>
+    <string name="providers_empty_add">Add provider</string>
+    <string name="month_empty_hint">Nothing logged this month yet. Tap a day on the calendar to log it.</string>
+    <string name="bill_nothing_to_bill">Nothing to bill for this month yet. Log some days first, then come back to share the bill.</string>
     <string name="providers_search_label">Search providers by name</string>
     <string name="providers_search_no_match">No provider matches</string>
     <string name="providers_search_clear">Clear</string>
