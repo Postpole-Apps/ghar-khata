@@ -4,6 +4,12 @@ import android.content.Context
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -71,23 +77,31 @@ fun YearSummaryScreen(
     }
     val context = LocalContext.current
     val formatter = remember(context) { YearTextFormatter(StringSource { id, args -> context.getString(id, *args) }) }
-    YearSummaryContent(
-        state, onBack, viewModel::previousYear, viewModel::nextYear,
-        onShare = {
-            val provider = state.provider
-            val summary = state.summary
-            if (provider != null && summary != null) {
-                shareYearText(context, formatter.format(provider.name, summary))
-                viewModel.onShared(summary.months.size)
-            }
-        },
-    )
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    Box(Modifier.fillMaxSize()) {
+        YearSummaryContent(
+            state, onBack, viewModel::previousYear, viewModel::nextYear,
+            onShare = {
+                val provider = state.provider
+                val summary = state.summary
+                if (provider != null && summary != null) {
+                    val result = shareYearText(context, formatter.format(provider.name, summary))
+                    if (result == LaunchResult.FAILED) {
+                        scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.year_share_failed)) }
+                    } else {
+                        viewModel.onShared(summary.months.size)
+                    }
+                }
+            },
+        )
+        SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+    }
 }
 
-/** Plain text via the system share sheet. Needs no permission. */
-private fun shareYearText(context: Context, text: String) {
-    startShareSafely(context, textShareChooser(text, context.getString(R.string.year_share_chooser)))
-}
+/** Plain text via the system share sheet. Needs no permission. Never throws; the caller shows the failure. */
+internal fun shareYearText(context: Context, text: String): LaunchResult =
+    startActivitySafely(context, textShareChooser(text, context.getString(R.string.year_share_chooser)))
 
 /** Stateless year summary (also used by the screenshot tests). */
 @Composable

@@ -30,9 +30,9 @@ private fun tryLaunch(launcher: (Intent) -> Unit, intent: Intent): Boolean = try
     false
 }
 
-/** Single entry point for external bill shares: adds NEW_TASK outside an Activity, shows a Toast on failure. */
-internal fun startShareSafely(context: Context, intent: Intent, fallback: Intent? = null): LaunchResult {
-    val result = launchSafely(
+/** Starts [intent] without ever throwing: adds NEW_TASK outside an Activity. The caller reports [LaunchResult.FAILED]. */
+internal fun startActivitySafely(context: Context, intent: Intent, fallback: Intent? = null): LaunchResult =
+    launchSafely(
         launcher = { i ->
             if (context !is Activity) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(i)
@@ -40,6 +40,10 @@ internal fun startShareSafely(context: Context, intent: Intent, fallback: Intent
         intent = intent,
         fallback = fallback,
     )
+
+/** Single entry point for external bill shares: shows a Toast on failure. */
+internal fun startShareSafely(context: Context, intent: Intent, fallback: Intent? = null): LaunchResult {
+    val result = startActivitySafely(context, intent, fallback)
     if (result == LaunchResult.FAILED) {
         Toast.makeText(context, R.string.bill_share_failed, Toast.LENGTH_SHORT).show()
     }

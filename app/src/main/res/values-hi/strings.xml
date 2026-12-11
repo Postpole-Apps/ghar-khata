@@ -475,6 +475,7 @@
     <string name="year_share">साल शेयर करें</string>
     <string name="year_share_cd">%1$s का %2$d का सारांश शेयर करें</string>
     <string name="year_share_chooser">साल का सारांश शेयर करें</string>
+    <string name="year_share_failed">साल का सारांश शेयर करने के लिए कोई ऐप नहीं मिला।</string>
     <string name="yeartext_title">%1$s · %2$s</string>
     <string name="yeartext_billed">%1$s में बिल: %2$s</string>
     <string name="yeartext_paid">चुकाया: %1$s</string>

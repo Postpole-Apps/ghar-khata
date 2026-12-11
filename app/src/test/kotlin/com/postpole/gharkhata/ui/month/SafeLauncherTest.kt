@@ -38,6 +38,15 @@ class SafeLauncherTest {
     }
 
     @Test
+    fun yearShare_noHandler_returnsFailed_withoutException() {
+        val base = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val ctx = object : android.content.ContextWrapper(base) {
+            override fun startActivity(intent: Intent) = throw ActivityNotFoundException()
+        }
+        assertEquals(LaunchResult.FAILED, shareYearText(ctx, "year"))
+    }
+
+    @Test
     fun targetedAppBlocked_andChooserFails_returnsFailed() {
         val result = launchSafely({ throw SecurityException() }, wa, chooser)
         assertEquals(LaunchResult.FAILED, result)
