@@ -42,8 +42,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -212,7 +212,7 @@ private fun MonthBars(months: List<MonthSummary>, provider: ProviderEntity) {
     val desc = stringResource(R.string.year_chart_desc, provider.name, year)
     Column(
         Modifier.fillMaxWidth().clip(GharShapesExtra.Card).background(cs.surfaceContainerHigh).padding(16.dp)
-            .semantics { contentDescription = desc },
+            .clearAndSetSemantics { contentDescription = desc },
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         val bar = gk.hero
