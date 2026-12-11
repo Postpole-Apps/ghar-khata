@@ -110,6 +110,12 @@ class BillCopyTest {
         compose.onNodeWithContentDescription("Copy bill text").assertDoesNotExist()
     }
 
+    private val zeroSegment = MonthBill(
+        202611,
+        listOf(BillLine(BillLineKind.RATE_SEGMENT, today - 11, today, 5000, 0.0, 0)),
+        0, 0, 0,
+    )
+
     @Test fun copyButton_touchTargetAtLeast48dp() {
         show()
         compose.onNodeWithContentDescription("Copy bill text").performScrollTo()
@@ -195,8 +201,7 @@ class BillCopyTest {
     }
 
     @Test fun copyDueButton_visibleWhenDueIsZero() {
-        show(bill = empty)
-        compose.onNodeWithContentDescription("Copy bill text").assertDoesNotExist()
+        show(bill = zeroSegment)
         compose.onNodeWithContentDescription("Copy due amount").assertIsDisplayed()
     }
 

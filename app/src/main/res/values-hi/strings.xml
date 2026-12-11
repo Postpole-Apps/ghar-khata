@@ -78,7 +78,14 @@
     <string name="providers_active_header">चालू · %1$d</string>
     <string name="providers_archived_header">संग्रहित</string>
     <string name="providers_add">जोड़ें</string>
-    <string name="providers_empty">अभी कोई सेवा नहीं है। नई सेवा बनाने के लिए जोड़ें दबाएँ।</string>
+    <!-- NEEDS NATIVE REVIEW -->
+    <string name="providers_empty">अभी कोई सेवा नहीं है। हिसाब रखना शुरू करने के लिए अपनी पहली सेवा जोड़ें।</string>
+    <!-- NEEDS NATIVE REVIEW -->
+    <string name="providers_empty_add">सेवा जोड़ें</string>
+    <!-- NEEDS NATIVE REVIEW -->
+    <string name="month_empty_hint">इस महीने अभी कुछ दर्ज नहीं है। दर्ज करने के लिए कैलेंडर में किसी दिन पर दबाएँ।</string>
+    <!-- NEEDS NATIVE REVIEW -->
+    <string name="bill_nothing_to_bill">इस महीने का बिल बनाने के लिए अभी कुछ नहीं है। पहले कुछ दिन दर्ज करें, फिर बिल भेजें।</string>
     <string name="providers_search_label">नाम से सेवा खोजें</string>
     <string name="providers_search_no_match">कोई सेवा नहीं मिली</string>
     <string name="providers_search_clear">हटाएँ</string>
