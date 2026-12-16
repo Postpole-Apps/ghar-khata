@@ -49,6 +49,9 @@ object TodayWidgetState {
         )
     }
 
+    /** The "All as usual" button shows only while some scheduled provider has no stored mark. */
+    fun showAllUsualButton(state: TodayState): Boolean = state.rows.any { it.scheduled && it.mark == null }
+
     /** Attaches the previous-month cue (from [loadPrevBills]) without touching rows or counts. */
     fun withPrevBills(state: TodayState, prevBills: PrevBillsCue?): TodayState = state.copy(prevBills = prevBills)
 
