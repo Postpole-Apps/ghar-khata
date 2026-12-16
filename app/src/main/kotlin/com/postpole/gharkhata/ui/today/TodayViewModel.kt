@@ -8,6 +8,7 @@ import com.postpole.gharkhata.analytics.AnalyticsParams
 import com.postpole.gharkhata.data.BillingMode
 import com.postpole.gharkhata.data.DayMarkEntity
 import com.postpole.gharkhata.data.DayStatus
+import com.postpole.gharkhata.data.MAX_DAY_NOTE_LENGTH
 import com.postpole.gharkhata.data.MonthSettlementEntity
 import com.postpole.gharkhata.data.ProviderEntity
 import com.postpole.gharkhata.data.ProviderRepository
@@ -93,6 +94,8 @@ data class TodayState(
     val showBackupNudge: Boolean = false,
     /** Visible [rows] whose provider has a settlement (marked paid) for the month of [epochDay]. */
     val settledCount: Int = 0,
+    /** Active providers scheduled yesterday with no mark for yesterday (empty = chip hidden or dismissed). */
+    val catchUp: List<ProviderEntity> = emptyList(),
 ) {
     val noProviders: Boolean get() = activeCount == 0
     val canAddProvider: Boolean get() = canAddActiveProvider(activeCount, isPro)
@@ -127,6 +130,9 @@ class TodayViewModel internal constructor(
     val weekStart: StateFlow<WeekStart> = settings.weekStart
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WeekStart.SYSTEM)
 
+    /** Calendar day on which the catch-up chip was dismissed (in-memory only), so it returns the next day. */
+    private val catchUpDismissedOn = MutableStateFlow<Long?>(null)
+
     private val _pendingUndo = MutableStateFlow<UndoableMark?>(null)
 
     /** The most recent change on the selected day, or null. Drives the Undo snackbar. */
@@ -142,7 +148,10 @@ class TodayViewModel internal constructor(
             observeBackupTimes(),
             repository.observeAllInactivePeriods(),
             repository.observeAllSettlements(),
-        ) { prevBills, backup, periods, settlements -> Extras(prevBills, backup, periods, settlements) },
+            combine(repository.observeMarksForDay(todayEpochDay - 1), catchUpDismissedOn) { m, d -> m to d },
+        ) { prevBills, backup, periods, settlements, yesterday ->
+            Extras(prevBills, backup, periods, settlements, yesterday.first, yesterday.second)
+        },
     ) { day, providers, marks, isPro, extras ->
         val (prevBills, backup, allPeriods, allSettlements) = extras
         val dayMonth = yearMonthOf(day)
@@ -170,6 +179,12 @@ class TodayViewModel internal constructor(
             isPro = isPro,
             prevBills = prevBills,
             settledCount = rows.count { it.provider.id in settledIds },
+            catchUp = if (extras.dismissedOn == todayEpochDay) emptyList() else {
+                val marked = extras.yesterdayMarks.map { it.providerId }.toSet()
+                providers.filter {
+                    it.id !in marked && isScheduledOn(it, todayEpochDay - 1, periodsByProvider[it.id].orEmpty())
+                }.sortedWith(compareBy({ it.sortOrder }, { it.id }))
+            },
             // Hidden until the stored timestamps have loaded, so the card never flashes for a recent backup.
             showBackupNudge = backup != null && BackupNudge.shouldShow(
                 nowMillis = System.currentTimeMillis(),
@@ -186,6 +201,8 @@ class TodayViewModel internal constructor(
         val backup: Pair<Long?, Long?>?,
         val periods: List<ProviderInactivePeriodEntity>,
         val settlements: List<MonthSettlementEntity>,
+        val yesterdayMarks: List<DayMarkEntity>,
+        val dismissedOn: Long?,
     )
 
     /** (last backup, last dismiss); null until DataStore has answered. */
@@ -212,6 +229,26 @@ class TodayViewModel internal constructor(
                     },
                 ) { PreviousMonthBills.compute(todayEpochDay, it.toList()) }
             }
+        }
+    }
+
+    /** Dismiss on the catch-up chip: hidden until the next calendar day. Not persisted. */
+    fun dismissCatchUp() {
+        catchUpDismissedOn.value = todayEpochDay
+    }
+
+    /**
+     * Saves the day mark sheet for yesterday. Unlike [write], a usual present day is stored as an explicit PRESENT
+     * mark (an ordinary mark row), because "no mark" is exactly what the catch-up chip looks for.
+     */
+    fun saveYesterday(provider: ProviderEntity, status: DayStatus, qty: Double?, note: String?) {
+        val day = todayEpochDay - 1
+        val stored = if (status == DayStatus.PRESENT && !isScheduledOn(provider, day)) DayStatus.EXTRA else status
+        val storedQty = if (provider.billingMode == BillingMode.PER_UNIT && stored != DayStatus.ABSENT) qty else null
+        val cleanNote = note?.trim()?.take(MAX_DAY_NOTE_LENGTH)?.trim()?.ifEmpty { null }
+        viewModelScope.launch {
+            repository.setMark(DayMarkEntity(provider.id, day, stored, storedQty, cleanNote, clock()))
+            analytics.logEvent(AnalyticsEvents.DAY_MARKED, mapOf(AnalyticsParams.STATUS to stored.name))
         }
     }
 

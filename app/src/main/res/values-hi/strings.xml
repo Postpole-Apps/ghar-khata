@@ -513,6 +513,12 @@
         <item quantity="other">%d तय दिन गैरहाज़िर किए जाएँगे। जो दिन आप पहले से मार्क कर चुके हैं, वे वैसे ही रहेंगे।</item>
     </plurals>
     <!-- NEEDS NATIVE REVIEW -->
+    <plurals name="today_catch_up">
+        <item quantity="one">कल %1$d सेवा देने वाले का हिसाब दर्ज नहीं है</item>
+        <item quantity="other">कल %1$d सेवा देने वालों का हिसाब दर्ज नहीं है</item>
+    </plurals>
+    <string name="today_catch_up_action">अभी ठीक करें</string>
+    <string name="today_catch_up_dismiss_cd">कल तक छिपाएँ</string>
     <plurals name="today_settled_edit_warning">
         <item quantity="one">इस महीने का भुगतान %1$d सेवा देने वाले के लिए पहले ही दर्ज है। बदलाव से बिल बदल जाएगा।</item>
         <item quantity="other">इस महीने का भुगतान %1$d सेवा देने वालों के लिए पहले ही दर्ज है। बदलाव से उनके बिल बदल जाएंगे।</item>

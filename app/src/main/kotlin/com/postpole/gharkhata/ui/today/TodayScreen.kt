@@ -99,6 +99,7 @@ import com.postpole.gharkhata.data.ProviderType
 import com.postpole.gharkhata.domain.CalendarWeek
 import com.postpole.gharkhata.domain.PrevBillsCue
 import com.postpole.gharkhata.ui.month.BillTextFormatter
+import com.postpole.gharkhata.ui.month.DayMarkSheet
 import com.postpole.gharkhata.ui.pro.ProReason
 import com.postpole.gharkhata.ui.pro.ProSheet
 import com.postpole.gharkhata.ui.provider.PILL_HEIGHT
@@ -165,6 +166,8 @@ fun TodayScreen(
         onMarkAllUsual = viewModel::markAllUsual,
         onUndoAllUsual = viewModel::undoAllUsual,
         onClearUsualUndo = viewModel::clearUsualUndo,
+        onDismissCatchUp = viewModel::dismissCatchUp,
+        onSaveYesterday = viewModel::saveYesterday,
     )
     showPro?.let { ProSheet(onDismiss = { showPro = null }, reason = it) }
 }
@@ -200,6 +203,8 @@ internal fun TodayContent(
     onMarkAllUsual: () -> Unit = {},
     onUndoAllUsual: () -> Unit = {},
     onClearUsualUndo: () -> Unit = {},
+    onDismissCatchUp: () -> Unit = {},
+    onSaveYesterday: (ProviderEntity, DayStatus, Double?, String?) -> Unit = { _, _, _, _ -> },
 ) {
     val gk = MaterialTheme.gharColors
     val snackbarHostState = remember { SnackbarHostState() }
@@ -266,6 +271,7 @@ internal fun TodayContent(
     var qtyRow by remember { mutableStateOf<TodayRow?>(null) }
     var showPicker by remember { mutableStateOf(false) }
     var showExtra by remember { mutableStateOf(false) }
+    var fixProviderId by remember { mutableStateOf<Long?>(null) }
 
     Box(Modifier.fillMaxSize()) {
     Column(
@@ -290,6 +296,8 @@ internal fun TodayContent(
             Sheet(
                 state, onCycle, onEditQty = { qtyRow = it }, onAddProvider = onAddProvider, onOpenProvider = onOpenProvider,
                 onOpenSettings = onOpenSettings, onDismissBackupNudge = onDismissBackupNudge,
+                onFixCatchUp = { fixProviderId = state.catchUp.firstOrNull()?.id },
+                onDismissCatchUp = onDismissCatchUp,
             )
         }
     }
@@ -328,6 +336,18 @@ internal fun TodayContent(
             preview = onPreviewAway,
             onApply = onApplyAway,
             onDismiss = { showAway = false },
+        )
+    }
+
+    // The existing day mark sheet, for the first affected provider and yesterday. Closes once that provider is marked.
+    state.catchUp.firstOrNull { it.id == fixProviderId }?.let { provider ->
+        DayMarkSheet(
+            provider = provider,
+            epochDay = state.todayEpochDay - 1,
+            mark = null,
+            onSave = { status, qty, note -> onSaveYesterday(provider, status, qty, note); fixProviderId = null },
+            onReset = { fixProviderId = null },
+            onDismiss = { fixProviderId = null },
         )
     }
 
@@ -672,6 +692,8 @@ private fun Sheet(
     onOpenProvider: (Long) -> Unit,
     onOpenSettings: () -> Unit,
     onDismissBackupNudge: () -> Unit,
+    onFixCatchUp: () -> Unit,
+    onDismissCatchUp: () -> Unit,
 ) {
     Column(
         Modifier.fillMaxSize().clip(GharShapesExtra.SheetTop).background(MaterialTheme.colorScheme.surface),
@@ -703,6 +725,9 @@ private fun Sheet(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (state.catchUp.isNotEmpty()) {
+                item(key = "catch-up") { CatchUpChip(state.catchUp.size, onFixCatchUp, onDismissCatchUp) }
+            }
             if (state.showBackupNudge) {
                 item(key = "backup-nudge") { BackupNudgeCard(onOpenSettings, onDismissBackupNudge) }
             }
@@ -981,6 +1006,34 @@ private fun PresetCard(type: ProviderType, title: Int, subtitle: Int, style: Int
             Text(stringResource(subtitle), style = MaterialTheme.typography.bodySmall, color = fg.copy(alpha = 0.8f))
         }
         Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, tint = fg)
+    }
+}
+
+/** "Yesterday isn't marked for N providers" with Fix now and a dismiss; wraps at large font sizes. */
+@Composable
+internal fun CatchUpChip(count: Int, onFix: () -> Unit, onDismiss: () -> Unit) {
+    val gk = MaterialTheme.gharColors
+    val dismissCd = stringResource(R.string.today_catch_up_dismiss_cd)
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(gk.saffronContainer)
+            .padding(start = 16.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+            Text(
+                pluralStringResource(R.plurals.today_catch_up, count, count),
+                style = MaterialTheme.typography.bodyMedium,
+                color = gk.onSaffronContainer,
+            )
+            TextButton(
+                onClick = onFix,
+                modifier = Modifier.heightIn(min = 48.dp),
+                colors = ButtonDefaults.textButtonColors(contentColor = gk.onSaffronContainer),
+            ) { Text(stringResource(R.string.today_catch_up_action)) }
+        }
+        IconButton(onClick = onDismiss, modifier = Modifier.minimumInteractiveComponentSize()) {
+            Icon(Icons.Filled.Close, contentDescription = dismissCd, tint = gk.onSaffronContainer)
+        }
     }
 }
 
