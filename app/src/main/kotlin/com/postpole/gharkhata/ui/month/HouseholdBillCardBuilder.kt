@@ -1,6 +1,7 @@
 package com.postpole.gharkhata.ui.month
 
 import com.postpole.gharkhata.R
+import com.postpole.gharkhata.domain.BillPersonalization
 import com.postpole.gharkhata.ui.provider.labelRes
 import java.time.YearMonth
 import java.util.Locale
@@ -22,6 +23,9 @@ data class HouseholdBillCardData(
     val grandTotal: String,
     val footer: String,
     val footerPlay: String,
+    /** Pro personal greeting (first page) and footer (last page); null = none, layout unchanged. */
+    val greeting: String? = null,
+    val personalFooter: String? = null,
 )
 
 /**
@@ -33,7 +37,11 @@ class HouseholdBillCardBuilder(private val strings: StringSource, private val lo
     private fun s(resId: Int, vararg args: Any) = strings.get(resId, args)
 
     /** Null when no provider has anything to share (the caller shows a Toast instead). */
-    fun build(yearMonth: Int, items: List<HouseholdBillItem>): HouseholdBillCardData? {
+    fun build(
+        yearMonth: Int,
+        items: List<HouseholdBillItem>,
+        personal: BillPersonalization = BillPersonalization.NONE,
+    ): HouseholdBillCardData? {
         val shown = HouseholdBillTextFormatter.included(items)
         if (shown.isEmpty()) return null
         val ym = YearMonth.of(yearMonth / 100, yearMonth % 100)
@@ -54,6 +62,8 @@ class HouseholdBillCardBuilder(private val strings: StringSource, private val lo
             grandTotal = s(R.string.household_billtext_grand_due, BillTextFormatter.money(HouseholdBillTextFormatter.grandDuePaise(shown))),
             footer = s(R.string.billtext_footer),
             footerPlay = s(R.string.billtext_footer_play),
+            greeting = personal.greeting,
+            personalFooter = personal.footer,
         )
     }
 }

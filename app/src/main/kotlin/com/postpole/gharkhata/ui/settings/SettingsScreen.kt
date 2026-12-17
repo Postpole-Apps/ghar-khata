@@ -54,7 +54,11 @@ import com.postpole.gharkhata.R
 import com.postpole.gharkhata.data.BackupRejectReason
 import com.postpole.gharkhata.data.ThemeMode
 import com.postpole.gharkhata.domain.WeekStart
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material3.OutlinedTextField
+import com.postpole.gharkhata.domain.BillPersonalization
 import com.postpole.gharkhata.ui.pro.ProBadge
+import com.postpole.gharkhata.ui.pro.ProGate
 import com.postpole.gharkhata.ui.pro.ProReason
 import com.postpole.gharkhata.ui.pro.ProSheet
 import com.postpole.gharkhata.ui.pro.findActivity
@@ -122,6 +126,8 @@ fun SettingsScreen(
     val weekStart by viewModel.weekStart.collectAsStateWithLifecycle()
     val dynamicColor by viewModel.dynamicColor.collectAsStateWithLifecycle()
     val reminderMinutes by viewModel.reminderMinutes.collectAsStateWithLifecycle()
+    val billGreeting by viewModel.billGreeting.collectAsStateWithLifecycle()
+    val billFooter by viewModel.billFooter.collectAsStateWithLifecycle()
     val lastBackupAtMillis by viewModel.lastBackupAtMillis.collectAsStateWithLifecycle()
     val undoRestoreSavedAt by viewModel.undoRestoreSavedAt.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -225,6 +231,11 @@ fun SettingsScreen(
             onExportCsv = { if (isPro) exportCsv.launch(backupFileName("csv")) else showPro = "csv" },
             onReminder = { if (isPro) showReminderPicker = true else showPro = "reminder" },
             onTurnOffReminder = viewModel::clearReminder,
+            billGreeting = billGreeting,
+            billFooter = billFooter,
+            onBillGreeting = viewModel::setBillGreeting,
+            onBillFooter = viewModel::setBillFooter,
+            onPersonalLocked = { showPro = "personal_bill" },
             reminderBlocked = reminderBlocked,
             onOpenNotificationSettings = {
                 viewModel.onOpenNotificationSettings()
@@ -439,6 +450,11 @@ internal fun SettingsContent(
     onExportCsv: () -> Unit = {},
     onReminder: () -> Unit = {},
     onTurnOffReminder: () -> Unit = {},
+    billGreeting: String? = null,
+    billFooter: String? = null,
+    onBillGreeting: (String) -> Unit = {},
+    onBillFooter: (String) -> Unit = {},
+    onPersonalLocked: () -> Unit = {},
     reminderBlocked: Boolean = false,
     onOpenNotificationSettings: () -> Unit = {},
     onTheme: () -> Unit = {},
@@ -539,6 +555,48 @@ internal fun SettingsContent(
                 }
             }
 
+            SectionHeader(R.string.settings_section_personal_bill)
+            SettingsGroup {
+                ProGate(
+                    isPro = isPro,
+                    onUpgrade = onPersonalLocked,
+                    locked = {
+                        SettingsRow(
+                            Icons.Outlined.Edit, stringResource(R.string.settings_bill_greeting_label),
+                            stringResource(R.string.settings_bill_personal_locked),
+                            trailing = { ProBadge() }, onClick = onPersonalLocked,
+                        )
+                        SettingsRow(
+                            Icons.Outlined.Edit, stringResource(R.string.settings_bill_footer_label),
+                            stringResource(R.string.settings_bill_personal_locked),
+                            trailing = { ProBadge() }, onClick = onPersonalLocked,
+                        )
+                    },
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        PersonalField(
+                            saved = billGreeting, max = BillPersonalization.GREETING_MAX,
+                            label = R.string.settings_bill_greeting_label, hint = R.string.settings_bill_greeting_hint,
+                            onSave = onBillGreeting,
+                        )
+                        PersonalField(
+                            saved = billFooter, max = BillPersonalization.FOOTER_MAX,
+                            label = R.string.settings_bill_footer_label, hint = R.string.settings_bill_footer_hint,
+                            onSave = onBillFooter,
+                        )
+                        Text(
+                            stringResource(R.string.settings_bill_personal_helper),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
             SectionHeader(R.string.settings_section_appearance)
             SettingsGroup {
                 SettingsRow(Icons.Outlined.Palette, stringResource(R.string.settings_theme), stringResource(themeMode.label()), onClick = onTheme)
@@ -571,6 +629,26 @@ internal fun SettingsContent(
             Spacer(Modifier.height(24.dp))
         }
     }
+}
+
+/** One optional single-line text field, capped at [max]; saves on every edit (blank clears it). */
+@Composable
+private fun PersonalField(saved: String?, max: Int, label: Int, hint: Int, onSave: (String) -> Unit) {
+    var edited by rememberSaveable { mutableStateOf<String?>(null) }
+    val shown = edited ?: saved.orEmpty()
+    OutlinedTextField(
+        value = shown,
+        onValueChange = { raw ->
+            val v = raw.replace('\n', ' ').take(max)
+            edited = v
+            onSave(v)
+        },
+        label = { Text(stringResource(label)) },
+        placeholder = { Text(stringResource(hint)) },
+        supportingText = { Text("${shown.length}/$max") },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 /** Upgrade to Pro hero card; shows the active state (not clickable) once Pro is owned. */

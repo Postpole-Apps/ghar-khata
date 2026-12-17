@@ -99,6 +99,22 @@ class SettingsViewModel @Inject constructor(
     val defaultCurrency: StateFlow<String?> = settings.defaultCurrency
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    val billGreeting: StateFlow<String?> = settings.billGreeting
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val billFooter: StateFlow<String?> = settings.billFooter
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Pro only: a non-Pro call changes nothing (the fields are locked for them). */
+    fun setBillGreeting(value: String) {
+        if (!isPro.value) return
+        viewModelScope.launch { settings.setBillGreeting(value) }
+    }
+
+    fun setBillFooter(value: String) {
+        if (!isPro.value) return
+        viewModelScope.launch { settings.setBillFooter(value) }
+    }
+
     val reminderMinutes: StateFlow<Int?> = settings.reminderMinutes
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 

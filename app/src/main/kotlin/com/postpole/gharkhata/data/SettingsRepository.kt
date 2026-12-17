@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.postpole.gharkhata.domain.BillPersonalization
 import com.postpole.gharkhata.domain.WeekStart
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -92,7 +93,26 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[DEFAULT_CURRENCY] = code }
     }
 
+    /** Pro personal greeting for shared bills (max 60 chars); null = unset. Not part of the backup. */
+    val billGreeting: Flow<String?> = dataStore.data.map { BillPersonalization.clean(it[BILL_GREETING], BillPersonalization.GREETING_MAX) }
+
+    /** Pro personal footer for shared bills (max 80 chars); null = unset. Not part of the backup. */
+    val billFooter: Flow<String?> = dataStore.data.map { BillPersonalization.clean(it[BILL_FOOTER], BillPersonalization.FOOTER_MAX) }
+
+    /** Blank clears the value; longer text is cut to the cap. */
+    suspend fun setBillGreeting(value: String?) {
+        val v = BillPersonalization.clean(value, BillPersonalization.GREETING_MAX)
+        dataStore.edit { if (v == null) it.remove(BILL_GREETING) else it[BILL_GREETING] = v }
+    }
+
+    suspend fun setBillFooter(value: String?) {
+        val v = BillPersonalization.clean(value, BillPersonalization.FOOTER_MAX)
+        dataStore.edit { if (v == null) it.remove(BILL_FOOTER) else it[BILL_FOOTER] = v }
+    }
+
     private companion object {
+        val BILL_GREETING = stringPreferencesKey("bill_greeting")
+        val BILL_FOOTER = stringPreferencesKey("bill_footer")
         val REMINDER_MINUTES = intPreferencesKey("reminder_minutes")
         val LAST_TODAY_OPEN = longPreferencesKey("last_today_open_epoch_day")
         val LAST_BACKUP_AT = longPreferencesKey("last_backup_at_millis")

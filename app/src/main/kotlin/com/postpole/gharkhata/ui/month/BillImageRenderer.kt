@@ -22,6 +22,10 @@ data class BillCardData(
     val totals: List<BillCardLine>,
     val paidStamp: String?,
     val footer: String,
+    /** Pro personal greeting, printed under the hero block; null = none (layout unchanged). */
+    val greeting: String? = null,
+    /** Pro personal footer, printed above [footer]; null = none (layout unchanged). */
+    val personalFooter: String? = null,
 )
 
 /**
@@ -46,12 +50,16 @@ object BillImageRenderer {
     private const val ROW_H = 96f
     private const val PAD = 56f
     private const val GAP = 32f
+    internal const val GREETING_H = 90f
+    internal const val PERSONAL_FOOTER_H = 70f
 
     fun heightFor(data: BillCardData, width: Int): Int {
         val s = width / BASE_WIDTH
         val rows = data.lines.size + data.totals.size
         val stamp = if (data.paidStamp != null) 120f else 0f
-        return ((HERO_H + 48f + rows * ROW_H + GAP + stamp + 150f) * s).toInt()
+        val greeting = if (data.greeting != null) GREETING_H else 0f
+        val personal = if (data.personalFooter != null) PERSONAL_FOOTER_H else 0f
+        return ((HERO_H + 48f + greeting + rows * ROW_H + GAP + stamp + 150f + personal) * s).toInt()
     }
 
     fun toBitmap(data: BillCardData, width: Int = 1080): Bitmap {
@@ -102,6 +110,10 @@ object BillImageRenderer {
         canvas.drawText(data.dueCaption, PAD, 372f, paint(ON_HERO_VARIANT, 34f))
 
         var y = HERO_H + 48f
+        data.greeting?.let {
+            drawFitted(canvas, it, PAD, y + 40f, INK, 38f, w - 2 * PAD, bold = true)
+            y += GREETING_H
+        }
         // First line is the lime highlight card (as on the bill preview).
         data.lines.forEachIndexed { i, line ->
             if (i == 0) {
@@ -121,8 +133,21 @@ object BillImageRenderer {
         if (data.paidStamp != null) {
             canvas.drawText(data.paidStamp, PAD, y + 64f, paint(SAFFRON, 40f, bold = true))
         }
+        data.personalFooter?.let {
+            drawFitted(canvas, it, w / 2, h - 64f - 64f, INK, 32f, w - 2 * PAD, align = Paint.Align.CENTER)
+        }
         canvas.drawText(data.footer, w / 2, h - 64f, paint(INK_VARIANT, 32f, align = Paint.Align.CENTER))
         canvas.restore()
+    }
+
+    /** Draws [text] shrunk until it fits [maxWidth]: the 60/80 char caps can be wider than the card at full size. */
+    internal fun drawFitted(
+        canvas: Canvas, text: String, x: Float, y: Float, color: Int, size: Float, maxWidth: Float,
+        bold: Boolean = false, align: Paint.Align = Paint.Align.LEFT,
+    ) {
+        val p = paint(color, size, bold, align)
+        while (p.textSize > 16f && p.measureText(text) > maxWidth) p.textSize -= 1f
+        canvas.drawText(text, x, y, p)
     }
 
     private fun row(canvas: Canvas, line: BillCardLine, top: Float, w: Float, labelColor: Int, valueColor: Int) {

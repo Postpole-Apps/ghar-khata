@@ -4,6 +4,7 @@ import com.postpole.gharkhata.R
 import com.postpole.gharkhata.data.DayMarkEntity
 import com.postpole.gharkhata.data.MonthSettlementEntity
 import com.postpole.gharkhata.data.ProviderEntity
+import com.postpole.gharkhata.domain.BillPersonalization
 import com.postpole.gharkhata.domain.MonthBill
 import java.time.YearMonth
 import java.util.Locale
@@ -27,11 +28,19 @@ class HouseholdBillTextFormatter(private val strings: StringSource, private val 
     private fun s(resId: Int, vararg args: Any) = strings.get(resId, args)
 
     /** Null when no provider has anything to share, so the caller can show a Toast instead of the sharer. */
-    fun format(yearMonth: Int, items: List<HouseholdBillItem>): String? {
+    fun format(
+        yearMonth: Int,
+        items: List<HouseholdBillItem>,
+        personal: BillPersonalization = BillPersonalization.NONE,
+    ): String? {
         val shown = included(items)
         if (shown.isEmpty()) return null
         val ym = YearMonth.of(yearMonth / 100, yearMonth % 100)
         return buildString {
+            personal.greeting?.let {
+                appendLine(it)
+                appendLine()
+            }
             appendLine(s(R.string.household_billtext_title, BillTextFormatter.monthLabel(ym, locale)))
             appendLine()
             for (item in shown) {
@@ -42,6 +51,11 @@ class HouseholdBillTextFormatter(private val strings: StringSource, private val 
             appendLine()
             appendLine(s(R.string.billtext_footer))
             append(s(R.string.billtext_footer_play))
+            personal.footer?.let {
+                appendLine()
+                appendLine()
+                append(it)
+            }
         }
     }
 

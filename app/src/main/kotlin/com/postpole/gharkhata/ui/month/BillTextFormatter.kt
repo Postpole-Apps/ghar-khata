@@ -7,6 +7,7 @@ import com.postpole.gharkhata.data.MonthSettlementEntity
 import com.postpole.gharkhata.data.ProviderEntity
 import com.postpole.gharkhata.domain.BillLine
 import com.postpole.gharkhata.domain.BillLineKind
+import com.postpole.gharkhata.domain.BillPersonalization
 import com.postpole.gharkhata.domain.Money
 import com.postpole.gharkhata.domain.MonthBill
 import java.time.LocalDate
@@ -33,8 +34,13 @@ class BillTextFormatter(private val strings: StringSource, private val locale: L
         settlement: MonthSettlementEntity? = null,
         includeFooter: Boolean = true,
         marks: List<DayMarkEntity> = emptyList(),
+        personal: BillPersonalization = BillPersonalization.NONE,
     ): String = buildString {
         val ym = YearMonth.of(bill.yearMonth / 100, bill.yearMonth % 100)
+        personal.greeting?.let {
+            appendLine(it)
+            appendLine()
+        }
         appendLine(s(R.string.billtext_title, provider.name, monthLabel(ym, locale)))
         appendLine()
         for (line in bill.lines) lineText(provider, line)?.let { appendLine(it) }
@@ -57,6 +63,11 @@ class BillTextFormatter(private val strings: StringSource, private val locale: L
         if (includeFooter) {
             appendLine()
             append(s(R.string.billtext_footer))
+        }
+        personal.footer?.let {
+            if (includeFooter) appendLine()
+            appendLine()
+            append(it)
         }
     }
 

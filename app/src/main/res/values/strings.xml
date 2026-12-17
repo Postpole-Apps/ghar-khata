@@ -523,6 +523,13 @@
     <string name="household_billtext_title">Ghar Khata · %1$s</string>
     <string name="household_billtext_grand_due">All providers, total due: %1$s</string>
     <string name="household_bills_empty">Nothing to share for that month yet.</string>
+    <string name="settings_section_personal_bill">Shared bills</string>
+    <string name="settings_bill_greeting_label">Greeting</string>
+    <string name="settings_bill_greeting_hint">Namaste Raju ji</string>
+    <string name="settings_bill_footer_label">Footer</string>
+    <string name="settings_bill_footer_hint">Thank you for your service</string>
+    <string name="settings_bill_personal_helper">Optional. Printed at the top and bottom of bills you share. Not included in backups.</string>
+    <string name="settings_bill_personal_locked">Add your own greeting and footer to shared bills</string>
     <string name="billtext_footer_play">https://play.google.com/store/apps/details?id=com.postpole.gharkhata</string>
     <string name="month_mark_days_off">Mark days off</string>
     <string name="month_days_off_title">Which days had no delivery?</string>

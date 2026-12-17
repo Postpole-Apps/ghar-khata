@@ -9,6 +9,7 @@ import com.postpole.gharkhata.data.BillingMode
 import com.postpole.gharkhata.data.MonthSettlementEntity
 import com.postpole.gharkhata.data.ProviderEntity
 import com.postpole.gharkhata.domain.BillLineKind
+import com.postpole.gharkhata.domain.BillPersonalization
 import com.postpole.gharkhata.domain.MonthBill
 import com.postpole.gharkhata.ui.provider.labelRes
 import kotlinx.coroutines.Dispatchers
@@ -22,7 +23,12 @@ class BillCardBuilder(private val strings: StringSource, private val locale: Loc
 
     private fun s(resId: Int, vararg args: Any) = strings.get(resId, args)
 
-    fun build(provider: ProviderEntity, bill: MonthBill, settlement: MonthSettlementEntity?): BillCardData {
+    fun build(
+        provider: ProviderEntity,
+        bill: MonthBill,
+        settlement: MonthSettlementEntity?,
+        personal: BillPersonalization = BillPersonalization.NONE,
+    ): BillCardData {
         val ym = YearMonth.of(bill.yearMonth / 100, bill.yearMonth % 100)
         val money = BillTextFormatter::money
         val qty = BillTextFormatter::qty
@@ -63,6 +69,8 @@ class BillCardBuilder(private val strings: StringSource, private val locale: Loc
                 s(R.string.bill_paid_stamp, BillTextFormatter.dateLabel(it.paidOnEpochDay, locale), money(it.paidPaise))
             },
             footer = s(R.string.billtext_footer),
+            greeting = personal.greeting,
+            personalFooter = personal.footer,
         )
     }
 }
@@ -101,7 +109,7 @@ enum class HouseholdShareResult { SHARED, NO_APP, TOO_LONG_FOR_IMAGE }
 suspend fun shareHouseholdFile(
     context: Context, data: HouseholdBillCardData, format: BillFileFormat, name: String,
 ): HouseholdShareResult {
-    if (format == BillFileFormat.IMAGE && HouseholdBillImageRenderer.pngScale(data.blocks.size) == null) {
+    if (format == BillFileFormat.IMAGE && HouseholdBillImageRenderer.pngScale(data.blocks.size, extra = HouseholdBillImageRenderer.extraHeight(data)) == null) {
         return HouseholdShareResult.TOO_LONG_FOR_IMAGE
     }
     val file = writeShareFile(context, name, format) { out ->

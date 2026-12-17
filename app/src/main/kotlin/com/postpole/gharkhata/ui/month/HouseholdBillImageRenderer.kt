@@ -36,36 +36,51 @@ object HouseholdBillImageRenderer {
     private const val BLOCK_GAP = 10f
 
     /** Scale for provider blocks so [blockCount] fit in [MAX_PNG_HEIGHT] at [width], or null if too small to read. */
-    fun pngScale(blockCount: Int, width: Int = 1080): Float? {
+    fun pngScale(blockCount: Int, width: Int = 1080, extra: Float = 0f): Float? {
         val s = width / BASE
-        val avail = MAX_PNG_HEIGHT / s - HEADER_H - TOP_GAP - TOTAL_H - FOOTER_H
+        val avail = MAX_PNG_HEIGHT / s - HEADER_H - TOP_GAP - TOTAL_H - FOOTER_H - extra
         val k = min(1f, avail / (blockCount * BLOCK_H))
         return if (k < MIN_PNG_SCALE) null else k
     }
 
-    fun pngHeight(blockCount: Int, scale: Float, width: Int = 1080): Int =
-        ((HEADER_H + TOP_GAP + blockCount * BLOCK_H * scale + TOTAL_H + FOOTER_H) * (width / BASE)).toInt()
+    fun pngHeight(blockCount: Int, scale: Float, width: Int = 1080, extra: Float = 0f): Int =
+        ((HEADER_H + TOP_GAP + blockCount * BLOCK_H * scale + TOTAL_H + FOOTER_H + extra) * (width / BASE)).toInt()
+
+    /** Room the Pro greeting takes (first page), 0 when unset. */
+    fun greetingHeight(data: HouseholdBillCardData): Float = if (data.greeting != null) BillImageRenderer.GREETING_H else 0f
+
+    /** Room the Pro footer takes (last page), 0 when unset. */
+    fun footerHeight(data: HouseholdBillCardData): Float = if (data.personalFooter != null) BillImageRenderer.PERSONAL_FOOTER_H else 0f
+
+    /** Extra height of a single-page card (PNG) for the greeting and footer. */
+    fun extraHeight(data: HouseholdBillCardData): Float = greetingHeight(data) + footerHeight(data)
 
     /** Null when the card cannot fit [MAX_PNG_HEIGHT] at a readable size (share the PDF instead). */
     fun toBitmap(data: HouseholdBillCardData, width: Int = 1080): Bitmap? {
-        val k = pngScale(data.blocks.size, width) ?: return null
-        val bitmap = Bitmap.createBitmap(width, pngHeight(data.blocks.size, k, width), Bitmap.Config.ARGB_8888)
+        val extra = extraHeight(data)
+        val k = pngScale(data.blocks.size, width, extra) ?: return null
+        val bitmap = Bitmap.createBitmap(width, pngHeight(data.blocks.size, k, width, extra), Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val s = width / BASE
         canvas.scale(s, s)
         canvas.drawColor(BillImageRenderer.SURFACE)
-        drawPage(canvas, data, data.title, data.blocks, k, last = true)
+        drawPage(canvas, data, data.title, data.blocks, k, first = true, last = true)
         return bitmap
     }
 
-    /** How many provider blocks go on each PDF page. Always at least one page; the last has the total + footer. */
-    fun paginate(blockCount: Int): List<Int> {
+    /**
+     * How many provider blocks go on each PDF page. Always at least one page; the last has the total + footer.
+     * [greetingH] is reserved on the first page and [footerH] on the last (0 when the Pro lines are unset).
+     */
+    fun paginate(blockCount: Int, greetingH: Float = 0f, footerH: Float = 0f): List<Int> {
         val pageH = PDF_H / (PDF_W / BASE)
-        val cap = ((pageH - HEADER_H - TOP_GAP) / BLOCK_H).toInt()
-        val lastCap = ((pageH - HEADER_H - TOP_GAP - TOTAL_H - FOOTER_H) / BLOCK_H).toInt()
         val pages = mutableListOf<Int>()
         var remaining = blockCount
-        while (remaining > lastCap) {
+        while (true) {
+            val g = if (pages.isEmpty()) greetingH else 0f
+            val lastCap = ((pageH - HEADER_H - TOP_GAP - g - TOTAL_H - FOOTER_H - footerH) / BLOCK_H).toInt()
+            if (remaining <= lastCap) break
+            val cap = ((pageH - HEADER_H - TOP_GAP - g) / BLOCK_H).toInt()
             val take = min(cap, remaining)
             pages += take
             remaining -= take
@@ -77,7 +92,7 @@ object HouseholdBillImageRenderer {
     fun writePdf(data: HouseholdBillCardData, out: OutputStream) {
         val doc = PdfDocument()
         try {
-            val counts = paginate(data.blocks.size)
+            val counts = paginate(data.blocks.size, greetingHeight(data), footerHeight(data))
             var from = 0
             counts.forEachIndexed { i, count ->
                 val page = doc.startPage(PdfDocument.PageInfo.Builder(PDF_W, PDF_H, i + 1).create())
@@ -86,7 +101,7 @@ object HouseholdBillImageRenderer {
                 page.canvas.drawColor(BillImageRenderer.SURFACE)
                 drawPage(
                     page.canvas, data, if (i == 0) data.title else data.continuedTitle,
-                    data.blocks.subList(from, from + count), 1f, last = i == counts.lastIndex,
+                    data.blocks.subList(from, from + count), 1f, first = i == 0, last = i == counts.lastIndex,
                 )
                 from += count
                 doc.finishPage(page)
@@ -111,13 +126,19 @@ object HouseholdBillImageRenderer {
 
     /** Draws in the 1080-wide base space (the caller has already scaled the canvas). */
     private fun drawPage(
-        canvas: Canvas, data: HouseholdBillCardData, header: String, blocks: List<HouseholdCardBlock>, k: Float, last: Boolean,
+        canvas: Canvas, data: HouseholdBillCardData, header: String, blocks: List<HouseholdCardBlock>, k: Float, first: Boolean, last: Boolean,
     ) {
         val w = BASE
         canvas.drawRoundRect(RectF(0f, -64f, w, HEADER_H), 64f, 64f, fill(BillImageRenderer.HERO))
         canvas.drawText(header.ellipsize(34), PAD, 118f, paint(BillImageRenderer.ON_HERO, 52f, bold = true))
 
         var y = HEADER_H + TOP_GAP
+        if (first) {
+            data.greeting?.let {
+                BillImageRenderer.drawFitted(canvas, it, PAD, y + 36f, BillImageRenderer.INK, 38f, w - 2 * PAD, bold = true)
+                y += BillImageRenderer.GREETING_H
+            }
+        }
         for (b in blocks) {
             canvas.save()
             canvas.translate(0f, y)
@@ -136,6 +157,11 @@ object HouseholdBillImageRenderer {
         y += TOTAL_H
         canvas.drawText(data.footer, w / 2, y + 70f, paint(BillImageRenderer.INK_VARIANT, 32f, align = Paint.Align.CENTER))
         canvas.drawText(data.footerPlay, w / 2, y + 120f, paint(BillImageRenderer.INK_VARIANT, 28f, align = Paint.Align.CENTER))
+        data.personalFooter?.let {
+            BillImageRenderer.drawFitted(
+                canvas, it, w / 2, y + 180f, BillImageRenderer.INK, 32f, w - 2 * PAD, align = Paint.Align.CENTER,
+            )
+        }
     }
 
     private fun drawBlock(canvas: Canvas, b: HouseholdCardBlock, w: Float) {
