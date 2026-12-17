@@ -3,6 +3,10 @@ package com.postpole.gharkhata.widget
 import android.content.Context
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.updateAll
+import com.postpole.gharkhata.analytics.Analytics
+import com.postpole.gharkhata.analytics.createAnalytics
+import com.postpole.gharkhata.analytics.guardedSuspend
+import com.postpole.gharkhata.analytics.reportNonFatal
 import com.postpole.gharkhata.data.ProviderRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -31,10 +35,22 @@ object TodayWidgetUpdater {
 
     /** Re-reads the current date and redraws every placed widget. */
     suspend fun refresh(context: Context) {
-        day.value = LocalDate.now().toEpochDay()
-        TodayWidget().updateAll(context.applicationContext)
-        if (GlanceAppWidgetManager(context.applicationContext).getGlanceIds(TodayWidget::class.java).isNotEmpty()) {
-            MidnightScheduler.schedule(context)
+        refreshGuarded(
+            report = { reportNonFatal("TodayWidgetUpdater", analyticsOrNull(context), it) },
+        ) {
+            day.value = LocalDate.now().toEpochDay()
+            TodayWidget().updateAll(context.applicationContext)
+            if (GlanceAppWidgetManager(context.applicationContext).getGlanceIds(TodayWidget::class.java).isNotEmpty()) {
+                MidnightScheduler.schedule(context)
+            }
         }
     }
+
+    /** Runs [block], reporting and swallowing anything but cancellation. */
+    internal suspend fun refreshGuarded(report: (Throwable) -> Unit, block: suspend () -> Unit) {
+        guardedSuspend(Unit, report) { block() }
+    }
+
+    internal fun analyticsOrNull(context: Context): Analytics? =
+        runCatching { createAnalytics(context.applicationContext) }.getOrNull()
 }

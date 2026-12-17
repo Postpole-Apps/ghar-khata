@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import com.postpole.gharkhata.analytics.guarded
+import com.postpole.gharkhata.analytics.reportNonFatal
 import com.postpole.gharkhata.data.ProviderRepository
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -45,7 +47,10 @@ class TodayWidgetReceiver : GlanceAppWidgetReceiver() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        super.onReceive(context, intent)
+        // A failure in Glance's own handling must not crash the app process.
+        guarded(Unit, { reportNonFatal("TodayWidgetReceiver", TodayWidgetUpdater.analyticsOrNull(context), it) }) {
+            super.onReceive(context, intent)
+        }
         when (intent.action) {
             MidnightScheduler.ACTION_MIDNIGHT, Intent.ACTION_DATE_CHANGED, Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_TIME_CHANGED -> {
                 val pending = goAsync()

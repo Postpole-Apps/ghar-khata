@@ -16,6 +16,9 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.postpole.gharkhata.MainActivity
 import com.postpole.gharkhata.R
+import com.postpole.gharkhata.analytics.Analytics
+import com.postpole.gharkhata.analytics.guardedSuspend
+import com.postpole.gharkhata.analytics.reportNonFatal
 import com.postpole.gharkhata.billing.BillingRepository
 import com.postpole.gharkhata.data.ProviderRepository
 import com.postpole.gharkhata.data.SettingsRepository
@@ -37,10 +40,15 @@ class ReminderWorker @AssistedInject constructor(
     private val billing: BillingRepository,
     private val providers: ProviderRepository,
     private val settings: SettingsRepository,
+    private val analytics: Analytics,
 ) : CoroutineWorker(context, params) {
 
+    /** Never throws: a failure is recorded as a non-fatal and the periodic job carries on with its next run. */
+    override suspend fun doWork(): Result =
+        guardedSuspend(Result.success(), { reportNonFatal("ReminderWorker", analytics, it) }) { post() }
+
     @SuppressLint("MissingPermission") // Checked below.
-    override suspend fun doWork(): Result {
+    private suspend fun post(): Result {
         // Pro refunded or revoked since scheduling: stay quiet.
         if (!billing.isPro.value) return Result.success()
         val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
