@@ -43,6 +43,7 @@ import com.postpole.gharkhata.R
 import com.postpole.gharkhata.data.BillingMode
 import com.postpole.gharkhata.data.DayStatus
 import com.postpole.gharkhata.domain.PrevBillsCue
+import com.postpole.gharkhata.domain.UsualMarks
 import com.postpole.gharkhata.ui.month.BillTextFormatter
 import com.postpole.gharkhata.ui.theme.DarkColors
 import com.postpole.gharkhata.ui.theme.DarkGharColors
@@ -76,6 +77,7 @@ private val COMPACT = DpSize(110.dp, 110.dp)
 private val WIDE = DpSize(250.dp, 110.dp)
 private val HEADER_HEIGHT = 64.dp
 private val WIDGET_PADDING = 10.dp
+private val ALL_USUAL_HEIGHT = 48.dp
 
 /** Free home-screen window onto today's list: header with the Today hero wording, chips to cycle marks. */
 class TodayWidget : GlanceAppWidget() {
@@ -86,8 +88,9 @@ class TodayWidget : GlanceAppWidget() {
         val today = LocalDate.now().toEpochDay()
         val providers = repository.observeActive().first()
         val marks = repository.observeMarksForDay(today).first()
+        val periods = providers.flatMap { repository.getInactivePeriods(it.id) }
         val state = TodayWidgetState.withPrevBills(
-            TodayWidgetState.build(providers, marks, today),
+            TodayWidgetState.build(providers, marks, today, periods),
             TodayWidgetState.loadPrevBills(repository, today),
         )
         val fontScale = context.resources.configuration.fontScale
@@ -199,7 +202,9 @@ private fun EmptyContent() {
 @Composable
 private fun WideContent(state: TodayState, fontScale: Float) {
     val context = LocalContext.current
-    val available = LocalSize.current.height.value - HEADER_HEIGHT.value - WIDGET_PADDING.value * 2
+    val showAll = TodayWidgetState.showAllUsualButton(state)
+    val buttonHeight = if (showAll) ALL_USUAL_HEIGHT.value else 0f
+    val available = LocalSize.current.height.value - HEADER_HEIGHT.value - WIDGET_PADDING.value * 2 - buttonHeight
     val shown = TodayWidgetState.visibleRows(state.rows.size, available)
     val hidden = state.rows.size - shown
     Column(GlanceModifier.fillMaxSize()) {
@@ -214,6 +219,28 @@ private fun WideContent(state: TodayState, fontScale: Float) {
                     context.resources.getQuantityString(R.plurals.widget_more_in_app, hidden, hidden),
                     style = TextStyle(color = WidgetColors.onBackgroundVariant, fontSize = 12.sp, fontWeight = FontWeight.Medium),
                 )
+            }
+        }
+        if (showAll) {
+            val label = context.getString(R.string.widget_all_usual)
+            Box(
+                GlanceModifier.fillMaxWidth().height(ALL_USUAL_HEIGHT).padding(top = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    GlanceModifier.fillMaxSize().cornerRadius(18.dp).background(WidgetColors.lime)
+                        .semantics { contentDescription = context.getString(R.string.widget_all_usual_cd) }
+                        .clickable(
+                            actionRunCallback<AllUsualAction>(actionParametersOf(AllUsualAction.DayKey to state.epochDay)),
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        label,
+                        maxLines = 1,
+                        style = TextStyle(color = WidgetColors.onLime, fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
+                    )
+                }
             }
         }
     }
@@ -286,6 +313,22 @@ private fun statusLabel(context: Context, row: TodayRow): String = when (row.sta
 }
 
 private fun formatQty(q: Double): String = if (q % 1.0 == 0.0) q.toLong().toString() else q.toString()
+
+/** "All as usual" tap: inserts PRESENT marks for scheduled, unmarked providers only; never clears or overwrites. */
+class AllUsualAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val today = LocalDate.now().toEpochDay()
+        // A widget left on yesterday's list must not edit yesterday: just redraw on today.
+        if (parameters[DayKey] == today) {
+            UsualMarks.markUnmarked(context.widgetRepository(), today, System.currentTimeMillis())
+        }
+        TodayWidgetUpdater.refresh(context)
+    }
+
+    companion object {
+        val DayKey = ActionParameters.Key<Long>("allUsualEpochDay")
+    }
+}
 
 /** Chip tap: cycles today's mark for one provider through the repository, then redraws the widget. */
 class CycleChipAction : ActionCallback {

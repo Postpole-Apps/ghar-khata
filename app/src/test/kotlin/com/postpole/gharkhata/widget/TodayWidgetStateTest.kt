@@ -284,4 +284,27 @@ class TodayWidgetStateTest {
     fun cueFirst_noCueIsFalseEvenAtLargeScale() {
         assertFalse(TodayWidgetState.cueFirst(2.0f, false))
     }
+
+    @Test
+    fun allUsualButtonShowsOnlyWhileAScheduledProviderIsUnmarked() {
+        val a = provider(1)
+        val b = provider(2)
+        assertTrue(TodayWidgetState.showAllUsualButton(TodayWidgetState.build(listOf(a, b), emptyList(), saturday)))
+        val partly = TodayWidgetState.build(listOf(a, b), listOf(mark(a, saturday, DayStatus.ABSENT)), saturday)
+        assertTrue(TodayWidgetState.showAllUsualButton(partly))
+        val all = TodayWidgetState.build(
+            listOf(a, b),
+            listOf(mark(a, saturday, DayStatus.ABSENT), mark(b, saturday, DayStatus.PRESENT, 1.0)),
+            saturday,
+        )
+        assertFalse(TodayWidgetState.showAllUsualButton(all))
+    }
+
+    @Test
+    fun allUsualButtonIgnoresUnscheduledExtraRowsAndEmptyLists() {
+        val maid = provider(1)
+        val extraOnly = TodayWidgetState.build(listOf(maid), listOf(mark(maid, sunday, DayStatus.EXTRA)), sunday)
+        assertFalse(TodayWidgetState.showAllUsualButton(extraOnly))
+        assertFalse(TodayWidgetState.showAllUsualButton(TodayWidgetState.build(emptyList(), emptyList(), saturday)))
+    }
 }

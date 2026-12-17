@@ -209,6 +209,8 @@
     <string name="widget_description">Today\'s list at a glance. Tap a chip to mark what changed.</string>
     <string name="widget_empty_title">Add who serves your home</string>
     <string name="widget_open_today">Open Today</string>
+    <string name="widget_all_usual">All as usual</string>
+    <string name="widget_all_usual_cd">Mark all unmarked providers as usual for today</string>
     <plurals name="widget_more_in_app">
         <item quantity="one">+%1$d more in the app</item>
         <item quantity="other">+%1$d more in the app</item>
