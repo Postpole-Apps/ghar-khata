@@ -63,6 +63,7 @@ import com.postpole.gharkhata.domain.Money
 import com.postpole.gharkhata.pro.ProDismissMethod
 import com.postpole.gharkhata.pro.ProPromptTrigger
 import com.postpole.gharkhata.ui.month.BillFileFormat
+import com.postpole.gharkhata.ui.month.BillPersonalizationViewModel
 import com.postpole.gharkhata.ui.month.HouseholdBillCardBuilder
 import com.postpole.gharkhata.ui.month.HouseholdBillTextFormatter
 import com.postpole.gharkhata.ui.month.HouseholdShareResult
@@ -105,6 +106,8 @@ fun ProviderListScreen(
     val cardBuilder = remember(context) {
         HouseholdBillCardBuilder(StringSource { id, args -> context.getString(id, *args) })
     }
+    val personalization = hiltViewModel<BillPersonalizationViewModel>().personalization
+        .collectAsStateWithLifecycle()
     ProviderListContent(
         state = state,
         proCard = if (showCard) {
@@ -136,7 +139,7 @@ fun ProviderListScreen(
         },
         onShareBills = { ym ->
             scope.launch {
-                val text = viewModel.buildShareText(ym, householdFormatter)
+                val text = viewModel.buildShareText(ym, householdFormatter, personalization.value)
                 if (text == null) {
                     Toast.makeText(context, R.string.household_bills_empty, Toast.LENGTH_SHORT).show()
                 } else if (shareBillsText(context, text)) {
@@ -151,7 +154,7 @@ fun ProviderListScreen(
                     showPro = ProReason.BILL_IMAGE
                     return@launch
                 }
-                val card = viewModel.buildShareCard(ym, cardBuilder)
+                val card = viewModel.buildShareCard(ym, cardBuilder, personalization.value)
                 if (card == null) {
                     Toast.makeText(context, R.string.household_bills_empty, Toast.LENGTH_SHORT).show()
                     return@launch

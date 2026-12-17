@@ -544,6 +544,13 @@
     <string name="household_billtext_title">घर खाता · %1$s</string>
     <string name="household_billtext_grand_due">सभी सेवाएँ, कुल बकाया: %1$s</string>
     <string name="household_bills_empty">उस महीने के लिए भेजने को अभी कुछ नहीं है।</string>
+    <string name="settings_section_personal_bill">शेयर किए गए बिल</string>
+    <string name="settings_bill_greeting_label">अभिवादन</string>
+    <string name="settings_bill_greeting_hint">नमस्ते राजू जी</string>
+    <string name="settings_bill_footer_label">अंतिम पंक्ति</string>
+    <string name="settings_bill_footer_hint">आपकी सेवा के लिए धन्यवाद</string>
+    <string name="settings_bill_personal_helper">वैकल्पिक। आपके भेजे बिलों में ऊपर और नीचे छपेगा। बैकअप में शामिल नहीं।</string>
+    <string name="settings_bill_personal_locked">शेयर किए गए बिलों में अपना अभिवादन और अंतिम पंक्ति जोड़ें</string>
     <string name="billtext_footer_play">https://play.google.com/store/apps/details?id=com.postpole.gharkhata</string>
     <!-- NEEDS NATIVE REVIEW -->
     <!-- NEEDS NATIVE REVIEW -->

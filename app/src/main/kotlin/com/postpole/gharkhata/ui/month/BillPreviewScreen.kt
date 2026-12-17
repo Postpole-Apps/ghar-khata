@@ -119,9 +119,10 @@ fun BillPreviewScreen(
     val comparisonShown = state.comparison != null
     LaunchedEffect(comparisonShown) { if (comparisonShown) viewModel.onComparisonShown() }
     val formatter = remember(context) { BillTextFormatter(StringSource { id, args -> context.getString(id, *args) }) }
-    val shareText = remember(provider, bill, state.settlement, state.cells) {
+    val personal = rememberBillPersonalization()
+    val shareText = remember(provider, bill, state.settlement, state.cells, personal) {
         if (provider != null && bill != null) {
-            formatter.format(provider, bill, state.settlement, marks = state.cells.mapNotNull { it.mark })
+            formatter.format(provider, bill, state.settlement, marks = state.cells.mapNotNull { it.mark }, personal = personal)
         } else {
             ""
         }
@@ -135,7 +136,7 @@ fun BillPreviewScreen(
     fun shareFile(format: BillFileFormat) {
         if (!isPro) { showPro = true; return }
         if (provider == null || bill == null) return
-        val data = cardBuilder.build(provider, bill, state.settlement)
+        val data = cardBuilder.build(provider, bill, state.settlement, personal)
         scope.launch {
             val ok = try {
                 shareBillFile(context, data, format, "bill-${provider.id}-${state.yearMonth}")

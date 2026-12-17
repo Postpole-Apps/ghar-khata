@@ -18,6 +18,7 @@ import com.postpole.gharkhata.domain.BillCalculator
 import com.postpole.gharkhata.domain.InactivePeriods
 import com.postpole.gharkhata.domain.PreviousMonthBills
 import com.postpole.gharkhata.domain.Schedule
+import com.postpole.gharkhata.domain.BillPersonalization
 import com.postpole.gharkhata.ui.month.HouseholdBillCardBuilder
 import com.postpole.gharkhata.ui.month.HouseholdBillCardData
 import com.postpole.gharkhata.ui.month.HouseholdBillItem
@@ -211,12 +212,18 @@ class ProviderListViewModel internal constructor(
      * The text of every active provider's bill for [yearMonth] (yyyymm), or null when there is nothing to
      * share (the screen then shows a Toast). Archived providers are not included.
      */
-    suspend fun buildShareText(yearMonth: Int, formatter: HouseholdBillTextFormatter): String? =
-        formatter.format(yearMonth, householdItems(yearMonth))
+    suspend fun buildShareText(
+        yearMonth: Int,
+        formatter: HouseholdBillTextFormatter,
+        personal: BillPersonalization = BillPersonalization.NONE,
+    ): String? = formatter.format(yearMonth, householdItems(yearMonth), personal)
 
     /** Same data as [buildShareText], for the Pro image / PDF card; null when there is nothing to share. */
-    suspend fun buildShareCard(yearMonth: Int, builder: HouseholdBillCardBuilder): HouseholdBillCardData? =
-        builder.build(yearMonth, householdItems(yearMonth))
+    suspend fun buildShareCard(
+        yearMonth: Int,
+        builder: HouseholdBillCardBuilder,
+        personal: BillPersonalization = BillPersonalization.NONE,
+    ): HouseholdBillCardData? = builder.build(yearMonth, householdItems(yearMonth), personal)
 
     private suspend fun householdItems(yearMonth: Int): List<HouseholdBillItem> {
         val today = today()
