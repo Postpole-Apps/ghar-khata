@@ -39,4 +39,23 @@ class TodayWidgetUpdaterTest {
         assertEquals(2, emissions)
         job.cancel()
     }
+
+    @Test
+    fun throwingRefreshDependencyIsReportedAndSwallowed() = runTest {
+        val seen = mutableListOf<Throwable>()
+        val boom = IllegalStateException("glance failed")
+        TodayWidgetUpdater.refreshGuarded({ seen += it }) { throw boom }
+        assertEquals(listOf<Throwable>(boom), seen)
+    }
+
+    @Test
+    fun cancellationInRefreshPropagates() = runTest {
+        var cancelled = false
+        try {
+            TodayWidgetUpdater.refreshGuarded({ }) { throw kotlinx.coroutines.CancellationException("c") }
+        } catch (_: kotlinx.coroutines.CancellationException) {
+            cancelled = true
+        }
+        assertEquals(true, cancelled)
+    }
 }
