@@ -311,6 +311,9 @@
     <string name="bill_due">कुल बकाया</string>
     <string name="bill_paid_stamp">%1$s को चुकता · %2$s</string>
     <string name="bill_share_header">बिल शेयर करें</string>
+    <string name="bill_share_language">इस भाषा में शेयर करें</string>
+    <string name="bill_share_language_en">English</string>
+    <string name="bill_share_language_hi">हिन्दी</string>
     <string name="bill_share_whatsapp">WhatsApp पर भेजें</string>
     <string name="bill_share_text">टेक्स्ट</string>
     <!-- NEEDS NATIVE REVIEW -->

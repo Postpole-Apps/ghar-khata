@@ -49,6 +49,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -118,9 +124,11 @@ fun BillPreviewScreen(
     val bill = state.bill
     val comparisonShown = state.comparison != null
     LaunchedEffect(comparisonShown) { if (comparisonShown) viewModel.onComparisonShown() }
-    val formatter = remember(context) { BillTextFormatter(StringSource { id, args -> context.getString(id, *args) }) }
+    var shareLanguage by remember { mutableStateOf(ShareLanguage.fromLocale(Locale.getDefault())) }
+    val shareLocale = shareLanguage.locale
+    val formatter = remember(context, shareLocale) { BillTextFormatter(localizedStrings(context, shareLocale), shareLocale) }
     val personal = rememberBillPersonalization()
-    val shareText = remember(provider, bill, state.settlement, state.cells, personal) {
+    val shareText = remember(provider, bill, state.settlement, state.cells, personal, formatter) {
         if (provider != null && bill != null) {
             formatter.format(provider, bill, state.settlement, marks = state.cells.mapNotNull { it.mark }, personal = personal)
         } else {
@@ -132,7 +140,7 @@ fun BillPreviewScreen(
     val copyLabel = stringResource(R.string.bill_copy_clip_label)
     val copyDueLabel = stringResource(R.string.bill_copy_due_clip_label)
     val dueCopiedMessage = stringResource(R.string.bill_due_copied)
-    val cardBuilder = remember(context) { BillCardBuilder(StringSource { id, args -> context.getString(id, *args) }) }
+    val cardBuilder = remember(context, shareLocale) { BillCardBuilder(localizedStrings(context, shareLocale), shareLocale) }
     fun shareFile(format: BillFileFormat) {
         if (!isPro) { showPro = true; return }
         if (provider == null || bill == null) return
@@ -150,6 +158,8 @@ fun BillPreviewScreen(
     BillPreviewContent(
         state = state,
         isPro = isPro,
+        shareLanguage = shareLanguage,
+        onShareLanguageChange = { shareLanguage = it },
         onBack = onBack,
         onShareImage = { shareFile(BillFileFormat.IMAGE) },
         onSharePdf = { shareFile(BillFileFormat.PDF) },
@@ -240,12 +250,49 @@ internal fun BillPreviewContent(
     onCopy: () -> Unit = {},
     onCopyDue: () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    shareLanguage: ShareLanguage = ShareLanguage.fromLocale(Locale.getDefault()),
+    onShareLanguageChange: (ShareLanguage) -> Unit = {},
+) {
+    // Only when the choice differs from the app language is the screen re-resolved in the other language.
+    val appLocale = Locale.getDefault()
+    val context = LocalContext.current
+    if (shareLanguage == ShareLanguage.fromLocale(appLocale)) {
+        BillPreviewBody(state, isPro, appLocale, shareLanguage, onShareLanguageChange, onBack, onShareImage, onSharePdf, onShareText, onShareWhatsApp, onMarkPaid, onCopy, onCopyDue, snackbarHostState)
+    } else {
+        val locale = shareLanguage.locale
+        val localized = remember(context, locale) { localizedContext(context, locale) }
+        CompositionLocalProvider(
+            LocalContext provides localized,
+            LocalResources provides localized.resources,
+            LocalConfiguration provides localized.resources.configuration,
+        ) {
+            BillPreviewBody(state, isPro, locale, shareLanguage, onShareLanguageChange, onBack, onShareImage, onSharePdf, onShareText, onShareWhatsApp, onMarkPaid, onCopy, onCopyDue, snackbarHostState)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BillPreviewBody(
+    state: MonthState,
+    isPro: Boolean,
+    locale: Locale,
+    shareLanguage: ShareLanguage,
+    onShareLanguageChange: (ShareLanguage) -> Unit,
+    onBack: () -> Unit,
+    onShareImage: () -> Unit,
+    onSharePdf: () -> Unit,
+    onShareText: () -> Unit,
+    onShareWhatsApp: () -> Unit,
+    onMarkPaid: () -> Unit,
+    onCopy: () -> Unit,
+    onCopyDue: () -> Unit,
+    snackbarHostState: SnackbarHostState,
 ) {
     val gk = MaterialTheme.gharColors
     val cs = MaterialTheme.colorScheme
     val provider = state.provider
     val bill = state.bill
-    val locale = Locale.getDefault()
     Box(Modifier.fillMaxSize()) {
     Column(
         Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(gk.hero, gk.heroVariant))).statusBarsPadding(),
@@ -337,7 +384,7 @@ internal fun BillPreviewContent(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 val segments = bill.lines.filter { it.kind == BillLineKind.RATE_SEGMENT }
-                segments.forEachIndexed { i, line -> SegmentCard(provider, line, first = i == 0) }
+                segments.forEachIndexed { i, line -> SegmentCard(provider, line, first = i == 0, locale = locale) }
                 if (segments.isEmpty()) {
                     Text(stringResource(R.string.bill_nothing_yet), color = cs.onSurfaceVariant, modifier = Modifier.padding(8.dp))
                 }
@@ -363,13 +410,14 @@ internal fun BillPreviewContent(
                     }
                 }
 
-                state.comparison?.let { CompareCard(it, provider, state.yearMonthValue) }
+                state.comparison?.let { CompareCard(it, provider, state.yearMonthValue, locale) }
 
                 Text(
                     stringResource(R.string.bill_share_header),
                     style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant,
                     modifier = Modifier.padding(start = 4.dp, top = 8.dp),
                 )
+                ShareLanguageSelector(shareLanguage, onShareLanguageChange)
                 FlowRow(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -417,11 +465,34 @@ internal fun BillPreviewContent(
     }
 }
 
+/** Two-option language choice for this share only (not persisted, app language unchanged). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ShareLanguageSelector(selected: ShareLanguage, onSelect: (ShareLanguage) -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            stringResource(R.string.bill_share_language),
+            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp),
+        )
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().testTag("share_language_selector")) {
+            ShareLanguage.entries.forEachIndexed { i, option ->
+                val name = stringResource(if (option == ShareLanguage.ENGLISH) R.string.bill_share_language_en else R.string.bill_share_language_hi)
+                SegmentedButton(
+                    selected = option == selected,
+                    onClick = { onSelect(option) },
+                    shape = SegmentedButtonDefaults.itemShape(i, ShareLanguage.entries.size),
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("share_language_" + option.tag),
+                ) { Text(name) }
+            }
+        }
+    }
+}
+
 /** "Compared with last month": one headline and at most one line of reasons. Not a button. */
 @Composable
-private fun CompareCard(comparison: MonthComparison, provider: ProviderEntity, month: YearMonth) {
+private fun CompareCard(comparison: MonthComparison, provider: ProviderEntity, month: YearMonth, locale: Locale) {
     val cs = MaterialTheme.colorScheme
-    val locale = Locale.getDefault()
     val lastName = BillTextFormatter.monthName(month.minusMonths(1), locale)
     val delta = comparison.deltaTotalPaise
     val headline = when {
@@ -496,10 +567,9 @@ private fun Donut(state: MonthState, modifier: Modifier) {
 }
 
 @Composable
-private fun SegmentCard(provider: ProviderEntity, line: BillLine, first: Boolean) {
+private fun SegmentCard(provider: ProviderEntity, line: BillLine, first: Boolean, locale: Locale) {
     val gk = MaterialTheme.gharColors
     val cs = MaterialTheme.colorScheme
-    val locale = Locale.getDefault()
     val range = BillTextFormatter.rangeLabel(line.fromEpochDay!!, line.toEpochDay!!, locale)
     val title = when (provider.billingMode) {
         BillingMode.PER_UNIT -> stringResource(
