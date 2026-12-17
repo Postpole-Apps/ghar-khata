@@ -108,4 +108,18 @@ class HouseholdBillTextFormatterTest {
         assertFalse(without.contains("Made with Ghar Khata"))
         assertTrue(withFooter.startsWith(without))
     }
+
+    @Test fun sameHouseholdBill_inHindi_hasLocalizedLabelsAndIdenticalNumbers() {
+        val hi = ShareLanguage.HINDI.locale
+        val hindiFormatter = HouseholdBillTextFormatter(localizedStrings(context, hi), hi)
+        val items = listOf(item(provider(1, "Sunita"), 300_000), item(provider(2, "Raju"), 120_000))
+        val en = household.format(202610, items)!!
+        val hindi = hindiFormatter.format(202610, items)!!
+        assertTrue(en, en.contains("All providers, total due: ₹4,200"))
+        assertTrue(hindi, hindi.startsWith("घर खाता · "))
+        assertTrue(hindi, hindi.contains("₹4,200") && hindi.contains("₹3,000") && hindi.contains("₹1,200"))
+        assertTrue(hindi, hindi.contains("कुल बकाया: ₹3,000"))
+        assertFalse(hindi, hindi.contains("October") || hindi.contains("All providers"))
+        assertTrue(hindi, hindi.contains("Ghar Khata से बनाया गया"))
+    }
 }

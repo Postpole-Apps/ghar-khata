@@ -297,6 +297,9 @@
     <string name="bill_due">Total due</string>
     <string name="bill_paid_stamp">Paid on %1$s · %2$s</string>
     <string name="bill_share_header">SHARE BILL</string>
+    <string name="bill_share_language">Share in</string>
+    <string name="bill_share_language_en">English</string>
+    <string name="bill_share_language_hi">हिन्दी</string>
     <string name="bill_share_whatsapp">Send on WhatsApp</string>
     <string name="bill_share_text">Text</string>
     <string name="bill_share_copy">Copy</string>

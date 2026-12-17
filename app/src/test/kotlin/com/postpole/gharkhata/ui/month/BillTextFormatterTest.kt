@@ -160,4 +160,25 @@ class BillTextFormatterTest {
         val text = formatter.format(milk, b)
         assertTrue(text, text.contains("Due from before this khata started: ₹150.50"))
     }
+
+    @Test fun sameBill_inEnglishAndHindi_hasLocalizedLabelsAndIdenticalNumbers() {
+        val hi = ShareLanguage.HINDI.locale
+        val en = formatter.format(milk, bill())
+        val hindi = BillTextFormatter(localizedStrings(context, hi), hi).format(milk, bill())
+        assertTrue(en, en.contains("Total due: ₹1,712") && en.contains("October total: ₹1,712"))
+        assertTrue(hindi, hindi.contains("कुल बकाया: ₹1,712"))
+        assertTrue(hindi, hindi.contains("का कुल: ₹1,712"))
+        assertTrue(hindi, hindi.contains("गैरहाज़िरी: 2"))
+        assertTrue(hindi, hindi.endsWith("Ghar Khata से बनाया गया"))
+        assertTrue(hindi, hindi.contains(BillTextFormatter.monthLabel(java.time.YearMonth.of(2026, 10), hi)))
+        // Digits stay ASCII and the month is not the English one.
+        assertTrue(hindi, !hindi.contains("October") && !Regex("[०-९]").containsMatchIn(hindi))
+        assertTrue(hindi, hindi.contains("₹812") && hindi.contains("₹900"))
+    }
+
+    @Test fun shareLanguage_defaultsToAppLanguage_andFallsBackToEnglish() {
+        assertEquals(ShareLanguage.HINDI, ShareLanguage.fromLocale(Locale.forLanguageTag("hi-IN")))
+        assertEquals(ShareLanguage.ENGLISH, ShareLanguage.fromLocale(Locale.ENGLISH))
+        assertEquals(ShareLanguage.ENGLISH, ShareLanguage.fromLocale(Locale.FRENCH))
+    }
 }
