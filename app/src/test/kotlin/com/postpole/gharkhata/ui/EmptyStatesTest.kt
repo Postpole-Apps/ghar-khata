@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.postpole.gharkhata.data.BillingMode
 import com.postpole.gharkhata.data.DayMarkEntity
 import com.postpole.gharkhata.data.DayStatus
@@ -72,6 +73,63 @@ class EmptyStatesTest {
         compose.onNodeWithText("No providers yet", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Add provider").assertIsDisplayed().performClick()
         assertEquals(1, added)
+    }
+
+    // --- Today preset cards ---
+
+    private fun showToday(
+        state: com.postpole.gharkhata.ui.today.TodayState,
+        locale: Locale = Locale.ENGLISH,
+        fontScale: Float = 1f,
+        onPreset: (ProviderType) -> Unit = {},
+    ) {
+        org.robolectric.RuntimeEnvironment.setQualifiers("${locale.language}-w360dp-h800dp-xhdpi")
+        Locale.setDefault(locale)
+        compose.setContent {
+            val base = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(base.density, fontScale),
+            ) {
+                GharKhataTheme(dynamicColor = false) {
+                    com.postpole.gharkhata.ui.today.TodayContent(
+                        state = state,
+                        onSelectDate = {}, onCycle = {}, onSetQty = { _, _, _ -> }, onReset = {}, onAddExtra = {},
+                        onAddProvider = {}, onPreset = onPreset, onOpenPro = {},
+                    )
+                }
+            }
+        }
+    }
+
+    private val emptyToday = com.postpole.gharkhata.ui.today.TodayState(today, today)
+    private val oneProviderToday = com.postpole.gharkhata.ui.today.TodayState(
+        today, today, rows = listOf(com.postpole.gharkhata.ui.today.TodayRow(raju, null, true)), activeCount = 1,
+    )
+
+    @Test fun today_noProviders_showsPresetCardsIncludingCook() {
+        showToday(emptyToday)
+        compose.onNodeWithText("Milk").assertExists()
+        compose.onNodeWithText("Maid").assertExists()
+        compose.onNodeWithText("Newspaper").assertExists()
+        compose.onNodeWithText("Cook").assertExists()
+    }
+
+    @Test fun today_withProvider_hidesPresetCards() {
+        showToday(oneProviderToday)
+        compose.onNodeWithText("Who serves your home?").assertDoesNotExist()
+        compose.onNodeWithText("Rate per visit").assertDoesNotExist()
+    }
+
+    @Test fun today_tapCook_passesCookPreset() {
+        val tapped = mutableListOf<ProviderType>()
+        showToday(emptyToday, onPreset = { tapped += it })
+        compose.onNodeWithText("Cook").performScrollTo().performClick()
+        assertEquals(listOf(ProviderType.COOK), tapped)
+    }
+
+    @Test fun today_noProviders_hindiLargeFont_rendersCook() {
+        showToday(emptyToday, locale = Locale("hi"), fontScale = 2f)
+        compose.onNodeWithText("रसोइया").performScrollTo().assertIsDisplayed()
     }
 
     // --- Month ---
