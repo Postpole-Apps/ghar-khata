@@ -521,6 +521,18 @@
         <item quantity="other">%d days marked absent</item>
     </plurals>
     <string name="today_undo_dismiss_cd">Dismiss</string>
+    <string name="providers_mark_last_month_paid">Mark last month paid</string>
+    <string name="providers_mark_last_month_paid_title">Mark last month paid?</string>
+    <plurals name="providers_mark_last_month_paid_body">
+        <item quantity="one">%1$d provider\'s bill for last month will be marked paid in full, %2$s in total.</item>
+        <item quantity="other">%1$d providers\' bills for last month will be marked paid in full, %2$s in total.</item>
+    </plurals>
+    <string name="providers_mark_last_month_paid_confirm">Mark paid</string>
+    <plurals name="providers_mark_last_month_paid_done">
+        <item quantity="one">%1$d provider marked paid</item>
+        <item quantity="other">%1$d providers marked paid</item>
+    </plurals>
+    <string name="providers_mark_last_month_paid_undo">Undo</string>
     <string name="providers_share_bills">Share this month\'s bills</string>
     <string name="providers_share_bills_title">Share bills for which month?</string>
     <string name="providers_share_bills_confirm">Share</string>
