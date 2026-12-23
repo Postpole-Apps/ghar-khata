@@ -63,8 +63,8 @@ object BillImageRenderer {
     }
 
     fun toBitmap(data: BillCardData, width: Int = 1080): Bitmap {
-        val bitmap = Bitmap.createBitmap(width, heightFor(data, width), Bitmap.Config.ARGB_8888)
-        draw(Canvas(bitmap), data, width)
+        val bitmap = createBitmapWithRetry(width, heightFor = { heightFor(data, it) })
+        draw(Canvas(bitmap), data, bitmap.width)
         return bitmap
     }
 

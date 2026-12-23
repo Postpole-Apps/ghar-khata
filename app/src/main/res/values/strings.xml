@@ -310,6 +310,7 @@
     <string name="bill_copy_due_clip_label">Due amount</string>
     <string name="bill_due_copied">Due amount copied.</string>
     <string name="bill_share_chooser">Share bill</string>
+    <string name="bill_render_failed">Couldn\'t create the bill. Try again, or share as text.</string>
     <string name="bill_share_failed">Couldn\'t open the share option.</string>
     <string name="bill_nothing_yet">Nothing to bill for this month yet.</string>
 

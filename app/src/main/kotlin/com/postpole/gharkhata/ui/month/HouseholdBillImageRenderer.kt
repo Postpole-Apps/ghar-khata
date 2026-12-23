@@ -59,9 +59,9 @@ object HouseholdBillImageRenderer {
     fun toBitmap(data: HouseholdBillCardData, width: Int = 1080): Bitmap? {
         val extra = extraHeight(data)
         val k = pngScale(data.blocks.size, width, extra) ?: return null
-        val bitmap = Bitmap.createBitmap(width, pngHeight(data.blocks.size, k, width, extra), Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmapWithRetry(width, heightFor = { pngHeight(data.blocks.size, k, it, extra) })
         val canvas = Canvas(bitmap)
-        val s = width / BASE
+        val s = bitmap.width / BASE
         canvas.scale(s, s)
         canvas.drawColor(BillImageRenderer.SURFACE)
         drawPage(canvas, data, data.title, data.blocks, k, first = true, last = true)

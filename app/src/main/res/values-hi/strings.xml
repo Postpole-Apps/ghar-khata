@@ -326,6 +326,7 @@
     <string name="bill_copy_due_clip_label">देय राशि</string>
     <string name="bill_due_copied">देय राशि कॉपी हो गई।</string>
     <string name="bill_share_chooser">बिल शेयर करें</string>
+    <string name="bill_render_failed">बिल नहीं बन पाया। दोबारा कोशिश करें, या टेक्स्ट में शेयर करें।</string>
     <string name="bill_share_failed">शेयर विकल्प नहीं खुल पाया।</string>
     <string name="bill_nothing_yet">इस महीने का बिल बनाने के लिए अभी कुछ नहीं है।</string>
 
