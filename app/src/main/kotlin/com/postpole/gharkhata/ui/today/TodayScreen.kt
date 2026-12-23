@@ -4,6 +4,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -961,6 +963,7 @@ private fun Doorstep(modifier: Modifier) {
 private fun PresetSheet(onPreset: (ProviderType) -> Unit) {
     Column(
         Modifier.fillMaxSize().clip(GharShapesExtra.SheetTop).background(MaterialTheme.colorScheme.surface)
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -974,6 +977,7 @@ private fun PresetSheet(onPreset: (ProviderType) -> Unit) {
         PresetCard(ProviderType.MILK, R.string.provider_type_milk, R.string.today_preset_milk, 0, onPreset)
         PresetCard(ProviderType.MAID, R.string.provider_type_maid, R.string.today_preset_maid, 1, onPreset)
         PresetCard(ProviderType.NEWSPAPER, R.string.provider_type_newspaper, R.string.today_preset_newspaper, 2, onPreset)
+        PresetCard(ProviderType.COOK, R.string.provider_type_cook, R.string.today_preset_cook, 0, onPreset)
     }
 }
 

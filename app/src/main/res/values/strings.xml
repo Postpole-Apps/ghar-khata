@@ -221,6 +221,7 @@
     <string name="today_preset_milk">Litres per day × rate</string>
     <string name="today_preset_maid">Salary with paid leaves</string>
     <string name="today_preset_newspaper">Copies per day × rate</string>
+    <string name="today_preset_cook">Rate per visit</string>
     <string name="providers_more">More options</string>
     <string name="providers_show_archived">Show archived</string>
     <string name="providers_hide_archived">Hide archived</string>
