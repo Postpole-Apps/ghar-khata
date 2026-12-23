@@ -202,6 +202,27 @@ class ProviderListViewModelTest {
     }
 
     @Test
+    fun markLastMonthPaid_firesReviewAndMilestoneHooksOncePerAction() = runTest {
+        addFixedNamed("A", prevMonth)
+        addFixedNamed("B", prevMonth)
+        val reviews = IntArray(1)
+        val milestones = IntArray(1)
+        val review = object : com.postpole.gharkhata.review.ReviewPrompter by com.postpole.gharkhata.review.NoReviewPrompter {
+            override suspend fun onSettlementSaved() { reviews[0]++ }
+        }
+        val vm = ProviderListViewModel(db.repository, FakeProStatus(true), countingPrompts(milestones), review = review)
+        backgroundScope.launch(UnconfinedTestDispatcher()) { vm.state.collect { } }
+
+        assertEquals(2, vm.markLastMonthPaid()!!.providerIds.size)
+        assertEquals(1, reviews[0])
+        assertEquals(1, milestones[0])
+
+        assertEquals(null, vm.markLastMonthPaid())
+        assertEquals(1, reviews[0])
+        assertEquals(1, milestones[0])
+    }
+
+    @Test
     fun markLastMonthPaid_zeroBill_isSkipped() = runTest {
         addFixedNamed("Zero", prevMonth, amountPaise = 0L)
         val vm = listVm()

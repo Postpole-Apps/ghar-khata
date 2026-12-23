@@ -30,6 +30,8 @@ import com.postpole.gharkhata.pro.ProDismissMethod
 import com.postpole.gharkhata.pro.ProPromptScreen
 import com.postpole.gharkhata.pro.ProPromptTrigger
 import com.postpole.gharkhata.pro.ProPrompts
+import com.postpole.gharkhata.review.NoReviewPrompter
+import com.postpole.gharkhata.review.ReviewPrompter
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -114,6 +116,7 @@ class ProviderListViewModel internal constructor(
     private val proStatus: ProStatus,
     private val prompts: ProPrompts = NoProPrompts,
     private val analytics: Analytics = NoOpAnalytics,
+    private val review: ReviewPrompter = NoReviewPrompter,
     private val today: () -> Long = { LocalDate.now().toEpochDay() },
 ) : ViewModel() {
 
@@ -123,7 +126,8 @@ class ProviderListViewModel internal constructor(
         proStatus: ProStatus,
         prompts: ProPrompts,
         analytics: Analytics,
-    ) : this(repository, proStatus, prompts, analytics, { LocalDate.now().toEpochDay() })
+        review: ReviewPrompter,
+    ) : this(repository, proStatus, prompts, analytics, review, { LocalDate.now().toEpochDay() })
 
     /**
      * Persists [idsInOrder] (active providers, top to bottom) as sortOrder 0..n-1. Does nothing, and logs
@@ -258,9 +262,13 @@ class ProviderListViewModel internal constructor(
         val ym = previousYearMonth(LocalDate.ofEpochDay(today))
         val done = state.value.lastMonthUnpaid.filter { repository.settleInFull(it.providerId, ym, it.duePaise, today) }
         if (done.isEmpty()) return null
+        // Same follow-ups as ProviderMonthViewModel.markPaid: one analytics event per settlement, then the
+        // review and Pro-milestone hooks (once per action, so one tap counts as one milestone).
         repeat(done.size) {
             analytics.logEvent(AnalyticsEvents.SETTLEMENT_SAVED, mapOf(AnalyticsParams.STATUS to "full"))
         }
+        review.onSettlementSaved()
+        prompts.recordBillMilestone()
         return LastMonthSettled(ym, done.map { it.providerId }, done.sumOf { it.duePaise })
     }
 

@@ -542,7 +542,6 @@
     </plurals>
     <string name="today_undo_dismiss_cd">बंद करें</string>
     <!-- NEEDS NATIVE REVIEW -->
-    <!-- NEEDS NATIVE REVIEW -->
     <string name="providers_mark_last_month_paid">पिछला महीना चुकाया मार्क करें</string>
     <string name="providers_mark_last_month_paid_title">पिछला महीना चुकाया मार्क करें?</string>
     <plurals name="providers_mark_last_month_paid_body">
@@ -555,6 +554,7 @@
         <item quantity="other">%1$d सेवा देने वालों के बिल चुकाए मार्क हुए</item>
     </plurals>
     <string name="providers_mark_last_month_paid_undo">पूर्ववत करें</string>
+    <!-- NEEDS NATIVE REVIEW -->
     <string name="providers_share_bills">इस महीने के बिल भेजें</string>
     <string name="providers_share_bills_title">किस महीने के बिल भेजें?</string>
     <string name="providers_share_bills_confirm">भेजें</string>
