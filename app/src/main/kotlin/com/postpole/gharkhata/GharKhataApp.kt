@@ -14,6 +14,10 @@ import com.postpole.gharkhata.reminder.ReminderController
 import com.postpole.gharkhata.ads.AdsManager
 import com.postpole.gharkhata.analytics.Analytics
 import com.postpole.gharkhata.analytics.AnalyticsEvents
+import com.postpole.gharkhata.analytics.collectGuarded
+import com.postpole.gharkhata.analytics.guardedSuspend
+import com.postpole.gharkhata.analytics.reportNonFatal
+import com.postpole.gharkhata.analytics.runGuardedSteps
 import com.postpole.gharkhata.billing.BillingRepository
 import com.postpole.gharkhata.data.ProviderRepository
 import com.postpole.gharkhata.widget.TodayWidget
@@ -43,28 +47,47 @@ class GharKhataApp : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
-        billing.start()
-        ads.start()
-        proPrompts.refreshSettings()
-        CoroutineScope(SupervisorJob() + Dispatchers.Default).launch { proPrompts.startSession() }
-        logLaunch()
-        CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
-            // Re-runs whenever the entitlement changes (e.g. Play revokes Pro after a refund).
-            billing.isPro.collect { reminders.reconcile() }
-        }
-        CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
-            // Marks or providers changed in the app: redraw the home-screen Today widget.
-            TodayWidgetUpdater.changes(providerRepository).collect { TodayWidget().updateAll(this@GharKhataApp) }
-        }
-        ProcessLifecycleOwner.get().lifecycle.addObserver(
-            object : DefaultLifecycleObserver {
-                override fun onStart(owner: LifecycleOwner) {
-                    billing.onForeground()
-                    ads.onForeground()
-                    proPrompts.refreshSettings()
+        runGuardedSteps(
+            report,
+            { billing.start() },
+            { ads.start() },
+            { proPrompts.refreshSettings() },
+            {
+                CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+                    guardedSuspend(Unit, report) { proPrompts.startSession() }
+                }
+            },
+            { logLaunch() },
+            {
+                CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+                    // Re-runs whenever the entitlement changes (e.g. Play revokes Pro after a refund).
+                    billing.isPro.collectGuarded(report) { reminders.reconcile() }
+                }
+            },
+            {
+                CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+                    // Marks or providers changed in the app: redraw the home-screen Today widget.
+                    TodayWidgetUpdater.changes(providerRepository)
+                        .collectGuarded(report) { TodayWidget().updateAll(this@GharKhataApp) }
                 }
             },
         )
+        ProcessLifecycleOwner.get().lifecycle.addObserver(
+            object : DefaultLifecycleObserver {
+                override fun onStart(owner: LifecycleOwner) {
+                    runGuardedSteps(
+                        report,
+                        { billing.onForeground() },
+                        { ads.onForeground() },
+                        { proPrompts.refreshSettings() },
+                    )
+                }
+            },
+        )
+    }
+
+    private val report: (Throwable) -> Unit = {
+        reportNonFatal("GharKhataApp", if (::analytics.isInitialized) analytics else null, it)
     }
 
     private fun logLaunch() {
