@@ -5,6 +5,8 @@ import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import com.postpole.gharkhata.analytics.guarded
+import com.postpole.gharkhata.analytics.reportNonFatal
 import java.time.Duration
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -33,15 +35,15 @@ object MidnightScheduler {
         )
 
     /** Arms (replaces) the next-midnight alarm. */
-    fun schedule(context: Context) {
+    fun schedule(context: Context) = guarded(Unit, { reportNonFatal("MidnightScheduler", TodayWidgetUpdater.analyticsOrNull(context), it) }) {
         val app = context.applicationContext
-        val alarms = app.getSystemService(AlarmManager::class.java) ?: return
+        val alarms = app.getSystemService(AlarmManager::class.java) ?: return@guarded
         val delay = delayUntilNextMidnight(ZonedDateTime.now(ZoneId.systemDefault()))
         val triggerAt = System.currentTimeMillis() + delay.toMillis()
         alarms.setWindow(AlarmManager.RTC, triggerAt, WINDOW_MS, pendingIntent(app))
     }
 
-    fun cancel(context: Context) {
+    fun cancel(context: Context) = guarded(Unit, { reportNonFatal("MidnightScheduler", TodayWidgetUpdater.analyticsOrNull(context), it) }) {
         val app = context.applicationContext
         app.getSystemService(AlarmManager::class.java)?.cancel(pendingIntent(app))
     }
