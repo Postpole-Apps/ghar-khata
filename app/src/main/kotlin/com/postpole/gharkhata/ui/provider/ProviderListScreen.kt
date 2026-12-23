@@ -31,7 +31,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import com.postpole.gharkhata.analytics.guardedSuspend
+import com.postpole.gharkhata.ui.month.HouseholdBillCardData
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.semantics.contentDescription
@@ -108,6 +112,9 @@ fun ProviderListScreen(
     }
     val personalization = hiltViewModel<BillPersonalizationViewModel>().personalization
         .collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val renderFailedMessage = stringResource(R.string.bill_render_failed)
+    Box(Modifier.fillMaxSize()) {
     ProviderListContent(
         state = state,
         proCard = if (showCard) {
@@ -154,26 +161,41 @@ fun ProviderListScreen(
                     showPro = ProReason.BILL_IMAGE
                     return@launch
                 }
-                val card = viewModel.buildShareCard(ym, cardBuilder, personalization.value)
+                var failed = false
+                val report: (Throwable) -> Unit = { failed = true; viewModel.onShareRenderFailed(it) }
+                val card = guardedSuspend<HouseholdBillCardData?>(null, report) {
+                    viewModel.buildShareCard(ym, cardBuilder, personalization.value)
+                }
+                if (failed) {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    snackbarHostState.showSnackbar(renderFailedMessage)
+                    return@launch
+                }
                 if (card == null) {
                     Toast.makeText(context, R.string.household_bills_empty, Toast.LENGTH_SHORT).show()
                     return@launch
                 }
                 var actual = format
-                var result = shareHouseholdFile(context, card, actual, "household-bills-$ym")
+                var result = shareHouseholdFile(context, card, actual, "household-bills-$ym", report)
                 if (result == HouseholdShareResult.TOO_LONG_FOR_IMAGE) {
                     Toast.makeText(context, R.string.household_image_too_long, Toast.LENGTH_LONG).show()
                     actual = BillFileFormat.PDF
-                    result = shareHouseholdFile(context, card, actual, "household-bills-$ym")
+                    result = shareHouseholdFile(context, card, actual, "household-bills-$ym", report)
                 }
                 when (result) {
                     HouseholdShareResult.SHARED ->
                         viewModel.onBillsFileShared(if (actual == BillFileFormat.IMAGE) "image_all" else "pdf_all")
+                    HouseholdShareResult.RENDER_FAILED -> {
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        snackbarHostState.showSnackbar(renderFailedMessage)
+                    }
                     else -> Toast.makeText(context, R.string.bill_share_failed, Toast.LENGTH_SHORT).show()
                 }
             }
         },
     )
+    SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).padding(16.dp))
+    }
     showPro?.let { ProSheet(onDismiss = { showPro = null }, reason = it) }
     if (showCardPro) {
         ProSheet(onDismiss = { showCardPro = false }, reason = ProReason.GENERAL, attribution = ProPromptTrigger.MARKED_DAYS_MILESTONE)

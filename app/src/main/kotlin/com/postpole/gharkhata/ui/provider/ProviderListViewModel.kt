@@ -259,6 +259,9 @@ class ProviderListViewModel internal constructor(
         viewModelScope.launch { prompts.recordBillMilestone() }
     }
 
+    /** Image/PDF build or write failed: one non-fatal (throwable only, no bill data). */
+    fun onShareRenderFailed(e: Throwable) = com.postpole.gharkhata.analytics.reportNonFatal("BillShare", analytics, e)
+
     /** Play Billing price for the card; null until loaded. */
     val price: StateFlow<String?> = prompts.price
 

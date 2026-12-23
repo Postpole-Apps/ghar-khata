@@ -44,6 +44,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.SnackbarHost
+import com.postpole.gharkhata.analytics.guardedSuspend
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -140,19 +141,25 @@ fun BillPreviewScreen(
     val copyLabel = stringResource(R.string.bill_copy_clip_label)
     val copyDueLabel = stringResource(R.string.bill_copy_due_clip_label)
     val dueCopiedMessage = stringResource(R.string.bill_due_copied)
+    val renderFailedMessage = stringResource(R.string.bill_render_failed)
     val cardBuilder = remember(context, shareLocale) { BillCardBuilder(localizedStrings(context, shareLocale), shareLocale) }
     fun shareFile(format: BillFileFormat) {
         if (!isPro) { showPro = true; return }
         if (provider == null || bill == null) return
-        val data = cardBuilder.build(provider, bill, state.settlement, personal)
         scope.launch {
-            val ok = try {
-                shareBillFile(context, data, format, "bill-${provider.id}-${state.yearMonth}")
-            } catch (e: java.io.IOException) {
-                false
+            val result = guardedSuspend(BillShareResult.RENDER_FAILED, viewModel::onShareRenderFailed) {
+                val data = cardBuilder.build(provider, bill, state.settlement, personal)
+                shareBillFile(context, data, format, "bill-${provider.id}-${state.yearMonth}", viewModel::onShareRenderFailed)
             }
-            if (ok) viewModel.onShared(format.analytics)
-            else android.widget.Toast.makeText(context, R.string.bill_share_failed, android.widget.Toast.LENGTH_SHORT).show()
+            when (result) {
+                BillShareResult.SHARED -> viewModel.onShared(format.analytics)
+                BillShareResult.NO_APP ->
+                    android.widget.Toast.makeText(context, R.string.bill_share_failed, android.widget.Toast.LENGTH_SHORT).show()
+                BillShareResult.RENDER_FAILED -> {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    snackbarHostState.showSnackbar(renderFailedMessage)
+                }
+            }
         }
     }
     BillPreviewContent(

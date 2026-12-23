@@ -412,6 +412,9 @@ class ProviderMonthViewModel internal constructor(
 
     fun onDialFailed(e: Exception) = analytics.recordNonFatal(e)
 
+    /** Image/PDF build or write failed: one non-fatal (throwable only, no bill data). */
+    fun onShareRenderFailed(e: Throwable) = com.postpole.gharkhata.analytics.reportNonFatal("BillShare", analytics, e)
+
     fun onShared(channel: String) {
         analytics.logEvent(AnalyticsEvents.BILL_SHARED, mapOf(AnalyticsParams.FORMAT to channel))
         viewModelScope.launch { prompts.recordBillMilestone() }
