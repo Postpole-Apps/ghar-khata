@@ -772,6 +772,48 @@ class ProviderEditViewModelTest {
         assertEquals(3, db.providers.all.value.size)
     }
 
+    @Test
+    fun duplicate_logsEventOnlyWhenCopyIsSaved_notOnOpenInvalidOrLimit() = runTest {
+        val src = sourceProvider()
+        fun duplicated() = analytics.events.count { it == AnalyticsEvents.PROVIDER_DUPLICATED }
+
+        // Opening the form and discarding it (never saving) logs nothing.
+        val discarded = dupVm(src)
+        discarded.prefillFromSource("%1\$s 2")
+        discarded.clearDraft()
+        assertEquals(0, duplicated())
+
+        // A save that fails validation logs nothing.
+        val invalid = dupVm(src)
+        invalid.prefillFromSource("%1\$s 2")
+        invalid.update { it.copy(name = "") }
+        assertTrue(invalid.save() is SaveResult.Invalid)
+        assertEquals(0, duplicated())
+
+        // Hitting the free limit logs nothing.
+        val pro = FakeProStatus(false)
+        addActive(pro, "B")
+        addActive(pro, "C")
+        val limited = dupVm(src, pro)
+        limited.prefillFromSource("%1\$s 3")
+        assertEquals(SaveResult.LimitReached, limited.save())
+        assertEquals(0, duplicated())
+
+        // The saved copy logs exactly one event, with no params.
+        val saved = dupVm(src)
+        saved.prefillFromSource("%1\$s 2")
+        assertEquals(SaveResult.Saved, saved.save())
+        assertEquals(1, duplicated())
+        assertEquals(emptyMap<String, Any>(), analytics.params.single { it.first == AnalyticsEvents.PROVIDER_DUPLICATED }.second)
+        AnalyticsPrivacy.assertAllPrivate(analytics.params)
+    }
+
+    @Test
+    fun plainAdd_doesNotLogDuplicated() = runTest {
+        sourceProvider()
+        assertTrue(AnalyticsEvents.PROVIDER_DUPLICATED !in analytics.events)
+    }
+
     // ---- process-death restore ----
 
     private fun vmWith(handle: SavedStateHandle) =

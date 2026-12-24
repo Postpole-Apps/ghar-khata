@@ -31,6 +31,14 @@ object AnalyticsEvents {
     const val AWAY_DAYS_UNDONE = "away_days_undone"
     /** No params. One per "Mark all as usual" that cleared at least one mark. */
     const val TODAY_MARKED_ALL_USUAL = "today_marked_all_usual"
+    /** Param: item_count (days reset). One per "Reset month to usual" that cleared at least one mark. */
+    const val MONTH_RESET_TO_USUAL = "month_reset_to_usual"
+    /** No params. One per undo of "Reset month to usual". */
+    const val MONTH_RESET_UNDONE = "month_reset_undone"
+    /** No params. One per saved copy made via Duplicate; never when the form is opened or discarded. */
+    const val PROVIDER_DUPLICATED = "provider_duplicated"
+    /** Param: item_count (providers settled). One per "Mark last month paid" that settled at least one. */
+    const val LAST_MONTH_MARKED_PAID = "last_month_marked_paid"
     const val BILL_SHARED = "bill_shared"
     /** No params. Copy of the bill text to the clipboard; not a share milestone. */
     const val BILL_COPIED = "bill_copied"

@@ -2,6 +2,7 @@ package com.postpole.gharkhata.ui.provider
 
 import androidx.lifecycle.SavedStateHandle
 import com.postpole.gharkhata.analytics.AnalyticsEvents
+import com.postpole.gharkhata.analytics.AnalyticsParams
 import com.postpole.gharkhata.analytics.AnalyticsPrivacy
 import com.postpole.gharkhata.data.BillingMode
 import com.postpole.gharkhata.data.MonthSettlementEntity
@@ -266,6 +267,33 @@ class ProviderListViewModelTest {
         assertEquals(null, vm.markLastMonthPaid())
         assertEquals(1, reviews[0])
         assertEquals(1, milestones[0])
+    }
+
+    @Test
+    fun markLastMonthPaid_logsOneEventWithProviderCount_nothingToPayLogsNothing() = runTest {
+        val analytics = RecordingAnalytics()
+        addFixedNamed("A", prevMonth)
+        addFixedNamed("B", prevMonth)
+        val vm = listVm(analytics)
+
+        assertEquals(2, vm.markLastMonthPaid()!!.providerIds.size)
+
+        val events = analytics.params.filter { it.first == AnalyticsEvents.LAST_MONTH_MARKED_PAID }
+        assertEquals(1, events.size)
+        assertEquals(mapOf<String, Any>(AnalyticsParams.ITEM_COUNT to 2), events.single().second)
+        AnalyticsPrivacy.assertAllPrivate(analytics.params)
+
+        // Nothing left to pay: no second event.
+        assertEquals(null, vm.markLastMonthPaid())
+        assertEquals(1, analytics.events.count { it == AnalyticsEvents.LAST_MONTH_MARKED_PAID })
+    }
+
+    @Test
+    fun markLastMonthPaid_noneUnpaid_logsNoEvent() = runTest {
+        val analytics = RecordingAnalytics()
+        val vm = listVm(analytics)
+        assertEquals(null, vm.markLastMonthPaid())
+        assertTrue(analytics.events.isEmpty())
     }
 
     @Test
