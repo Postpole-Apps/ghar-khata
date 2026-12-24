@@ -152,6 +152,105 @@ class ProviderListViewModelTest {
         assertEquals(row.monthTotalPaise + 200_000L, row.netDuePaise)
     }
 
+    // ---- Mark last month paid ----
+
+    private val prevMonth: LocalDate get() = LocalDate.now().withDayOfMonth(1).minusMonths(1)
+    private val prevYm: Int get() = prevMonth.year * 100 + prevMonth.monthValue
+
+    private suspend fun addFixedNamed(name: String, startsOn: LocalDate, amountPaise: Long = 300_000L): Long {
+        val id = db.providers.upsert(
+            ProviderEntity(
+                name = name, type = ProviderType.MAID, billingMode = BillingMode.MONTHLY_FIXED, unitLabel = "day",
+                scheduleMask = Schedule.ALL_DAYS, startEpochDay = startsOn.toEpochDay(), createdAt = 0,
+            ),
+        )
+        db.rates.insert(RateChangeEntity(providerId = id, effectiveFromEpochDay = startsOn.toEpochDay(), amountPaise = amountPaise))
+        return id
+    }
+
+    @Test
+    fun markLastMonthPaid_noneUnpaid_nothingToDo() = runTest {
+        val vm = listVm()
+        assertTrue(vm.state.value.lastMonthUnpaid.isEmpty())
+
+        val id = addFixedNamed("Maid", prevMonth)
+        db.settlements.upsert(MonthSettlementEntity(id, prevYm, 300_000, 300_000, prevMonth.toEpochDay()))
+
+        assertTrue(vm.state.value.lastMonthUnpaid.isEmpty())
+        assertEquals(null, vm.markLastMonthPaid())
+    }
+
+    @Test
+    fun markLastMonthPaid_someUnpaid_settlesOnlyThose() = runTest {
+        val unpaid = addFixedNamed("Unpaid", prevMonth)
+        val paid = addFixedNamed("Paid", prevMonth)
+        val paidRow = MonthSettlementEntity(paid, prevYm, 300_000, 100_000, prevMonth.toEpochDay(), note = "part")
+        db.settlements.upsert(paidRow)
+        val vm = listVm()
+        assertEquals(listOf(unpaid), vm.state.value.lastMonthUnpaid.map { it.providerId })
+        assertEquals(300_000L, vm.state.value.lastMonthUnpaidTotalPaise)
+
+        val result = vm.markLastMonthPaid()!!
+
+        assertEquals(listOf(unpaid), result.providerIds)
+        assertEquals(300_000L, result.totalPaise)
+        val s = db.settlements.get(unpaid, prevYm)!!
+        assertEquals(300_000L, s.billedPaise)
+        assertEquals(300_000L, s.paidPaise)
+        assertEquals(paidRow, db.settlements.get(paid, prevYm))
+        assertTrue(vm.state.value.lastMonthUnpaid.isEmpty())
+    }
+
+    @Test
+    fun markLastMonthPaid_firesReviewAndMilestoneHooksOncePerAction() = runTest {
+        addFixedNamed("A", prevMonth)
+        addFixedNamed("B", prevMonth)
+        val reviews = IntArray(1)
+        val milestones = IntArray(1)
+        val review = object : com.postpole.gharkhata.review.ReviewPrompter by com.postpole.gharkhata.review.NoReviewPrompter {
+            override suspend fun onSettlementSaved() { reviews[0]++ }
+        }
+        val vm = ProviderListViewModel(db.repository, FakeProStatus(true), countingPrompts(milestones), review = review)
+        backgroundScope.launch(UnconfinedTestDispatcher()) { vm.state.collect { } }
+
+        assertEquals(2, vm.markLastMonthPaid()!!.providerIds.size)
+        assertEquals(1, reviews[0])
+        assertEquals(1, milestones[0])
+
+        assertEquals(null, vm.markLastMonthPaid())
+        assertEquals(1, reviews[0])
+        assertEquals(1, milestones[0])
+    }
+
+    @Test
+    fun markLastMonthPaid_zeroBill_isSkipped() = runTest {
+        addFixedNamed("Zero", prevMonth, amountPaise = 0L)
+        val vm = listVm()
+        assertTrue(vm.state.value.lastMonthUnpaid.isEmpty())
+        assertEquals(null, vm.markLastMonthPaid())
+    }
+
+    @Test
+    fun undoMarkLastMonthPaid_restoresOnlyWhatThisActionSettled() = runTest {
+        val a = addFixedNamed("A", prevMonth)
+        val b = addFixedNamed("B", prevMonth)
+        val paid = addFixedNamed("Paid", prevMonth)
+        val paidRow = MonthSettlementEntity(paid, prevYm, 300_000, 300_000, prevMonth.toEpochDay())
+        db.settlements.upsert(paidRow)
+        val vm = listVm()
+
+        val result = vm.markLastMonthPaid()!!
+        assertEquals(setOf(a, b), result.providerIds.toSet())
+        assertEquals(600_000L, result.totalPaise)
+
+        vm.undoMarkLastMonthPaid(result)
+
+        assertEquals(null, db.settlements.get(a, prevYm))
+        assertEquals(null, db.settlements.get(b, prevYm))
+        assertEquals(paidRow, db.settlements.get(paid, prevYm))
+        assertEquals(setOf(a, b), vm.state.value.lastMonthUnpaid.map { it.providerId }.toSet())
+    }
+
     private val stubFormatter = com.postpole.gharkhata.ui.month.HouseholdBillTextFormatter(
         com.postpole.gharkhata.ui.month.StringSource { id, args -> "s$id:" + args.joinToString("|") },
         java.util.Locale.ENGLISH,

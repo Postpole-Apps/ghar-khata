@@ -68,6 +68,16 @@ class ProviderRepository @Inject constructor(
     suspend fun saveSettlement(s: MonthSettlementEntity) = settlements.upsert(s)
     suspend fun deleteSettlement(providerId: Long, yyyymm: Int) = settlements.delete(providerId, yyyymm)
 
+    /**
+     * Marks [yyyymm] paid in full for one provider: a settlement whose paid amount equals the billed snapshot
+     * [duePaise]. Never overwrites an existing settlement; returns true only when a row was written.
+     */
+    suspend fun settleInFull(providerId: Long, yyyymm: Int, duePaise: Long, paidOnEpochDay: Long): Boolean {
+        if (settlements.get(providerId, yyyymm) != null) return false
+        settlements.upsert(MonthSettlementEntity(providerId, yyyymm, duePaise, duePaise, paidOnEpochDay, null))
+        return true
+    }
+
     fun observeAdjustments(providerId: Long): Flow<List<MonthAdjustmentEntity>> = adjustments.observeFor(providerId)
     suspend fun getAlreadyGiven(providerId: Long, yyyymm: Int): MonthAdjustmentEntity? =
         adjustments.get(providerId, yyyymm, AdjustmentKind.ALREADY_GIVEN)

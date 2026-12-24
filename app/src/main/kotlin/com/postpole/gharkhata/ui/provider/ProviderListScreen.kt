@@ -24,6 +24,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.PersonAdd
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
@@ -144,6 +148,19 @@ fun ProviderListScreen(
                 }
             }
         },
+        onMarkLastMonthPaid = {
+            scope.launch {
+                val result = viewModel.markLastMonthPaid() ?: return@launch
+                val count = result.providerIds.size
+                snackbarHostState.currentSnackbarData?.dismiss()
+                val outcome = snackbarHostState.showSnackbar(
+                    message = context.resources.getQuantityString(R.plurals.providers_mark_last_month_paid_done, count, count),
+                    actionLabel = context.getString(R.string.providers_mark_last_month_paid_undo),
+                    duration = SnackbarDuration.Long,
+                )
+                if (outcome == SnackbarResult.ActionPerformed) viewModel.undoMarkLastMonthPaid(result)
+            }
+        },
         onShareBills = { ym ->
             scope.launch {
                 val text = viewModel.buildShareText(ym, householdFormatter, personalization.value)
@@ -227,6 +244,7 @@ internal fun ProviderListContent(
     showArchivedInitially: Boolean = true,
     today: LocalDate = LocalDate.now(),
     onSaveOrder: (List<Long>) -> Unit = {},
+    onMarkLastMonthPaid: () -> Unit = {},
     onShareBills: (Int) -> Unit = {},
     onShareBillsFile: (Int, BillFileFormat) -> Unit = { _, _ -> },
     onRestoreProvider: (Long) -> Unit = {},
@@ -242,6 +260,31 @@ internal fun ProviderListContent(
             providers = state.active.map { it.provider },
             onSave = { showReorder = false; onSaveOrder(it) },
             onDismiss = { showReorder = false },
+        )
+    }
+
+    var showMarkPaid by rememberSaveable { mutableStateOf(false) }
+    if (showMarkPaid && state.lastMonthUnpaid.isNotEmpty()) {
+        val count = state.lastMonthUnpaid.size
+        AlertDialog(
+            onDismissRequest = { showMarkPaid = false },
+            title = { Text(stringResource(R.string.providers_mark_last_month_paid_title)) },
+            text = {
+                Text(
+                    pluralStringResource(
+                        R.plurals.providers_mark_last_month_paid_body, count, count,
+                        Money.format(state.lastMonthUnpaidTotalPaise),
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showMarkPaid = false; onMarkLastMonthPaid() }) {
+                    Text(stringResource(R.string.providers_mark_last_month_paid_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showMarkPaid = false }) { Text(stringResource(android.R.string.cancel)) }
+            },
         )
     }
 
@@ -288,6 +331,12 @@ internal fun ProviderListContent(
                         enabled = state.active.isNotEmpty(),
                         onClick = { menu = false; showShare = true },
                     )
+                    if (state.lastMonthUnpaid.isNotEmpty()) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.providers_mark_last_month_paid)) },
+                            onClick = { menu = false; showMarkPaid = true },
+                        )
+                    }
                     DropdownMenuItem(
                         text = {
                             Text(stringResource(if (showArchived) R.string.providers_hide_archived else R.string.providers_show_archived))

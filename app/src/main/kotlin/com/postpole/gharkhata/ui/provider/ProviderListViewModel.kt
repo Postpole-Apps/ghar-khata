@@ -30,6 +30,8 @@ import com.postpole.gharkhata.pro.ProDismissMethod
 import com.postpole.gharkhata.pro.ProPromptScreen
 import com.postpole.gharkhata.pro.ProPromptTrigger
 import com.postpole.gharkhata.pro.ProPrompts
+import com.postpole.gharkhata.review.NoReviewPrompter
+import com.postpole.gharkhata.review.ReviewPrompter
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -64,6 +66,12 @@ data class ProviderRow(
     val isCurrentMonthSettled: Boolean = false,
 )
 
+/** One provider's unpaid bill for last month (due includes any carried balance). */
+data class UnpaidBill(val providerId: Long, val duePaise: Long)
+
+/** What "Mark last month paid" settled, so Undo can reverse exactly that. */
+data class LastMonthSettled(val yearMonth: Int, val providerIds: List<Long>, val totalPaise: Long)
+
 data class ProviderListState(
     val active: List<ProviderRow> = emptyList(),
     val archived: List<ProviderEntity> = emptyList(),
@@ -72,7 +80,11 @@ data class ProviderListState(
     val loaded: Boolean = false,
     /** What the user typed in the search field; only applied while [showSearch]. */
     val query: String = "",
+    /** Last month's unpaid, positive bills of active providers. */
+    val lastMonthUnpaid: List<UnpaidBill> = emptyList(),
 ) {
+    val lastMonthUnpaidTotalPaise: Long get() = lastMonthUnpaid.sumOf { it.duePaise }
+
     val canAdd: Boolean get() = canAddActiveProvider(active.size, isPro)
 
     /** The search field is shown only with more than [SEARCH_THRESHOLD] active providers. */
@@ -104,6 +116,7 @@ class ProviderListViewModel internal constructor(
     private val proStatus: ProStatus,
     private val prompts: ProPrompts = NoProPrompts,
     private val analytics: Analytics = NoOpAnalytics,
+    private val review: ReviewPrompter = NoReviewPrompter,
     private val today: () -> Long = { LocalDate.now().toEpochDay() },
 ) : ViewModel() {
 
@@ -113,7 +126,8 @@ class ProviderListViewModel internal constructor(
         proStatus: ProStatus,
         prompts: ProPrompts,
         analytics: Analytics,
-    ) : this(repository, proStatus, prompts, analytics, { LocalDate.now().toEpochDay() })
+        review: ReviewPrompter,
+    ) : this(repository, proStatus, prompts, analytics, review, { LocalDate.now().toEpochDay() })
 
     /**
      * Persists [idsInOrder] (active providers, top to bottom) as sortOrder 0..n-1. Does nothing, and logs
@@ -200,13 +214,68 @@ class ProviderListViewModel internal constructor(
         query.value = ""
     }
 
+    /** Active providers whose last month is unpaid with a positive amount due (settled, zero and credit are left out). */
+    private fun unpaidLastMonth(today: Long): Flow<List<UnpaidBill>> {
+        val ym = previousYearMonth(LocalDate.ofEpochDay(today))
+        return repository.observeActiveWithRates().flatMapLatest { list ->
+            if (list.isEmpty()) {
+                flowOf(emptyList())
+            } else {
+                combine(
+                    list.map { pr ->
+                        combine(
+                            repository.observeMarks(pr.provider.id, Long.MIN_VALUE, Long.MAX_VALUE),
+                            repository.observeSettlements(pr.provider.id),
+                            repository.observeAdjustments(pr.provider.id),
+                            repository.observeInactivePeriods(pr.provider.id),
+                        ) { marks, settlements, adjustments, periods ->
+                            if (settlements.any { it.yearMonth == ym }) {
+                                null
+                            } else {
+                                val bill = BillCalculator.compute(pr.provider, pr.rates, marks, ym, today, settlements, adjustments, periods)
+                                if (bill.duePaise > 0L) UnpaidBill(pr.provider.id, bill.duePaise) else null
+                            }
+                        }
+                    },
+                ) { it.filterNotNull() }
+            }
+        }
+    }
+
     val state: StateFlow<ProviderListState> = combine(
         activeRows(today()),
         repository.observeAll().map { all -> all.filter { it.archived } },
         proStatus.isPro,
         query,
-    ) { active, archived, isPro, q -> ProviderListState(active, archived, isPro, loaded = true, query = q) }
+        unpaidLastMonth(today()),
+    ) { active, archived, isPro, q, unpaid ->
+        ProviderListState(active, archived, isPro, loaded = true, query = q, lastMonthUnpaid = unpaid)
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProviderListState())
+
+    /**
+     * Marks last month paid in full for every provider currently unpaid with a positive bill. Existing
+     * settlements are never overwritten. Returns null when nothing was settled; the result feeds [undoMarkLastMonthPaid].
+     */
+    suspend fun markLastMonthPaid(): LastMonthSettled? {
+        val today = today()
+        val ym = previousYearMonth(LocalDate.ofEpochDay(today))
+        val done = state.value.lastMonthUnpaid.filter { repository.settleInFull(it.providerId, ym, it.duePaise, today) }
+        if (done.isEmpty()) return null
+        // Same follow-ups as ProviderMonthViewModel.markPaid: one analytics event per settlement, then the
+        // review and Pro-milestone hooks (once per action, so one tap counts as one milestone).
+        repeat(done.size) {
+            analytics.logEvent(AnalyticsEvents.SETTLEMENT_SAVED, mapOf(AnalyticsParams.STATUS to "full"))
+        }
+        review.onSettlementSaved()
+        prompts.recordBillMilestone()
+        return LastMonthSettled(ym, done.map { it.providerId }, done.sumOf { it.duePaise })
+    }
+
+    /** Removes exactly the settlements [markLastMonthPaid] created. */
+    suspend fun undoMarkLastMonthPaid(result: LastMonthSettled) {
+        result.providerIds.forEach { repository.deleteSettlement(it, result.yearMonth) }
+    }
 
     /**
      * The text of every active provider's bill for [yearMonth] (yyyymm), or null when there is nothing to
