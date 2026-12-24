@@ -42,7 +42,10 @@ import com.postpole.gharkhata.analytics.guardedSuspend
 import com.postpole.gharkhata.ui.month.HouseholdBillCardData
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -314,7 +317,7 @@ internal fun ProviderListContent(
                 stringResource(R.string.providers_title),
                 style = MaterialTheme.typography.headlineMedium,
                 color = gk.onHero,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).semantics { heading() },
             )
             Box {
                 IconButton(onClick = { menu = true }) {
@@ -364,7 +367,7 @@ internal fun ProviderListContent(
                 Text(
                     stringResource(R.string.providers_active_header, state.active.size),
                     style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).semantics { heading() },
                 )
                 PillButton(
                     onClick = onAddProvider,
@@ -456,7 +459,7 @@ internal fun ProviderListContent(
                             stringResource(R.string.providers_archived_header),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 8.dp, start = 4.dp),
+                            modifier = Modifier.padding(top = 8.dp, start = 4.dp).semantics { heading() },
                         )
                     }
                     items(state.archived, key = { "a${it.id}" }) { p ->
@@ -558,8 +561,8 @@ private fun ActiveRow(row: ProviderRow, style: Int, today: LocalDate, onClick: (
             }
             ProviderAvatar(p.type, container = avatarBg, content = avatarFg)
             Column(Modifier.weight(1f)) {
-                Text(p.name, style = MaterialTheme.typography.titleMedium, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(subtitle(p, rateLabel(row)), style = MaterialTheme.typography.bodySmall, color = fg.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(p.name, style = MaterialTheme.typography.titleMedium, color = fg)
+                Text(subtitle(p, rateLabel(row)), style = MaterialTheme.typography.bodySmall, color = fg.copy(alpha = 0.8f))
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(Money.format(row.monthTotalPaise), style = GharNumerals.S, color = fg)
@@ -609,11 +612,13 @@ private fun StatusPill(row: ProviderRow) {
             )
         else -> return
     }
+    val description = stringResource(R.string.status_cd, text)
     Text(
         text,
         style = MaterialTheme.typography.labelMedium,
         color = content,
-        modifier = Modifier.clip(RoundedCornerShape(50)).background(container).padding(horizontal = 12.dp, vertical = 4.dp),
+        modifier = Modifier.clip(RoundedCornerShape(50)).background(container).padding(horizontal = 12.dp, vertical = 4.dp)
+            .semantics { contentDescription = description },
     )
 }
 
@@ -637,9 +642,13 @@ private fun rateLabel(row: ProviderRow): String = row.ratePaise?.let {
 
 @Composable
 internal fun ArchivedRow(p: ProviderEntity, onClick: () -> Unit, onRestore: () -> Unit = {}) {
+    // The Restore button sits inside the clickable row, so TalkBack also gets it as a custom action on the row.
+    val rowRestoreCd = stringResource(R.string.provider_restore_cd, p.name)
     Row(
         Modifier.fillMaxWidth().clip(GharShapesExtra.Card).background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .clickable(role = Role.Button, onClick = onClick).padding(16.dp),
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { customActions = listOf(CustomAccessibilityAction(rowRestoreCd) { onRestore(); true }) }
+            .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -651,7 +660,6 @@ internal fun ArchivedRow(p: ProviderEntity, onClick: () -> Unit, onRestore: () -
         Column(Modifier.weight(1f)) {
             Text(
                 p.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             val type = stringResource(p.type.labelRes())
             val on = p.archivedOnEpochDay
@@ -667,8 +675,6 @@ internal fun ArchivedRow(p: ProviderEntity, onClick: () -> Unit, onRestore: () -
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
             )
         }
         val restoreCd = stringResource(R.string.provider_restore_cd, p.name)
