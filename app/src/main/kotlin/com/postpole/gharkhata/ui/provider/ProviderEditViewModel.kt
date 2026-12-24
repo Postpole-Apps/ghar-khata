@@ -145,6 +145,43 @@ class ProviderEditViewModel internal constructor(
     /** Rates of this provider, newest first (empty for a new provider). */
     val rateHistory: StateFlow<List<RateHistoryRow>> = _rateHistory.asStateFlow()
 
+    /** Id of the provider this Add form is pre-filled from ("Duplicate"); null for a plain Add or an Edit. */
+    private val duplicateFromId: Long? =
+        if (isNew) savedStateHandle.get<Long>("from")?.takeIf { it != NEW_PROVIDER_ID } else null
+    private var duplicatePrefilled = false
+
+    /** True when this Add form was opened via "Duplicate"; the screen then calls [prefillFromSource] once. */
+    val isDuplicate: Boolean get() = duplicateFromId != null
+
+    /**
+     * Pre-fills the form from the duplicate source: everything except phone, notes and opening balance, with the
+     * name from [nameFormat] (e.g. "%1$s 2") and only the source's current rate. Nothing is stored; the form stays
+     * dirty against its blank preset so Back asks to discard. No-op unless opened via Duplicate, and only once.
+     */
+    suspend fun prefillFromSource(nameFormat: String) {
+        val source = duplicateFromId ?: return
+        if (duplicatePrefilled) return
+        duplicatePrefilled = true
+        val p = repository.getProvider(source) ?: return
+        val rate = RateHistory.currentRatePaise(repository.observeRates(source).first(), today())
+        _form.update {
+            it.copy(
+                type = p.type,
+                name = String.format(nameFormat, p.name),
+                billingMode = p.billingMode,
+                unitLabel = p.unitLabel,
+                defaultQty = formatQty(p.defaultQty),
+                weekendQty = p.weekendQty?.let(::formatQty).orEmpty(),
+                rate = rate?.let(::paiseToInput).orEmpty(),
+                scheduleMask = p.scheduleMask,
+                paidLeaves = p.paidLeavesPerMonth.toString(),
+                phone = "",
+                note = "",
+                openingDue = "",
+            )
+        }
+    }
+
     init {
         if (!isNew) {
             viewModelScope.launch {

@@ -580,6 +580,8 @@
         <item quantity="other">%d दिनों की छुट्टी मार्क की गई</item>
     </plurals>
     <string name="month_reset_menu">महीने को सामान्य पर लौटाएँ</string>
+    <string name="month_duplicate_menu">प्रदाता की प्रति बनाएँ</string>
+    <string name="provider_duplicate_name">%1$s 2</string>
     <plurals name="month_reset_title">
         <item quantity="one">%d मार्क किए दिन को सामान्य पर लौटाएँ?</item>
         <item quantity="other">%d मार्क किए दिनों को सामान्य पर लौटाएँ?</item>

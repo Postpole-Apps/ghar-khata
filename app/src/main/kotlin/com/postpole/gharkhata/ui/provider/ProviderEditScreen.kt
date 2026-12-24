@@ -49,6 +49,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -131,6 +132,11 @@ fun ProviderEditScreen(onBack: () -> Unit, onDeleted: () -> Unit = onBack, viewM
     val openingDueLocked by viewModel.openingDueLocked.collectAsStateWithLifecycle()
     val dirty by viewModel.isDirty.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+
+    if (viewModel.isDuplicate) {
+        val nameFormat = stringResource(R.string.provider_duplicate_name)
+        LaunchedEffect(Unit) { viewModel.prefillFromSource(nameFormat) }
+    }
 
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     fun requestClose() {

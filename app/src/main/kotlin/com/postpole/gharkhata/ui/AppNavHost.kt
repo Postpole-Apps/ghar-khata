@@ -79,7 +79,7 @@ object Routes {
     /** Today: the start destination. */
     const val TODAY = "today"
     const val PROVIDERS = "providers"
-    const val PROVIDER_EDIT = "provider/edit/{id}?type={type}"
+    const val PROVIDER_EDIT = "provider/edit/{id}?type={type}&from={from}"
     const val SETTINGS = "settings"
 
     const val PROVIDER_MONTH = "provider/{id}/month/{yyyymm}"
@@ -97,6 +97,9 @@ object Routes {
 
     /** New provider pre-filled with the preset for [type]. */
     fun providerNew(type: ProviderType) = "provider/edit/$NEW_PROVIDER_ID?type=${type.name}"
+
+    /** Add Provider pre-filled from the provider [sourceId] ("Duplicate"). */
+    fun providerDuplicate(sourceId: Long) = "provider/edit/$NEW_PROVIDER_ID?from=$sourceId"
 }
 
 private data class Tab(val route: String, val icon: ImageVector, val label: Int)
@@ -264,6 +267,7 @@ fun AppNavHost(
                 arguments = listOf(
                     navArgument("id") { type = NavType.LongType },
                     navArgument("type") { type = NavType.StringType; nullable = true; defaultValue = null },
+                    navArgument("from") { type = NavType.LongType; defaultValue = NEW_PROVIDER_ID },
                 ),
             ) {
                 ProviderEditScreen(
@@ -284,6 +288,7 @@ fun AppNavHost(
                 ProviderMonthScreen(
                     onBack = { navController.popBackStack() },
                     onEditProvider = { navController.navigate(Routes.providerEdit(it)) },
+                    onDuplicateProvider = { navController.navigate(Routes.providerDuplicate(it)) },
                     onOpenBill = { id, ym -> navController.navigate(Routes.bill(id, ym)) },
                     onOpenYear = { id, ym -> navController.navigate(Routes.year(id, ym / 100)) },
                     onOverlayChanged = { monthOverlayOpen = it },
