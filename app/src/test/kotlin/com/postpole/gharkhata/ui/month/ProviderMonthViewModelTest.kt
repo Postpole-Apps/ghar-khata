@@ -2,6 +2,7 @@ package com.postpole.gharkhata.ui.month
 
 import androidx.lifecycle.SavedStateHandle
 import com.postpole.gharkhata.analytics.AnalyticsEvents
+import com.postpole.gharkhata.analytics.AnalyticsPrivacy
 import com.postpole.gharkhata.data.BillingMode
 import com.postpole.gharkhata.data.DayStatus
 import com.postpole.gharkhata.data.ProviderEntity
@@ -83,6 +84,7 @@ class ProviderMonthViewModelTest {
         assertEquals(day(11, 2), saved.paidOnEpochDay)
         assertEquals(100_000L, oct.state.value.settlement!!.paidPaise)
         assertTrue(analytics.events.contains(AnalyticsEvents.SETTLEMENT_SAVED))
+        AnalyticsPrivacy.assertAllPrivate(analytics.params)
 
         val nov = vm(p, 202611).state.value
         assertEquals(55_000L, nov.bill!!.previousBalancePaise)
@@ -212,6 +214,7 @@ class ProviderMonthViewModelTest {
         assertEquals(1, s.absentDays)
         assertEquals(29, s.deliveredDays)
         assertTrue(analytics.events.contains(AnalyticsEvents.DAY_MARKED))
+        AnalyticsPrivacy.assertAllPrivate(analytics.params)
 
         v.saveDay(day(11, 4), DayStatus.PRESENT, 2.0, "guests")
         assertEquals(before - 5_000 + 5_000, v.state.value.bill!!.totalPaise)

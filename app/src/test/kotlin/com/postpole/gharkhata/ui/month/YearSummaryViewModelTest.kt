@@ -3,6 +3,7 @@ package com.postpole.gharkhata.ui.month
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.postpole.gharkhata.analytics.AnalyticsEvents
+import com.postpole.gharkhata.analytics.AnalyticsPrivacy
 import com.postpole.gharkhata.analytics.AnalyticsParams
 import com.postpole.gharkhata.data.BillingMode
 import com.postpole.gharkhata.data.DayMarkEntity
@@ -181,5 +182,6 @@ class YearSummaryViewModelTest {
         assertEquals(listOf(AnalyticsEvents.BILL_SHARED), analytics.events)
         val params = analytics.params.single().second
         assertEquals(mapOf<String, Any>(AnalyticsParams.FORMAT to "year_text", AnalyticsParams.ITEM_COUNT to 3), params)
+        AnalyticsPrivacy.assertAllPrivate(analytics.params)
     }
 }

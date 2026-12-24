@@ -2,6 +2,7 @@ package com.postpole.gharkhata.ui.provider
 
 import androidx.lifecycle.SavedStateHandle
 import com.postpole.gharkhata.analytics.AnalyticsEvents
+import com.postpole.gharkhata.analytics.AnalyticsPrivacy
 import com.postpole.gharkhata.analytics.AnalyticsParams
 import com.postpole.gharkhata.data.BillingMode
 import com.postpole.gharkhata.data.ProviderType
@@ -181,6 +182,7 @@ class ProviderEditViewModelTest {
         assertEquals(START, rate.effectiveFromEpochDay)
         assertEquals(6050L, rate.amountPaise)
         assertTrue(AnalyticsEvents.PROVIDER_ADDED in analytics.events)
+        AnalyticsPrivacy.assertAllPrivate(analytics.params)
     }
 
     @Test
