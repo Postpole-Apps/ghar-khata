@@ -772,6 +772,114 @@ class ProviderEditViewModelTest {
         assertEquals(3, db.providers.all.value.size)
     }
 
+    // ---- process-death restore ----
+
+    private fun vmWith(handle: SavedStateHandle) =
+        ProviderEditViewModel(handle, db.repository, FakeProStatus(true), analytics) { START }
+
+    private fun handleFor(id: Long) = SavedStateHandle(mapOf("id" to id))
+
+    @Test
+    fun restore_newProvider_showsSameValues_andIsDirty() = runTest {
+        val handle = handleFor(NEW_PROVIDER_ID)
+        val first = vmWith(handle)
+        first.selectType(ProviderType.MAID)
+        first.update {
+            it.copy(
+                name = "Sunita", rate = "3000", phone = "98", note = "n", openingDue = "40", weekendQty = "2",
+                paidLeaves = "3", defaultQty = "4", unitLabel = "hr", scheduleMask = Schedule.MON, startEpochDay = START + 3,
+            )
+        }
+        val expected = first.form.value
+
+        val second = vmWith(handle)
+
+        assertEquals(expected, second.form.value)
+        assertTrue(second.isDirty.value)
+    }
+
+    @Test
+    fun restore_editedProvider_overridesLoadedValues_andIsDirty() = runTest {
+        val id = providerWithThreeRates()
+        val handle = handleFor(id)
+        val first = vmWith(handle)
+        assertTrue(first.loaded.first { it })
+        first.update { it.copy(name = "Edited", phone = "123") }
+
+        val second = vmWith(handle)
+
+        assertTrue(second.loaded.first { it })
+        assertEquals("Edited", second.form.value.name)
+        assertEquals("123", second.form.value.phone)
+        assertTrue(second.isDirty.value)
+    }
+
+    @Test
+    fun restore_differentId_isIgnored() = runTest {
+        val id = providerWithThreeRates()
+        val handle = handleFor(NEW_PROVIDER_ID)
+        vmWith(handle).update { it.copy(name = "Draft") }
+        // Same handle contents, but now opened for another provider id.
+        val other = SavedStateHandle(mapOf("id" to id, "draft_id" to NEW_PROVIDER_ID, "draft_name" to "Draft"))
+
+        val v = vmWith(other)
+
+        assertTrue(v.loaded.first { it })
+        assertEquals("A", v.form.value.name)
+        assertFalse(v.isDirty.value)
+    }
+
+    @Test
+    fun save_clearsDraft_soAddStartsEmpty() = runTest {
+        val handle = handleFor(NEW_PROVIDER_ID)
+        val v = vmWith(handle)
+        v.fill("Raju")
+        assertEquals(SaveResult.Saved, v.save())
+
+        val again = vmWith(handle)
+
+        assertEquals("", again.form.value.name)
+        assertFalse(again.isDirty.value)
+    }
+
+    @Test
+    fun discard_clearsDraft() = runTest {
+        val handle = handleFor(NEW_PROVIDER_ID)
+        val v = vmWith(handle)
+        v.update { it.copy(name = "Raju") }
+        v.clearDraft()
+
+        val again = vmWith(handle)
+
+        assertEquals("", again.form.value.name)
+        assertFalse(again.isDirty.value)
+    }
+
+    @Test
+    fun restore_invalidOrMissingValues_fallBackToDefaults() = runTest {
+        val handle = SavedStateHandle(
+            mapOf(
+                "id" to NEW_PROVIDER_ID,
+                "draft_id" to NEW_PROVIDER_ID,
+                "draft_type" to "NOPE",
+                "draft_mode" to 42,
+                "draft_name" to "Keep",
+                "draft_mask" to "not-an-int",
+                "draft_start" to "x",
+                "draft_rate" to 7,
+            ),
+        )
+
+        val f = vmWith(handle).form.value
+
+        assertEquals("Keep", f.name)
+        assertEquals(ProviderType.MILK, f.type)
+        assertEquals(BillingMode.PER_UNIT, f.billingMode)
+        assertEquals(Schedule.ALL_DAYS, f.scheduleMask)
+        assertEquals(START, f.startEpochDay)
+        assertEquals("", f.rate)
+    }
+
     private companion object {
         const val START = 20_400L
     }

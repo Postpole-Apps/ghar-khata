@@ -69,7 +69,7 @@ sealed interface SaveResult {
 
 @HiltViewModel
 class ProviderEditViewModel internal constructor(
-    savedStateHandle: SavedStateHandle,
+    private val savedStateHandle: SavedStateHandle,
     private val repository: ProviderRepository,
     private val proStatus: ProStatus,
     private val analytics: Analytics,
@@ -87,16 +87,19 @@ class ProviderEditViewModel internal constructor(
     val providerId: Long = savedStateHandle.get<Long>("id") ?: NEW_PROVIDER_ID
     val isNew: Boolean get() = providerId == NEW_PROVIDER_ID
 
-    private val _form = MutableStateFlow(
-        ProviderForm(startEpochDay = today()).applyPreset(
-            savedStateHandle.get<String>("type")?.let { t -> ProviderType.entries.firstOrNull { it.name == t } }
-                ?: ProviderType.MILK,
-        ),
+    private val presetForm = ProviderForm(startEpochDay = today()).applyPreset(
+        savedStateHandle.get<String>("type")?.let { t -> ProviderType.entries.firstOrNull { it.name == t } }
+            ?: ProviderType.MILK,
     )
+
+    /** Unsaved form kept in [SavedStateHandle] across process death; null when none or it belongs to another id. */
+    private val restoredDraft: ProviderForm? = restoreDraft(presetForm)
+
+    private val _form = MutableStateFlow(restoredDraft ?: presetForm)
     val form: StateFlow<ProviderForm> = _form.asStateFlow()
 
     /** Snapshot of the form as last loaded; null until an existing provider's load has arrived. */
-    private val original = MutableStateFlow<ProviderForm?>(if (isNew) _form.value else null)
+    private val original = MutableStateFlow<ProviderForm?>(if (isNew) presetForm else null)
 
     /** True when the form differs from what was loaded (or the opening preset); false before the first load. */
     val isDirty: StateFlow<Boolean> = combine(_form, original) { f, o -> o != null && f != o }
@@ -148,7 +151,7 @@ class ProviderEditViewModel internal constructor(
     /** Id of the provider this Add form is pre-filled from ("Duplicate"); null for a plain Add or an Edit. */
     private val duplicateFromId: Long? =
         if (isNew) savedStateHandle.get<Long>("from")?.takeIf { it != NEW_PROVIDER_ID } else null
-    private var duplicatePrefilled = false
+    private var duplicatePrefilled = restoredDraft != null
 
     /** True when this Add form was opened via "Duplicate"; the screen then calls [prefillFromSource] once. */
     val isDuplicate: Boolean get() = duplicateFromId != null
@@ -164,7 +167,7 @@ class ProviderEditViewModel internal constructor(
         duplicatePrefilled = true
         val p = repository.getProvider(source) ?: return
         val rate = RateHistory.currentRatePaise(repository.observeRates(source).first(), today())
-        _form.update {
+        setForm {
             it.copy(
                 type = p.type,
                 name = String.format(nameFormat, p.name),
@@ -209,7 +212,7 @@ class ProviderEditViewModel internal constructor(
                         openingDue = openingRow?.amountPaise?.let(::paiseToInput).orEmpty(),
                     )
                     original.value = loadedForm
-                    _form.value = loadedForm
+                    _form.value = restoredDraft ?: loadedForm
                 }
                 _loaded.value = true
             }
@@ -222,10 +225,10 @@ class ProviderEditViewModel internal constructor(
     }
 
     /** Selecting a type fills that type's defaults; the user can still edit every field. */
-    fun selectType(type: ProviderType) = _form.update { it.applyPreset(type) }
+    fun selectType(type: ProviderType) = setForm { it.applyPreset(type) }
 
     fun update(transform: (ProviderForm) -> ProviderForm) {
-        _form.update(transform)
+        setForm(transform)
         if (_errors.value.isNotEmpty()) _errors.value = validate(_form.value)
     }
 
@@ -327,6 +330,7 @@ class ProviderEditViewModel internal constructor(
             repository.addRate(RateChangeEntity(providerId = id, effectiveFromEpochDay = f.startEpochDay, amountPaise = paise))
             saveOpeningDue(id, f)
             analytics.logEvent(AnalyticsEvents.PROVIDER_ADDED, mapOf(AnalyticsParams.PROVIDER_TYPE to f.type.name))
+            clearDraft()
             return SaveResult.Saved
         }
 
@@ -352,6 +356,7 @@ class ProviderEditViewModel internal constructor(
             originalRatePaise = RateHistory.currentRatePaise(repository.observeRates(prev.id).first(), today())
         }
         saveOpeningDue(prev.id, f)
+        clearDraft()
         return SaveResult.Saved
     }
 
@@ -365,7 +370,7 @@ class ProviderEditViewModel internal constructor(
         val before = originalRatePaise
         val now = RateHistory.currentRatePaise(repository.observeRates(providerId).first(), today())
         if (now != null && Money.parse(_form.value.rate) == before) {
-            _form.update { it.copy(rate = paiseToInput(now)) }
+            setForm { it.copy(rate = paiseToInput(now)) }
             // The rate followed the stored one, so it is not an unsaved edit; other edits stay dirty.
             original.update { o -> o?.copy(rate = paiseToInput(now)) }
         }
@@ -400,6 +405,80 @@ class ProviderEditViewModel internal constructor(
     suspend fun delete() {
         val p = existing ?: return
         repository.deleteProvider(p)
+    }
+
+    /** Forgets the saved unsaved-form state; called on successful save and when the user discards changes. */
+    fun clearDraft() = DRAFT_KEYS.forEach { savedStateHandle.remove<Any>(it) }
+
+    private fun setForm(transform: (ProviderForm) -> ProviderForm) {
+        _form.update(transform)
+        saveDraft(_form.value)
+    }
+
+    private fun saveDraft(f: ProviderForm) {
+        savedStateHandle[DRAFT_ID] = providerId
+        savedStateHandle[DRAFT_TYPE] = f.type.name
+        savedStateHandle[DRAFT_NAME] = f.name
+        savedStateHandle[DRAFT_MODE] = f.billingMode.name
+        savedStateHandle[DRAFT_UNIT] = f.unitLabel
+        savedStateHandle[DRAFT_QTY] = f.defaultQty
+        savedStateHandle[DRAFT_WEEKEND] = f.weekendQty
+        savedStateHandle[DRAFT_RATE] = f.rate
+        savedStateHandle[DRAFT_MASK] = f.scheduleMask
+        savedStateHandle[DRAFT_LEAVES] = f.paidLeaves
+        savedStateHandle[DRAFT_START] = f.startEpochDay
+        savedStateHandle[DRAFT_PHONE] = f.phone
+        savedStateHandle[DRAFT_NOTE] = f.note
+        savedStateHandle[DRAFT_OPENING] = f.openingDue
+    }
+
+    /** Missing or wrongly-typed values fall back to [base]; never throws. */
+    private inline fun <reified T> read(key: String): T? = try {
+        savedStateHandle.get<Any>(key) as? T
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun restoreDraft(base: ProviderForm): ProviderForm? {
+        if (read<Long>(DRAFT_ID) != providerId) return null
+        fun str(key: String, default: String) = read<String>(key) ?: default
+        return ProviderForm(
+            type = read<String>(DRAFT_TYPE)?.let { t -> ProviderType.entries.firstOrNull { it.name == t } } ?: base.type,
+            name = str(DRAFT_NAME, base.name),
+            billingMode = read<String>(DRAFT_MODE)?.let { t -> BillingMode.entries.firstOrNull { it.name == t } }
+                ?: base.billingMode,
+            unitLabel = str(DRAFT_UNIT, base.unitLabel),
+            defaultQty = str(DRAFT_QTY, base.defaultQty),
+            weekendQty = str(DRAFT_WEEKEND, base.weekendQty),
+            rate = str(DRAFT_RATE, base.rate),
+            scheduleMask = read<Int>(DRAFT_MASK) ?: base.scheduleMask,
+            paidLeaves = str(DRAFT_LEAVES, base.paidLeaves),
+            startEpochDay = read<Long>(DRAFT_START) ?: base.startEpochDay,
+            phone = str(DRAFT_PHONE, base.phone),
+            note = str(DRAFT_NOTE, base.note),
+            openingDue = str(DRAFT_OPENING, base.openingDue),
+        )
+    }
+
+    private companion object {
+        const val DRAFT_ID = "draft_id"
+        const val DRAFT_TYPE = "draft_type"
+        const val DRAFT_NAME = "draft_name"
+        const val DRAFT_MODE = "draft_mode"
+        const val DRAFT_UNIT = "draft_unit"
+        const val DRAFT_QTY = "draft_qty"
+        const val DRAFT_WEEKEND = "draft_weekend"
+        const val DRAFT_RATE = "draft_rate"
+        const val DRAFT_MASK = "draft_mask"
+        const val DRAFT_LEAVES = "draft_leaves"
+        const val DRAFT_START = "draft_start"
+        const val DRAFT_PHONE = "draft_phone"
+        const val DRAFT_NOTE = "draft_note"
+        const val DRAFT_OPENING = "draft_opening"
+        val DRAFT_KEYS = listOf(
+            DRAFT_ID, DRAFT_TYPE, DRAFT_NAME, DRAFT_MODE, DRAFT_UNIT, DRAFT_QTY, DRAFT_WEEKEND, DRAFT_RATE,
+            DRAFT_MASK, DRAFT_LEAVES, DRAFT_START, DRAFT_PHONE, DRAFT_NOTE, DRAFT_OPENING,
+        )
     }
 
     private fun ProviderForm.applyPreset(type: ProviderType): ProviderForm {
