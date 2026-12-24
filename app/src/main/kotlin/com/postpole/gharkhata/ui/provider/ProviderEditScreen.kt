@@ -14,12 +14,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -65,6 +67,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -380,7 +383,7 @@ internal fun ProviderEditContent(
                                     stringResource(type.labelRes()),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = if (selected) gk.onLime else MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
+                                    textAlign = TextAlign.Center,
                                 )
                             }
                         }
@@ -498,15 +501,14 @@ internal fun ProviderEditContent(
                     val on = form.scheduleMask and bit != 0
                     val fullName = stringResource(full)
                     Box(
-                        // 48 dp touch target around the 32 dp chip.
-                        Modifier.size(48.dp).semantics {
-                            contentDescription = fullName
-                            selected = on
-                        }.clickable(role = Role.Checkbox) { onToggleDay(bit) },
+                        // 48 dp touch target around the 32 dp chip; one toggleable element named by the day.
+                        Modifier.size(48.dp).semantics { contentDescription = fullName }
+                            .toggleable(value = on, role = Role.Checkbox) { onToggleDay(bit) },
                         contentAlignment = Alignment.Center,
                     ) {
                         Box(
-                            Modifier.size(32.dp).clip(CircleShape)
+                            // Grows with the font scale instead of clipping the letter.
+                            Modifier.defaultMinSize(minWidth = 32.dp, minHeight = 32.dp).clip(CircleShape)
                                 .background(if (on) gk.hero else MaterialTheme.colorScheme.surfaceContainerHigh),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -681,6 +683,7 @@ internal fun RateHistorySection(
                         Text(amount, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
                         if (statusText != null) {
                             val current = row.status == RateStatus.CURRENT
+                            val statusDescription = stringResource(R.string.status_cd, statusText)
                             Surface(
                                 shape = CircleShape,
                                 color = if (current) cs.primaryContainer else cs.tertiaryContainer,
@@ -689,7 +692,8 @@ internal fun RateHistorySection(
                                 Text(
                                     statusText,
                                     style = MaterialTheme.typography.labelMedium,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                        .semantics { contentDescription = statusDescription },
                                 )
                             }
                         }
@@ -765,7 +769,7 @@ private fun StepperField(
     error: String?,
     modifier: Modifier = Modifier,
     keyboardType: KeyboardType = KeyboardType.Decimal,
-    labelMaxLines: Int = 1,
+    labelMaxLines: Int = Int.MAX_VALUE,
 ) {
     val cs = MaterialTheme.colorScheme
     val gk = MaterialTheme.gharColors
@@ -900,7 +904,7 @@ private fun SectionLabel(@StringRes res: Int) {
         stringResource(res).uppercase(),
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 4.dp),
+        modifier = Modifier.padding(top = 4.dp).semantics { heading() },
     )
 }
 

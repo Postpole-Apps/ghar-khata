@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -122,7 +123,7 @@ internal fun PillButton(
         contentAlignment = Alignment.Center,
     ) {
         Row(
-            Modifier.height(PILL_HEIGHT).clip(CircleShape).background(container).padding(horizontal = horizontalPadding)
+            Modifier.heightIn(min = PILL_HEIGHT).clip(CircleShape).background(container).padding(horizontal = horizontalPadding)
                 .alpha(if (dimmed) 0.38f else 1f),
             verticalAlignment = Alignment.CenterVertically,
             content = content,

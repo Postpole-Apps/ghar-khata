@@ -365,6 +365,7 @@
     <string name="pro_always_free">Always free: marking, rates, paid leaves, balances and backup.</string>
     <string name="pro_sheet_close">Close</string>
     <string name="pro_badge">Pro</string>
+    <string name="status_cd">Status: %1$s</string>
 
     <!-- Day sheet ruler -->
     <string name="daysheet_ruler">Quantity ruler. Swipe sideways to change.</string>

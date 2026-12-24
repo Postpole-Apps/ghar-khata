@@ -95,7 +95,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import com.postpole.gharkhata.ui.pro.CrownIcon
 import com.postpole.gharkhata.ui.provider.BadgeShape
 import com.postpole.gharkhata.ui.theme.GharShapesExtra
@@ -320,7 +326,7 @@ fun SettingsScreen(
         ) {
             ThemeMode.entries.forEach { mode ->
                 Row(
-                    Modifier.fillMaxWidthClickable {
+                    Modifier.fillMaxWidthSelectable(mode == themeMode) {
                         viewModel.setThemeMode(mode)
                         showTheme = false
                     },
@@ -340,7 +346,7 @@ fun SettingsScreen(
         ) {
             WeekStart.entries.forEach { mode ->
                 Row(
-                    Modifier.fillMaxWidthClickable {
+                    Modifier.fillMaxWidthSelectable(mode == weekStart) {
                         viewModel.setWeekStart(mode)
                         showWeekStart = false
                     },
@@ -479,7 +485,7 @@ internal fun SettingsContent(
             stringResource(R.string.nav_settings),
             style = MaterialTheme.typography.headlineMedium,
             color = gk.onHero,
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp),
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp).semantics { heading() },
         )
         // Pro is only pitched as "everything + no ads" while ads are still on for this user.
         ProHeroCard(isPro = isPro, includesNoAds = removeAds != null, onClick = onUpgrade)
@@ -533,6 +539,8 @@ internal fun SettingsContent(
                         }
                     },
                     onClick = onReminder,
+                    actionLabel = if (isPro && reminderMinutes != null) stringResource(R.string.settings_reminder_turn_off) else null,
+                    onAction = onTurnOffReminder,
                 )
                 if (isPro && reminderMinutes != null && reminderBlocked) {
                     SettingsRow(
@@ -605,8 +613,11 @@ internal fun SettingsContent(
                     Icons.Outlined.ColorLens, stringResource(R.string.settings_dynamic_color),
                     if (dynamicSupported) null else stringResource(R.string.settings_dynamic_color_unsupported),
                     trailing = {
-                        Switch(checked = dynamicColor && dynamicSupported, onCheckedChange = onDynamicColor, enabled = dynamicSupported)
+                        Switch(checked = dynamicColor && dynamicSupported, onCheckedChange = null, enabled = dynamicSupported)
                     },
+                    checked = dynamicColor && dynamicSupported,
+                    onCheckedChange = onDynamicColor,
+                    enabled = dynamicSupported,
                 )
             }
 
@@ -763,11 +774,31 @@ private fun SettingsRow(
     trailing: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     iconTint: Color? = null,
+    /** Non-null makes the whole row one toggleable (switch) element; the trailing Switch is then display-only. */
+    checked: Boolean? = null,
+    onCheckedChange: ((Boolean) -> Unit)? = null,
+    enabled: Boolean = true,
+    /** A button inside a clickable row is merged away, so TalkBack reaches it as a custom action on the row. */
+    actionLabel: String? = null,
+    onAction: () -> Unit = {},
 ) {
     val cs = MaterialTheme.colorScheme
+    val clickModifier = when {
+        checked != null && onCheckedChange != null ->
+            Modifier.toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
+        onClick != null -> Modifier.clickable(role = Role.Button, onClick = onClick)
+        else -> Modifier
+    }
     Row(
         Modifier.fillMaxWidth().background(cs.surfaceContainerHigh)
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .then(clickModifier)
+            .then(
+                if (actionLabel != null) {
+                    Modifier.semantics { customActions = listOf(CustomAccessibilityAction(actionLabel) { onAction(); true }) }
+                } else {
+                    Modifier
+                },
+            )
             .heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -791,7 +822,7 @@ private fun SectionHeader(titleRes: Int) {
         stringResource(titleRes).uppercase(java.util.Locale.getDefault()),
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 8.dp, top = 16.dp, end = 8.dp, bottom = 8.dp),
+        modifier = Modifier.padding(start = 8.dp, top = 16.dp, end = 8.dp, bottom = 8.dp).semantics { heading() },
     )
 }
 
@@ -805,15 +836,17 @@ private fun ChoiceDialog(title: Int, onDismiss: () -> Unit, content: @Composable
     )
 }
 
-private fun Modifier.fillMaxWidthClickable(onClick: () -> Unit): Modifier =
-    fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp)
+/** A dialog choice row: one radio-button element, at least 48 dp tall. */
+private fun Modifier.fillMaxWidthSelectable(selected: Boolean, onClick: () -> Unit): Modifier =
+    fillMaxWidth().heightIn(min = 48.dp).selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+        .padding(vertical = 12.dp)
 
 @Composable
 internal fun LanguageDialog(current: AppLanguage, onDismiss: () -> Unit, onChoose: (AppLanguage) -> Unit) {
     ChoiceDialog(title = R.string.settings_language, onDismiss = onDismiss) {
         AppLanguage.entries.forEach { choice ->
             Row(
-                Modifier.heightIn(min = 48.dp).fillMaxWidthClickable { onChoose(choice) },
+                Modifier.fillMaxWidthSelectable(choice == current) { onChoose(choice) },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 RadioButton(selected = choice == current, onClick = null)

@@ -381,6 +381,7 @@
     <string name="pro_always_free">हमेशा मुफ़्त: हाज़िरी दर्ज करना, दरें, सवेतन छुट्टियाँ, बकाया और बैकअप।</string>
     <string name="pro_sheet_close">बंद करें</string>
     <string name="pro_badge">Pro</string>
+    <string name="status_cd">स्थिति: %1$s</string>
 
     <!-- Day sheet ruler -->
     <string name="daysheet_ruler">मात्रा का पैमाना। बदलने के लिए बगल में स्वाइप करें।</string>
