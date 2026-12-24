@@ -690,6 +690,86 @@ class ProviderEditViewModelTest {
         assertTrue(edit.isDirty.value)
     }
 
+    // ---- duplicate ----
+
+    private fun dupVm(from: Long, pro: FakeProStatus = FakeProStatus(true)) =
+        ProviderEditViewModel(
+            SavedStateHandle(mapOf("id" to NEW_PROVIDER_ID, "from" to from)), db.repository, pro, analytics,
+        ) { START + 5 }
+
+    /** "Raju" with every copied field set, plus phone, notes and an opening balance that must not be copied. */
+    private suspend fun sourceProvider(): Long {
+        val v = vm(pro = FakeProStatus(true))
+        v.fill("Raju", "50")
+        v.update {
+            it.copy(
+                defaultQty = "2", weekendQty = "3", scheduleMask = Schedule.ALL_DAYS, paidLeaves = "2",
+                phone = "9876543210", note = "gate code 12", openingDue = "400",
+            )
+        }
+        assertEquals(SaveResult.Saved, v.save())
+        val id = idOf("Raju")
+        db.repository.addRate(RateChangeEntity(providerId = id, effectiveFromEpochDay = START + 2, amountPaise = 6000))
+        return id
+    }
+
+    @Test
+    fun duplicate_prefillsFromSource_blankPhoneNotesBalance_suffixedName() = runTest {
+        val src = sourceProvider()
+        val v = dupVm(src)
+        assertTrue(v.isNew)
+        assertTrue(v.isDuplicate)
+        v.prefillFromSource("%1\$s 2")
+
+        val f = v.form.value
+        assertEquals("Raju 2", f.name)
+        assertEquals(ProviderType.MILK, f.type)
+        assertEquals(BillingMode.PER_UNIT, f.billingMode)
+        assertEquals("2", f.defaultQty)
+        assertEquals("3", f.weekendQty)
+        assertEquals(Schedule.ALL_DAYS, f.scheduleMask)
+        assertEquals("2", f.paidLeaves)
+        assertEquals("60", f.rate) // current rate only
+        assertEquals("", f.phone)
+        assertEquals("", f.note)
+        assertEquals("", f.openingDue)
+        assertTrue(v.isDirty.value) // Back shows the discard dialog
+        assertEquals(1, db.providers.all.value.size) // nothing saved yet
+    }
+
+    @Test
+    fun duplicate_save_createsNewRow_sourceUntouched_rateHistoryNotCopied() = runTest {
+        val src = sourceProvider()
+        val before = db.providers.getById(src)
+        val v = dupVm(src)
+        v.prefillFromSource("%1\$s 2")
+
+        assertEquals(SaveResult.Saved, v.save())
+
+        val copy = db.providers.all.value.first { it.name == "Raju 2" }
+        assertTrue(copy.id != src)
+        assertEquals(before, db.providers.getById(src))
+        assertEquals(1, db.rates.all.value.count { it.providerId == copy.id })
+        assertEquals(6000L, db.rates.all.value.single { it.providerId == copy.id }.amountPaise)
+        assertEquals(2, db.rates.all.value.count { it.providerId == src })
+        assertEquals(null, copy.phone)
+        assertEquals(null, copy.note)
+        assertEquals(null, db.repository.getOpeningDue(copy.id))
+    }
+
+    @Test
+    fun duplicate_save_atFreeLimit_returnsLimitReached() = runTest {
+        val src = sourceProvider()
+        val pro = FakeProStatus(false)
+        addActive(pro, "B")
+        addActive(pro, "C")
+        val v = dupVm(src, pro)
+        v.prefillFromSource("%1\$s 2")
+
+        assertEquals(SaveResult.LimitReached, v.save())
+        assertEquals(3, db.providers.all.value.size)
+    }
+
     private companion object {
         const val START = 20_400L
     }

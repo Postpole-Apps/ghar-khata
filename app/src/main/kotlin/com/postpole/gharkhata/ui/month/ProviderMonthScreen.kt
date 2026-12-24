@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -104,6 +105,7 @@ import java.util.Locale
 fun ProviderMonthScreen(
     onBack: () -> Unit,
     onEditProvider: (Long) -> Unit,
+    onDuplicateProvider: (Long) -> Unit,
     onOpenBill: (providerId: Long, yearMonth: Int) -> Unit,
     onOpenYear: (providerId: Long, yearMonth: Int) -> Unit,
     onOverlayChanged: (Boolean) -> Unit = {},
@@ -125,6 +127,8 @@ fun ProviderMonthScreen(
     var showPaid by remember { mutableStateOf(false) }
     var showGiven by rememberSaveable { mutableStateOf(false) }
     var showPro by remember { mutableStateOf(false) }
+    var showDuplicateLimit by remember { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     var showDaysOff by rememberSaveable { mutableStateOf(false) }
     val rangeOffUndo by viewModel.rangeOffUndo.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -154,7 +158,7 @@ fun ProviderMonthScreen(
         }
     }
     // The banner is hidden while DayMarkSheet / ProSheet / the paid dialog is open.
-    val overlayOpen = editDay != null || showPaid || showGiven || showPro || showDaysOff || showReset || autoProSheet
+    val overlayOpen = editDay != null || showPaid || showGiven || showPro || showDuplicateLimit || showDaysOff || showReset || autoProSheet
     LaunchedEffect(overlayOpen) { onOverlayChanged(overlayOpen) }
     DisposableEffect(Unit) { onDispose { onOverlayChanged(false) } }
     val isPro = rememberIsPro()
@@ -165,6 +169,11 @@ fun ProviderMonthScreen(
         firstDay = CalendarWeek.firstDay(weekStart, Locale.getDefault()),
         onBack = onBack,
         onEdit = { onEditProvider(viewModel.providerId) },
+        onDuplicate = {
+            scope.launch {
+                if (viewModel.canDuplicate(isPro)) onDuplicateProvider(viewModel.providerId) else showDuplicateLimit = true
+            }
+        },
         onPrev = viewModel::previousMonth,
         onNext = viewModel::nextMonth,
         onCellClick = { editDay = it.epochDay },
@@ -200,6 +209,7 @@ fun ProviderMonthScreen(
         )
     }
     if (showPro) ProSheet(onDismiss = { showPro = false }, reason = ProReason.YEAR_SUMMARY)
+    if (showDuplicateLimit) ProSheet(onDismiss = { showDuplicateLimit = false }, reason = ProReason.PROVIDER_LIMIT)
     // Never over DayMarkSheet / MarkPaidDialog: it opens only after they are gone.
     if (autoProSheet && editDay == null && !showPaid && !showGiven && !showPro) {
         ProSheet(onDismiss = viewModel::closeAutoProSheet, reason = ProReason.AUTO_BILL_MILESTONE)
@@ -252,6 +262,7 @@ internal fun ProviderMonthContent(
     firstDay: DayOfWeek = DayOfWeek.MONDAY,
     onBack: () -> Unit,
     onEdit: () -> Unit,
+    onDuplicate: () -> Unit = {},
     onPrev: () -> Unit,
     onNext: () -> Unit,
     onCellClick: (DayCell) -> Unit,
@@ -272,7 +283,7 @@ internal fun ProviderMonthContent(
         Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(gk.hero, gk.heroVariant))).statusBarsPadding(),
     ) {
         if (provider == null) {
-            TopBar(null, null, onBack, onEdit, onYearSummary, false, onResetMonth, isPro, onCallTapped, onWhatsAppTapped, onDialError)
+            TopBar(null, null, onBack, onEdit, onDuplicate, onYearSummary, false, onResetMonth, isPro, onCallTapped, onWhatsAppTapped, onDialError)
             if (state.loaded) {
                 Text(
                     stringResource(R.string.month_not_found),
@@ -283,7 +294,7 @@ internal fun ProviderMonthContent(
             return@Column
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            TopBar(provider, state.ratePaise, onBack, onEdit, onYearSummary, state.resetTargets.isNotEmpty(), onResetMonth, isPro, onCallTapped, onWhatsAppTapped, onDialError)
+            TopBar(provider, state.ratePaise, onBack, onEdit, onDuplicate, onYearSummary, state.resetTargets.isNotEmpty(), onResetMonth, isPro, onCallTapped, onWhatsAppTapped, onDialError)
             Hero(state)
             Column(
                 Modifier.fillMaxWidth().heightIn(min = 560.dp).clip(GharShapesExtra.SheetTop)
@@ -344,6 +355,7 @@ private fun TopBar(
     ratePaise: Long?,
     onBack: () -> Unit,
     onEdit: () -> Unit,
+    onDuplicate: () -> Unit,
     onYearSummary: () -> Unit,
     canReset: Boolean,
     onResetMonth: () -> Unit,
@@ -405,6 +417,10 @@ private fun TopBar(
                         text = { Text(stringResource(R.string.month_year_summary)) },
                         trailingIcon = { if (!isPro) ProBadge() },
                         onClick = { menu = false; onYearSummary() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.month_duplicate_menu)) },
+                        onClick = { menu = false; onDuplicate() },
                     )
                     if (canReset) {
                         DropdownMenuItem(

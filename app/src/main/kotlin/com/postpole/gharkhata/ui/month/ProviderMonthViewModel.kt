@@ -160,6 +160,16 @@ class ProviderMonthViewModel internal constructor(
     /** The automatic Pro sheet (bill milestone) is open on this screen. */
     val autoProSheet: StateFlow<Boolean> = _autoProSheet
 
+    /**
+     * Free-limit gate for "Duplicate" (same rule as adding a provider). Logs the limit event and returns false
+     * when the free active-provider limit is reached.
+     */
+    suspend fun canDuplicate(isPro: Boolean): Boolean {
+        if (com.postpole.gharkhata.ui.provider.canAddActiveProvider(repository.countActive().first(), isPro)) return true
+        analytics.logEvent(AnalyticsEvents.PROVIDER_LIMIT_REACHED)
+        return false
+    }
+
     fun openAutoProSheet() { _autoProSheet.value = true }
 
     fun closeAutoProSheet() { _autoProSheet.value = false }
