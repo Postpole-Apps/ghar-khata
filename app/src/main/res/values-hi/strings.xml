@@ -579,6 +579,20 @@
         <item quantity="one">%d दिन की छुट्टी मार्क की गई</item>
         <item quantity="other">%d दिनों की छुट्टी मार्क की गई</item>
     </plurals>
+    <string name="month_reset_menu">महीने को सामान्य पर लौटाएँ</string>
+    <plurals name="month_reset_title">
+        <item quantity="one">%d मार्क किए दिन को सामान्य पर लौटाएँ?</item>
+        <item quantity="other">%d मार्क किए दिनों को सामान्य पर लौटाएँ?</item>
+    </plurals>
+    <plurals name="month_reset_body">
+        <item quantity="one">%d दिन सामान्य मात्रा पर लौट जाएगा। उसका नोट भी हट जाएगा। आप तुरंत बाद पहले जैसा कर सकते हैं।</item>
+        <item quantity="other">%d दिन सामान्य मात्रा पर लौट जाएँगे। उनके नोट भी हट जाएँगे। आप तुरंत बाद पहले जैसा कर सकते हैं।</item>
+    </plurals>
+    <string name="month_reset_confirm">लौटाएँ</string>
+    <plurals name="month_reset_done">
+        <item quantity="one">%d दिन सामान्य पर लौटा</item>
+        <item quantity="other">%d दिन सामान्य पर लौटे</item>
+    </plurals>
     <string name="month_already_given">पहले दी गई राशि</string>
     <string name="month_already_given_title">पहले दी गई राशि</string>
     <string name="month_already_given_amount">राशि</string>

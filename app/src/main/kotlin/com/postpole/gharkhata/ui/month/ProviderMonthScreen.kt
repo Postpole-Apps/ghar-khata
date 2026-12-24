@@ -140,8 +140,21 @@ fun ProviderMonthScreen(
             if (result == SnackbarResult.ActionPerformed) viewModel.undoRangeOff() else viewModel.clearRangeOffUndo()
         }
     }
+    var showReset by rememberSaveable { mutableStateOf(false) }
+    val resetUndo by viewModel.resetUndo.collectAsStateWithLifecycle()
+    val resetCount = resetUndo?.previous?.size ?: 0
+    val resetMessage = pluralStringResource(R.plurals.month_reset_done, resetCount, resetCount)
+    LaunchedEffect(resetUndo) {
+        if (resetUndo != null) {
+            val result = snackbarHostState.showSnackbar(
+                message = resetMessage, actionLabel = undoLabel, withDismissAction = true,
+                duration = SnackbarDuration.Long,
+            )
+            if (result == SnackbarResult.ActionPerformed) viewModel.undoResetMonth() else viewModel.clearResetUndo()
+        }
+    }
     // The banner is hidden while DayMarkSheet / ProSheet / the paid dialog is open.
-    val overlayOpen = editDay != null || showPaid || showGiven || showPro || showDaysOff || autoProSheet
+    val overlayOpen = editDay != null || showPaid || showGiven || showPro || showDaysOff || showReset || autoProSheet
     LaunchedEffect(overlayOpen) { onOverlayChanged(overlayOpen) }
     DisposableEffect(Unit) { onDispose { onOverlayChanged(false) } }
     val isPro = rememberIsPro()
@@ -159,6 +172,7 @@ fun ProviderMonthScreen(
         onMarkPaid = { showPaid = true },
         onAlreadyGiven = { showGiven = true },
         onMarkDaysOff = { showDaysOff = true },
+        onResetMonth = { showReset = true },
         onYearSummary = { if (isPro) onOpenYear(viewModel.providerId, state.yearMonth) else showPro = true },
         isPro = isPro,
         onCallTapped = viewModel::onCallTapped,
@@ -174,6 +188,15 @@ fun ProviderMonthScreen(
             settled = state.settled,
             onConfirm = { from, to -> viewModel.markRangeOff(from, to); showDaysOff = false },
             onDismiss = { showDaysOff = false },
+        )
+    }
+    val resetEligible = state.resetTargets.size
+    if (showReset && resetEligible > 0) {
+        ResetMonthDialog(
+            count = resetEligible,
+            settled = state.settled,
+            onConfirm = { viewModel.resetMonthToUsual(); showReset = false },
+            onDismiss = { showReset = false },
         )
     }
     if (showPro) ProSheet(onDismiss = { showPro = false }, reason = ProReason.YEAR_SUMMARY)
@@ -236,6 +259,7 @@ internal fun ProviderMonthContent(
     onMarkPaid: () -> Unit,
     onAlreadyGiven: () -> Unit = {},
     onMarkDaysOff: () -> Unit = {},
+    onResetMonth: () -> Unit = {},
     onYearSummary: () -> Unit = {},
     isPro: Boolean = true,
     onCallTapped: () -> Unit = {},
@@ -248,7 +272,7 @@ internal fun ProviderMonthContent(
         Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(gk.hero, gk.heroVariant))).statusBarsPadding(),
     ) {
         if (provider == null) {
-            TopBar(null, null, onBack, onEdit, onYearSummary, isPro, onCallTapped, onWhatsAppTapped, onDialError)
+            TopBar(null, null, onBack, onEdit, onYearSummary, false, onResetMonth, isPro, onCallTapped, onWhatsAppTapped, onDialError)
             if (state.loaded) {
                 Text(
                     stringResource(R.string.month_not_found),
@@ -259,7 +283,7 @@ internal fun ProviderMonthContent(
             return@Column
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            TopBar(provider, state.ratePaise, onBack, onEdit, onYearSummary, isPro, onCallTapped, onWhatsAppTapped, onDialError)
+            TopBar(provider, state.ratePaise, onBack, onEdit, onYearSummary, state.resetTargets.isNotEmpty(), onResetMonth, isPro, onCallTapped, onWhatsAppTapped, onDialError)
             Hero(state)
             Column(
                 Modifier.fillMaxWidth().heightIn(min = 560.dp).clip(GharShapesExtra.SheetTop)
@@ -321,6 +345,8 @@ private fun TopBar(
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onYearSummary: () -> Unit,
+    canReset: Boolean,
+    onResetMonth: () -> Unit,
     isPro: Boolean,
     onCallTapped: () -> Unit,
     onWhatsAppTapped: () -> Unit,
@@ -380,6 +406,12 @@ private fun TopBar(
                         trailingIcon = { if (!isPro) ProBadge() },
                         onClick = { menu = false; onYearSummary() },
                     )
+                    if (canReset) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.month_reset_menu)) },
+                            onClick = { menu = false; onResetMonth() },
+                        )
+                    }
                 }
             }
         } else {
