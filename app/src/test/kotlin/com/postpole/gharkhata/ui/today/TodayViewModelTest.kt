@@ -1,6 +1,7 @@
 package com.postpole.gharkhata.ui.today
 
 import com.postpole.gharkhata.analytics.AnalyticsEvents
+import com.postpole.gharkhata.analytics.AnalyticsPrivacy
 import com.postpole.gharkhata.data.BillingMode
 import com.postpole.gharkhata.data.DayStatus
 import com.postpole.gharkhata.data.ProviderEntity
@@ -296,6 +297,7 @@ class TodayViewModelTest {
         vm.selectDate(monday.toEpochDay())
         vm.cycleStatus(vm.row(milk))
         assertTrue(AnalyticsEvents.DAY_MARKED in analytics.events)
+        AnalyticsPrivacy.assertAllPrivate(analytics.params)
     }
 
     @Test

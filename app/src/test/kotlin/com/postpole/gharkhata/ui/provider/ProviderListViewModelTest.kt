@@ -2,6 +2,7 @@ package com.postpole.gharkhata.ui.provider
 
 import androidx.lifecycle.SavedStateHandle
 import com.postpole.gharkhata.analytics.AnalyticsEvents
+import com.postpole.gharkhata.analytics.AnalyticsPrivacy
 import com.postpole.gharkhata.data.BillingMode
 import com.postpole.gharkhata.data.MonthSettlementEntity
 import com.postpole.gharkhata.data.ProviderEntity
@@ -286,6 +287,7 @@ class ProviderListViewModelTest {
 
         assertEquals(listOf(AnalyticsEvents.BILL_SHARED), analytics.events.toList())
         assertEquals(mapOf<String, Any>("format" to "text_all"), analytics.params.single().second)
+        AnalyticsPrivacy.assertAllPrivate(analytics.params)
         assertEquals(1, milestones)
     }
 
@@ -341,6 +343,7 @@ class ProviderListViewModelTest {
         val vm = ProviderListViewModel(db.repository, FakeProStatus(false), analytics = analytics)
         vm.onBillsShared()
         assertEquals(mapOf<String, Any>("format" to "text_all"), analytics.params.single().second)
+        AnalyticsPrivacy.assertAllPrivate(analytics.params)
     }
 
     @Test

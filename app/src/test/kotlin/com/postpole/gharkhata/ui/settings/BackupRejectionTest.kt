@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import androidx.test.core.app.ApplicationProvider
 import com.postpole.gharkhata.R
 import com.postpole.gharkhata.analytics.AnalyticsEvents
+import com.postpole.gharkhata.analytics.AnalyticsPrivacy
 import com.postpole.gharkhata.analytics.AnalyticsParams
 import com.postpole.gharkhata.data.BackupRejectReason
 import com.postpole.gharkhata.ui.provider.RecordingAnalytics
@@ -59,6 +60,7 @@ class BackupRejectionTest {
             assertEquals(listOf(AnalyticsEvents.BACKUP_IMPORT_REJECTED), analytics.events.toList())
             assertEquals("backup_import_rejected", analytics.params.single().first)
             assertEquals(mapOf<String, Any>(AnalyticsParams.REASON to reason.analytics), analytics.params.single().second)
+            AnalyticsPrivacy.assertAllPrivate(analytics.params)
         }
     }
 }
