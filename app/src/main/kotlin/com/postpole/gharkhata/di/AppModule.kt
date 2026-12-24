@@ -2,7 +2,6 @@ package com.postpole.gharkhata.di
 
 import android.content.Context
 import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
@@ -12,6 +11,8 @@ import com.postpole.gharkhata.ads.ConsentManager
 import com.postpole.gharkhata.ads.RemoteConfigAdsSettings
 import com.postpole.gharkhata.analytics.Analytics
 import com.postpole.gharkhata.analytics.createAnalytics
+import com.postpole.gharkhata.analytics.reportNonFatal
+import com.postpole.gharkhata.data.createSettingsDataStore
 import com.postpole.gharkhata.pro.ProPromptController
 import com.postpole.gharkhata.pro.ProPromptSettingsSource
 import com.postpole.gharkhata.pro.ProPrompts
@@ -134,6 +135,8 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideDataStore(@ApplicationContext context: Context): DataStore<Preferences> =
-        PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("settings") }
+    fun provideDataStore(@ApplicationContext context: Context, analytics: Analytics): DataStore<Preferences> =
+        createSettingsDataStore(
+            onCorruption = { reportNonFatal("SettingsDataStore", analytics, it) },
+        ) { context.preferencesDataStoreFile("settings") }
 }
