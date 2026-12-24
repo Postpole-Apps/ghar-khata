@@ -5,7 +5,7 @@ Follows `docs/backlog/next-6.md` (built: #167, #169, #171, #172, #173, #174) and
 ## Duplicate check (recorded 2026-12-24)
 
 - Checked `git log` on `main` (initial commit through merge of #193) and grepped `app/src/main`, `app/src/test`, `README.md` and `docs/` for each item below.
-- Not shipped, so not duplicates: a Month "fill unmarked days as usual" action (the only bulk writers today are `TodayViewModel.markAllUsual` for one selected day, `ProviderMonthViewModel.markRangeOff` for no-delivery ranges and the Today "I was away" flow); a provider duplicate action; a household total card on Providers (the total exists only inside the share pack and the #187 dialog); an analytics privacy guard test (`NoOpAnalyticsTest` and `CrashSafetyTest` do not check event or parameter names); a large-font and TalkBack pass on Providers list, Provider edit and Settings (existing a11y tests cover Today, Month, Year summary and a few rows only); a release-build (R8) audit doc.
+- Not shipped, so not duplicates: a Month "reset month to usual" action (the only bulk writers today are `TodayViewModel.markAllUsual`, which clears the marks of one selected day, `ProviderMonthViewModel.markRangeOff` for absent ranges and the Today "I was away" flow); a provider duplicate action; a household total card on Providers (the total exists only inside the share pack and the #187 dialog); an analytics privacy guard test (`NoOpAnalyticsTest` and `CrashSafetyTest` do not check event or parameter names); a large-font and TalkBack pass on Providers list, Provider edit and Settings (existing a11y tests cover Today, Month, Year summary and a few rows only); a release-build (R8) audit doc.
 - Already shipped, so excluded: crash safety for start-up, workers, widget and share rendering (#173, #181, #183); empty-state presets (#185); mark last month paid (#187); Play listing refresh (#188); policy checklist (#189); in-app update (`update/InAppUpdate.kt`); Settings feedback email row; backup nudge and undo restore (#47, #104); week start, app language, share language, Pro greeting/footer (#118, #73, #172, #171).
 - Limit of this check: the open and closed GitHub issue list could not be queried from the job that wrote this doc (`gh issue list` needs approval there). Every implementer must, before starting, search open and closed issues for the item's keywords and, if it is already covered, comment on the issue and stop.
 
@@ -17,29 +17,32 @@ Common rules for every item (from CLAUDE.md):
 
 ---
 
-## 1. Month: "Fill unmarked days as usual" with Undo (retention)
+## 1. Month: "Reset month to usual" with Undo (retention)
 
-**Problem.** A user who skipped the app for a week must tap each day on the Month grid, or use "I was away" (absences only). There is no way to say "everything was normal for those days". Bills stay short, and people give up on the khata.
+**How marks work (the model this spec relies on).** A day with no stored mark already counts as the provider's usual quantity when it is scheduled and active (`BillCalculator` falls back to `Schedule.usualQty` for unmarked days). Stored marks are only exceptions: absent, changed quantity, extra, no-delivery or a note. `TodayViewModel.markAllUsual` therefore clears the stored marks of the selected day and writes no rows. This spec follows the same model and never writes "usual" rows.
+
+**Problem.** A user who tapped many days wrongly, or used "I was away" and changed their mind, must clear them one by one on the Month grid. The only bulk clear is Today's "mark all as usual", which works on a single day. People give up and the bill stays wrong.
 
 **Exact behaviour.**
-- On Provider Month, add an overflow item "Fill unmarked days as usual" (free). It applies to the shown month only.
-- Eligible days: on or before today, on or after the provider start date, scheduled for that provider (per `Schedule`), active (not inside an inactive period, not after archive) and with no existing mark. Existing marks, including no-delivery and notes, are never overwritten.
-- Each eligible day gets the provider's usual quantity for that weekday (`UsualQty` / weekend quantity, as `TodayViewModel.markAllUsual` does). Reuse that logic; if it must move into a shared function, behaviour must not change.
-- A confirm dialog shows the count ("Fill 6 unmarked days as usual?"). Confirm writes the marks, then a snackbar "6 days filled" with Undo that removes exactly the marks this action created.
+- On Provider Month, add an overflow item "Reset month to usual" (free). It applies to the shown month and this provider only.
+- Eligible days: editable cells (the same `editable` rule `markRangeOff` uses: from billing start, up to today, outside archive gaps) that currently have a stored mark. Unmarked days are untouched because they are already usual.
+- A confirm dialog shows the count ("Clear 6 marked days back to usual?"). Confirm calls `repository.clearMarks` for those days only (no new rows). Notes on those days are cleared with the mark, and the dialog body says so.
+- Then a snackbar "6 days reset" with Undo. Undo restores exactly the previous `DayMarkEntity` rows (same pattern as `RangeOffUndo` / `undoRangeOff`: keep the previous marks, then `setMarks` them back).
 - If the month is already marked paid, show the existing settled-edit warning copy in the dialog; do not block.
-- The item is hidden or disabled when no day is eligible.
-- Strings (EN/HI): menu item, dialog title and body (plural), snackbar (plural), Undo reuses `today_undo_action`.
+- The item is hidden or disabled when the month has no eligible marked day.
+- Strings (EN/HI): menu item, dialog title and body (plural), snackbar (plural). Undo reuses `today_undo_action`.
 - Accessibility: dialog and snackbar readable at 200% font; the menu item has a normal content description.
+- Analytics: reuse an existing event if one fits. Any new event or parameter carries no personal data (see spec 4).
 
 **Acceptance criteria.**
-- One confirm fills only eligible days; Undo removes only those; the bill updates in both cases.
-- Marked, unscheduled, future, pre-start and inactive days are untouched.
+- One confirm clears only stored marks in the shown month; unmarked, future, pre-start and archived days are untouched; no rows are created.
+- After confirm, the bill and Month grid show the usual quantity for those days. Undo brings back the exact previous marks (status, quantity, note).
 - EN and HI strings present; large font does not clip.
 - `./gradlew assembleDebug testDebugUnitTest lint` is green.
 
 **Tests.**
-- `ProviderMonthViewModelTest` cases: no eligible days, some eligible, existing marks kept, weekend quantity used, future days skipped, inactive period skipped, undo restores only what was added.
-- Compose test: dialog plural in EN and HI; menu item hidden with nothing eligible.
+- `ProviderMonthViewModelTest` cases: nothing marked (nothing eligible), some marked, marks outside the shown month kept, future and pre-start days kept, no rows inserted, undo restores status, quantity and note exactly, other providers unaffected.
+- Compose test: dialog plural in EN and HI; menu item hidden with nothing to reset.
 
 **Do-not-touch.** Room schema, backup format, bill calculation, billing, permissions, the "mark all as usual" behaviour on Today, versionCode/versionName, workflows, secrets.
 
