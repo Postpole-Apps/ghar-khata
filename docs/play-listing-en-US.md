@@ -1,12 +1,12 @@
-# Title
+# Title (29 chars, limit 30)
 
 Ghar Khata - Milk & Maid Bill
 
-## Short description
+## Short description (77 chars, limit 80)
 
-Mark milk, maid & newspaper days and get your monthly bill in one tap.
+Mark milk, maid & newspaper days. Share the monthly bill in English or Hindi.
 
-## Full description
+## Full description (2878 chars, limit 4000)
 
 Ghar Khata is a simple home diary for everyone who comes to your door: the milkman, your housekeeper, the newspaper delivery and the water delivery. Mark the days, and the monthly bill adds itself up.
 
@@ -19,22 +19,52 @@ Set a monthly salary and paid leaves. Ghar Khata counts absences and works out t
 NEWSPAPER, WATER DELIVERY AND MORE
 Newspaper copies per day, water deliveries, cook or driver visits: pick per unit, per visit or monthly.
 
-HOME-SCREEN WIDGET (FREE)
-- A home-screen widget shows today's list and lets you mark what changed.
+FASTER EVERY DAY
+- Home-screen widget (free): see today's list, mark what changed, or tap "All as usual" to mark every unmarked provider in one go.
+- "Mark all as usual" is also on the Today screen, with Undo.
+- Away for a week? Mark a whole range of days off or absent at once, instead of tapping each day.
 
-SHARE THE MONTHLY BILL
-Send the bill as text on WhatsApp. Pro adds a bill image or PDF.
+SHARE THE MONTHLY BILL, IN ENGLISH OR HINDI
+Send the bill as text on WhatsApp and choose English or Hindi for the message, whatever language your app is in. Share all of a month's bills together in one message from the Providers screen. Pro adds bill images and PDFs, including one image or PDF with every provider's bill.
+
+PERSONAL TOUCH (PRO)
+Add your own greeting (for example "Namaste Raju ji") and a footer to the bills you share.
+
+YEAR SUMMARY (PRO)
+See each provider's year at a glance: billed, paid and still due, month by month, and share it as text.
+
+YOUR LANGUAGE
+Ghar Khata is available in English and Hindi. It follows your phone's language by default, and you can change it any time in Settings > Language.
 
 PRIVATE AND SIMPLE
-Your data is stored on your device. No account, no sign-up. The free version shows ads; you can remove them with a one-time purchase. Ad and data practices are described in the Privacy Policy; in regions that require it (such as the EEA, UK and Switzerland), ad choices are also available under Settings > Privacy options. Back up your data to a file you choose, and restore it any time. Backup is always free. Usage analytics and crash reports (not your diary entries) are described in the Privacy Policy and Data safety section.
+Your data is stored on your device. No account, no sign-up. The free version shows ads; you can remove them with a one-time purchase. Ad and data practices are described in the Privacy Policy; in regions that require it (such as the EEA, UK and Switzerland), ad choices are also available under Settings > Privacy options. Back up your data to a file you choose, and restore it any time. Restored the wrong file? Undo the restore from Settings within 24 hours. Backup is always free. Usage analytics and crash reports (not your diary entries) are described in the Privacy Policy and Data safety section.
 
 FREE
 Marking days, rates, paid leaves, the monthly bill and backup are free for up to 3 providers.
 
 PRO (ONE-TIME PURCHASE, NO SUBSCRIPTION)
-Unlimited providers, bill as image or PDF, CSV export, year summary, a daily "mark today" reminder. Pro also removes ads.
+Unlimited providers, bill as image or PDF, all bills as one image or PDF, your own greeting and footer on bills, CSV export, year summary, a daily "mark today" reminder. Pro also removes ads.
 
 REMOVE ADS (ONE-TIME PURCHASE)
 Just want the ads gone? Remove ads hides them. Pro features stay locked.
 
-Available in English and Hindi (follows your phone's language by default; you can change it in Settings).
+## What's new draft (368 chars, limit 500)
+
+- Choose English or Hindi in Settings > Language, and for each bill you share
+- "All as usual" button on the home-screen widget
+- Mark a range of days off in one go
+- Year summary for each provider (Pro)
+- Share all bills of a month together, as text, image or PDF
+- Add your own greeting and footer to bills (Pro)
+- Undo a backup restore from Settings within 24 hours
+
+## Screenshot captions (suggestions for the owner to apply in Play Console; no assets changed)
+
+1. Tap only the days that changed. The rest is "present".
+2. One tap on the widget: "All as usual".
+3. The monthly bill, shared on WhatsApp in English or Hindi.
+4. Your year at a glance: billed, paid and still due.
+
+## Claim check (where each claim lives in the code)
+
+See the PR description for the code location behind each claim. Counts above include spaces and line breaks.
