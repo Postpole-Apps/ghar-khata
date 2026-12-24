@@ -141,6 +141,51 @@ class ProviderListViewModelTest {
     }
 
     @Test
+    fun householdTotal_zeroProviders_hidden() = runTest {
+        val s = listVm().state.value
+        assertEquals(0L, s.householdMonthTotalPaise)
+        assertFalse(s.showHouseholdTotal)
+    }
+
+    @Test
+    fun householdTotal_oneProvider_matchesRowTotal() = runTest {
+        addFixed(LocalDate.now().withDayOfMonth(1))
+        val s = listVm().state.value
+        assertEquals(s.active.single().monthTotalPaise, s.householdMonthTotalPaise)
+        assertTrue(s.showHouseholdTotal)
+    }
+
+    @Test
+    fun householdTotal_severalProviders_sumsRows_archivedExcluded() = runTest {
+        val pro = FakeProStatus(true)
+        add("A", pro); add("B", pro); add("C", pro)
+        val vm = listVm()
+        var s = vm.state.value
+        assertEquals(s.active.sumOf { it.monthTotalPaise }, s.householdMonthTotalPaise)
+        val all = s.householdMonthTotalPaise
+        val first = s.active.first()
+
+        db.providers.archive(first.provider.id, LocalDate.now().toEpochDay())
+        s = vm.state.value
+        assertEquals(2, s.active.size)
+        assertEquals(all - first.monthTotalPaise, s.householdMonthTotalPaise)
+    }
+
+    @Test
+    fun householdTotal_lastMonthUnpaid_absentWhenNothingOwed() = runTest {
+        addFixed(LocalDate.now().withDayOfMonth(1))
+        assertTrue(listVm().state.value.lastMonthUnpaid.isEmpty())
+    }
+
+    @Test
+    fun householdTotal_lastMonthUnpaid_presentWhenOwed() = runTest {
+        addFixed(LocalDate.now().withDayOfMonth(1).minusMonths(1))
+        val s = listVm().state.value
+        assertTrue(s.lastMonthUnpaid.isNotEmpty())
+        assertEquals(s.lastMonthUnpaid.sumOf { it.duePaise }, s.lastMonthUnpaidTotalPaise)
+    }
+
+    @Test
     fun unpaidPreviousMonth_showsPreviousDue() = runTest {
         val prev = LocalDate.now().withDayOfMonth(1).minusMonths(1)
         val id = addFixed(prev)

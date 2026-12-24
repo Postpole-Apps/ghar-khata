@@ -399,6 +399,9 @@ internal fun ProviderListContent(
                         )
                     }
                 }
+                if (state.showHouseholdTotal) {
+                    item(key = "household-total") { HouseholdTotalCard(state) }
+                }
                 if (state.active.isEmpty() && (!showArchived || state.archived.isEmpty())) {
                     item(key = "empty") {
                         Column(
@@ -461,6 +464,35 @@ internal fun ProviderListContent(
                     }
                 }
             }
+        }
+    }
+}
+
+/** "This month so far" household total; one TalkBack element. Not clickable. */
+@Composable
+internal fun HouseholdTotalCard(state: ProviderListState) {
+    val count = state.active.size
+    val total = Money.format(state.householdMonthTotalPaise)
+    val description = pluralStringResource(R.plurals.providers_household_total_cd, count, total, count)
+    Column(
+        Modifier.fillMaxWidth().clip(GharShapesExtra.Card)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .semantics(mergeDescendants = true) { contentDescription = description }
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(stringResource(R.string.providers_household_total_title), style = MaterialTheme.typography.titleSmall)
+        Text(total, style = GharNumerals.M)
+        Text(
+            pluralStringResource(R.plurals.providers_household_total_count, count, count),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (state.lastMonthUnpaid.isNotEmpty()) {
+            Text(
+                stringResource(R.string.providers_household_last_month_unpaid, Money.format(state.lastMonthUnpaidTotalPaise)),
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
     }
 }

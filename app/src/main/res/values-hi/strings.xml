@@ -555,6 +555,17 @@
     </plurals>
     <string name="providers_mark_last_month_paid_undo">पूर्ववत करें</string>
     <!-- NEEDS NATIVE REVIEW -->
+    <string name="providers_household_total_title">इस महीने अब तक</string>
+    <plurals name="providers_household_total_count">
+        <item quantity="one">%1$d सेवा देने वाला</item>
+        <item quantity="other">%1$d सेवा देने वाले</item>
+    </plurals>
+    <string name="providers_household_last_month_unpaid">पिछले महीने का बकाया: %1$s</string>
+    <plurals name="providers_household_total_cd">
+        <item quantity="one">इस महीने अब तक, %1$s, %2$d सेवा देने वाले के</item>
+        <item quantity="other">इस महीने अब तक, %1$s, %2$d सेवा देने वालों के</item>
+    </plurals>
+    <!-- NEEDS NATIVE REVIEW -->
     <string name="providers_share_bills">इस महीने के बिल भेजें</string>
     <string name="providers_share_bills_title">किस महीने के बिल भेजें?</string>
     <string name="providers_share_bills_confirm">भेजें</string>
