@@ -533,6 +533,16 @@
         <item quantity="other">%1$d providers marked paid</item>
     </plurals>
     <string name="providers_mark_last_month_paid_undo">Undo</string>
+    <string name="providers_household_total_title">This month so far</string>
+    <plurals name="providers_household_total_count">
+        <item quantity="one">%1$d provider</item>
+        <item quantity="other">%1$d providers</item>
+    </plurals>
+    <string name="providers_household_last_month_unpaid">Last month unpaid: %1$s</string>
+    <plurals name="providers_household_total_cd">
+        <item quantity="one">This month so far, %1$s across %2$d provider</item>
+        <item quantity="other">This month so far, %1$s across %2$d providers</item>
+    </plurals>
     <string name="providers_share_bills">Share this month\'s bills</string>
     <string name="providers_share_bills_title">Share bills for which month?</string>
     <string name="providers_share_bills_confirm">Share</string>

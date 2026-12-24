@@ -85,6 +85,12 @@ data class ProviderListState(
 ) {
     val lastMonthUnpaidTotalPaise: Long get() = lastMonthUnpaid.sumOf { it.duePaise }
 
+    /** This month so far across active providers: the sum of each row's BillCalculator total. */
+    val householdMonthTotalPaise: Long get() = active.sumOf { it.monthTotalPaise }
+
+    /** The "This month so far" card shows only with active providers and a non-zero total. */
+    val showHouseholdTotal: Boolean get() = active.isNotEmpty() && householdMonthTotalPaise != 0L
+
     val canAdd: Boolean get() = canAddActiveProvider(active.size, isPro)
 
     /** The search field is shown only with more than [SEARCH_THRESHOLD] active providers. */
