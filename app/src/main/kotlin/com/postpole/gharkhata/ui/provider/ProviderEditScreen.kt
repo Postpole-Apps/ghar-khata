@@ -235,6 +235,7 @@ fun ProviderEditScreen(onBack: () -> Unit, onDeleted: () -> Unit = onBack, viewM
             onKeepEditing = { confirmDiscard = false },
             onDiscard = {
                 confirmDiscard = false
+                viewModel.clearDraft()
                 onBack()
             },
         )
