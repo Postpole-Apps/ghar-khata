@@ -772,6 +772,118 @@ class ProviderEditViewModelTest {
         assertEquals(3, db.providers.all.value.size)
     }
 
+    // ---- process death (SavedStateHandle) ----
+
+    private fun vmWith(handle: SavedStateHandle, today: Long = START) =
+        ProviderEditViewModel(handle, db.repository, FakeProStatus(true), analytics) { today }
+
+    private fun typeEverything(v: ProviderEditViewModel) {
+        v.selectType(ProviderType.MAID)
+        v.update {
+            it.copy(
+                name = "Sita", billingMode = BillingMode.PER_VISIT, unitLabel = "visit", defaultQty = "2",
+                weekendQty = "3", rate = "75.50", scheduleMask = Schedule.MON or Schedule.THU, paidLeaves = "4",
+                startEpochDay = START + 3, phone = "98765", note = "ring twice", openingDue = "250",
+            )
+        }
+    }
+
+    @Test
+    fun restore_newProvider_showsSameValues_andIsDirty() = runTest {
+        val handle = SavedStateHandle(mapOf("id" to NEW_PROVIDER_ID))
+        val first = vmWith(handle)
+        typeEverything(first)
+
+        val second = vmWith(handle)
+
+        assertEquals(first.form.value, second.form.value)
+        assertEquals("Sita", second.form.value.name)
+        assertTrue(second.isDirty.value)
+    }
+
+    @Test
+    fun restore_editedProvider_overridesLoadedValues_andIsDirty() = runTest {
+        val id = providerWithThreeRates()
+        val handle = SavedStateHandle(mapOf("id" to id))
+        val first = vmWith(handle, START + 70)
+        first.update { it.copy(phone = "555", note = "new note") }
+
+        val second = vmWith(handle, START + 70)
+
+        assertTrue(second.loaded.first { it })
+        assertEquals("A", second.form.value.name)
+        assertEquals("555", second.form.value.phone)
+        assertEquals("new note", second.form.value.note)
+        assertEquals("70", second.form.value.rate)
+        assertTrue(second.isDirty.value)
+    }
+
+    @Test
+    fun restore_differentId_isIgnored() = runTest {
+        val id = providerWithThreeRates()
+        val handle = SavedStateHandle(mapOf("id" to id))
+        vmWith(handle, START + 70).update { it.copy(phone = "555") }
+
+        val other = vmWith(SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) } + ("id" to NEW_PROVIDER_ID)))
+
+        assertEquals("", other.form.value.name)
+        assertEquals("", other.form.value.phone)
+        assertFalse(other.isDirty.value)
+    }
+
+    @Test
+    fun save_clearsSavedState_soAddStartsEmpty() = runTest {
+        val handle = SavedStateHandle(mapOf("id" to NEW_PROVIDER_ID))
+        val v = vmWith(handle)
+        v.fill("Raju")
+        assertEquals(SaveResult.Saved, v.save())
+
+        val again = vmWith(handle)
+
+        assertEquals("", again.form.value.name)
+        assertFalse(again.isDirty.value)
+    }
+
+    @Test
+    fun discard_clearsSavedState_soAddStartsEmpty() = runTest {
+        val handle = SavedStateHandle(mapOf("id" to NEW_PROVIDER_ID))
+        val v = vmWith(handle)
+        typeEverything(v)
+        v.discardDraft()
+
+        val again = vmWith(handle)
+
+        assertEquals("", again.form.value.name)
+        assertFalse(again.isDirty.value)
+    }
+
+    @Test
+    fun restore_invalidOrMissingValues_fallBackToDefaults() = runTest {
+        val handle = SavedStateHandle(
+            mapOf(
+                "id" to NEW_PROVIDER_ID,
+                "draft_id" to NEW_PROVIDER_ID,
+                "draft_type" to "NOT_A_TYPE",
+                "draft_mode" to 42,
+                "draft_name" to "Ok",
+                "draft_mask" to "not an int",
+                "draft_start" to "nope",
+                "draft_rate" to 7,
+            ),
+        )
+
+        val v = vmWith(handle)
+
+        val f = v.form.value
+        assertEquals("Ok", f.name)
+        assertEquals(ProviderType.MILK, f.type)
+        assertEquals(BillingMode.PER_UNIT, f.billingMode)
+        assertEquals(Schedule.ALL_DAYS, f.scheduleMask)
+        assertEquals(START, f.startEpochDay)
+        assertEquals("", f.rate)
+        assertEquals("1", f.defaultQty)
+    }
+
     private companion object {
         const val START = 20_400L
     }
