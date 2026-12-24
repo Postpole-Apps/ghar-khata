@@ -115,6 +115,10 @@ data class MonthState(
             return if (from <= to) from..to else null
         }
 
+    /** Stored marks "Reset month to usual" clears: editable days of the shown month that have a mark. */
+    val resetTargets: List<DayMarkEntity>
+        get() = cells.filter { it.editable }.mapNotNull { it.mark }
+
     /** First and last billed day, or null when the month is entirely before the start / in the future. */
     val billedRange: LongRange?
         get() {
@@ -128,6 +132,9 @@ data class MonthState(
 
 /** The marks a "Mark days off" batch replaced, by day; null means the day had no stored mark. */
 data class RangeOffUndo(val providerId: Long, val previous: Map<Long, DayMarkEntity?>)
+
+/** The exact rows "Reset month to usual" removed. */
+data class MonthResetUndo(val providerId: Long, val previous: List<DayMarkEntity>)
 
 @HiltViewModel
 class ProviderMonthViewModel internal constructor(
@@ -312,6 +319,33 @@ class ProviderMonthViewModel internal constructor(
             repository.setMarks(undo.previous.values.filterNotNull())
             repository.clearMarks(undo.previous.filterValues { it == null }.keys.map { undo.providerId to it })
         }
+    }
+
+    private val _resetUndo = MutableStateFlow<MonthResetUndo?>(null)
+
+    /** The last "Reset month to usual" batch with its exact previous rows. Drives its Undo snackbar. */
+    val resetUndo: StateFlow<MonthResetUndo?> = _resetUndo
+
+    fun clearResetUndo() { _resetUndo.value = null }
+
+    /**
+     * Clears the stored marks (and their notes) of every editable, marked day of the shown month so they
+     * follow the schedule's usual quantity again. Writes no rows. Keeps the previous rows for [undoResetMonth].
+     * Returns the number of days reset (0 when nothing was eligible).
+     */
+    fun resetMonthToUsual(): Int {
+        val targets = state.value.resetTargets
+        if (targets.isEmpty()) return 0
+        _resetUndo.value = MonthResetUndo(providerId, targets)
+        viewModelScope.launch { repository.clearMarks(targets.map { providerId to it.epochDay }) }
+        return targets.size
+    }
+
+    /** Puts back exactly the rows [resetMonthToUsual] removed. */
+    fun undoResetMonth() {
+        val undo = _resetUndo.value ?: return
+        _resetUndo.value = null
+        viewModelScope.launch { repository.setMarks(undo.previous) }
     }
 
     /** Drops the day's mark so it follows the schedule and default quantity again. */

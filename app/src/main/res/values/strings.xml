@@ -555,6 +555,20 @@
         <item quantity="one">%d day marked off</item>
         <item quantity="other">%d days marked off</item>
     </plurals>
+    <string name="month_reset_menu">Reset month to usual</string>
+    <plurals name="month_reset_title">
+        <item quantity="one">Clear %d marked day back to usual?</item>
+        <item quantity="other">Clear %d marked days back to usual?</item>
+    </plurals>
+    <plurals name="month_reset_body">
+        <item quantity="one">%d day goes back to the usual quantity. Its note is cleared too. You can undo this right after.</item>
+        <item quantity="other">%d days go back to the usual quantity. Their notes are cleared too. You can undo this right after.</item>
+    </plurals>
+    <string name="month_reset_confirm">Reset</string>
+    <plurals name="month_reset_done">
+        <item quantity="one">%d day reset</item>
+        <item quantity="other">%d days reset</item>
+    </plurals>
     <string name="month_already_given">Already given</string>
     <string name="month_already_given_title">Amount already given</string>
     <string name="month_already_given_amount">Amount</string>
