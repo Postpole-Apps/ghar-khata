@@ -18,12 +18,14 @@ object AnalyticsPrivacy {
     val BANNED_WORDS = listOf("name", "phone", "mobile", "note", "email", "amount", "rate", "address", "contact")
 
     /**
-     * Known, reviewed exceptions to [BANNED_WORDS]. Both are kept because renaming would split
-     * existing GA4 history and neither carries personal data:
-     *  - `rate_change_removed`: no params, just a count of removals.
+     * Known, reviewed exceptions to [BANNED_WORDS]. None carries personal data:
+     *  - `rate_change_removed`: no params, just a count of removals (kept: renaming would split GA4 history).
+     *  - `rate_app_tapped`: no params; "rate" means rating the app on Play, not a price rate.
      *  - `screen_name`: Firebase's standard key; the value is a fixed route id, never user text.
      */
-    val BANNED_WORD_EXCEPTIONS = setOf(AnalyticsEvents.RATE_CHANGE_REMOVED, AnalyticsParams.SCREEN_NAME)
+    val BANNED_WORD_EXCEPTIONS = setOf(
+        AnalyticsEvents.RATE_CHANGE_REMOVED, AnalyticsEvents.RATE_APP_TAPPED, AnalyticsParams.SCREEN_NAME,
+    )
 
     /** Fixed allowlist of string values per param key. Keys not listed here must carry numbers or booleans. */
     val ALLOWED_STRINGS: Map<String, Set<String>> = mapOf(

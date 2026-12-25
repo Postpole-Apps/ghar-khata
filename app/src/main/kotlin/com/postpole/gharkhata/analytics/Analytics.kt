@@ -69,6 +69,9 @@ object AnalyticsEvents {
     /** No params. One per successful launch of the Share Ghar Khata chooser from Settings. */
     const val APP_SHARED = "app_shared"
 
+    /** No params. One per tap on the Settings "Rate Ghar Khata" row. */
+    const val RATE_APP_TAPPED = "rate_app_tapped"
+
     /** No params. Once per Settings visit, the first time the "Notifications are off" row is on screen. */
     const val REMINDER_BLOCKED_HINT_SHOWN = "reminder_blocked_hint_shown"
 

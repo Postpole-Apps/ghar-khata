@@ -162,6 +162,9 @@ class SettingsViewModel @Inject constructor(
     /** Logs [AnalyticsEvents.APP_SHARED] (no params); call only after the chooser launched. */
     fun onAppShared() = analytics.logEvent(AnalyticsEvents.APP_SHARED, emptyMap())
 
+    /** Logs [AnalyticsEvents.RATE_APP_TAPPED] (no params), once per tap on the Rate row. */
+    fun onRateAppTapped() = analytics.logEvent(AnalyticsEvents.RATE_APP_TAPPED, emptyMap())
+
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { settings.setThemeMode(mode) }
     }
