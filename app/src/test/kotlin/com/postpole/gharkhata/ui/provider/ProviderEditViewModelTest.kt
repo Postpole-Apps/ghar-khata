@@ -810,7 +810,10 @@ class ProviderEditViewModelTest {
 
     @Test
     fun plainAdd_doesNotLogDuplicated() = runTest {
-        sourceProvider()
+        val v = vm()
+        v.fill("Raju", rate = "60.50")
+        assertEquals(SaveResult.Saved, v.save())
+        assertTrue(AnalyticsEvents.PROVIDER_ADDED in analytics.events)
         assertTrue(AnalyticsEvents.PROVIDER_DUPLICATED !in analytics.events)
     }
 
