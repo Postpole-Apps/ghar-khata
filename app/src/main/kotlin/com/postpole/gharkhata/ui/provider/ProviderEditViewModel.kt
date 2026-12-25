@@ -330,6 +330,7 @@ class ProviderEditViewModel internal constructor(
             repository.addRate(RateChangeEntity(providerId = id, effectiveFromEpochDay = f.startEpochDay, amountPaise = paise))
             saveOpeningDue(id, f)
             analytics.logEvent(AnalyticsEvents.PROVIDER_ADDED, mapOf(AnalyticsParams.PROVIDER_TYPE to f.type.name))
+            if (isDuplicate) analytics.logEvent(AnalyticsEvents.PROVIDER_DUPLICATED)
             clearDraft()
             return SaveResult.Saved
         }

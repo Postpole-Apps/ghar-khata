@@ -347,7 +347,10 @@ class ProviderMonthViewModel internal constructor(
         val targets = state.value.resetTargets
         if (targets.isEmpty()) return 0
         _resetUndo.value = MonthResetUndo(providerId, targets)
-        viewModelScope.launch { repository.clearMarks(targets.map { providerId to it.epochDay }) }
+        viewModelScope.launch {
+            repository.clearMarks(targets.map { providerId to it.epochDay })
+            analytics.logEvent(AnalyticsEvents.MONTH_RESET_TO_USUAL, mapOf(AnalyticsParams.ITEM_COUNT to targets.size))
+        }
         return targets.size
     }
 
@@ -355,7 +358,10 @@ class ProviderMonthViewModel internal constructor(
     fun undoResetMonth() {
         val undo = _resetUndo.value ?: return
         _resetUndo.value = null
-        viewModelScope.launch { repository.setMarks(undo.previous) }
+        viewModelScope.launch {
+            repository.setMarks(undo.previous)
+            analytics.logEvent(AnalyticsEvents.MONTH_RESET_UNDONE)
+        }
     }
 
     /** Drops the day's mark so it follows the schedule and default quantity again. */

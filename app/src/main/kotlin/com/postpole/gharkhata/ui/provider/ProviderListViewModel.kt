@@ -273,6 +273,7 @@ class ProviderListViewModel internal constructor(
         repeat(done.size) {
             analytics.logEvent(AnalyticsEvents.SETTLEMENT_SAVED, mapOf(AnalyticsParams.STATUS to "full"))
         }
+        analytics.logEvent(AnalyticsEvents.LAST_MONTH_MARKED_PAID, mapOf(AnalyticsParams.ITEM_COUNT to done.size))
         review.onSettlementSaved()
         prompts.recordBillMilestone()
         return LastMonthSettled(ym, done.map { it.providerId }, done.sumOf { it.duePaise })

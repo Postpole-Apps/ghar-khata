@@ -1,6 +1,9 @@
 package com.postpole.gharkhata.ui.month
 
 import androidx.lifecycle.SavedStateHandle
+import com.postpole.gharkhata.analytics.AnalyticsEvents
+import com.postpole.gharkhata.analytics.AnalyticsParams
+import com.postpole.gharkhata.analytics.AnalyticsPrivacy
 import com.postpole.gharkhata.data.BillingMode
 import com.postpole.gharkhata.data.DayMarkEntity
 import com.postpole.gharkhata.data.DayStatus
@@ -48,9 +51,11 @@ class ResetMonthViewModelTest {
         return db.providers.getById(id)!!
     }
 
+    private val analytics = RecordingAnalytics()
+
     private fun TestScope.vm(p: ProviderEntity, ym: Int): ProviderMonthViewModel {
         val vm = ProviderMonthViewModel(
-            SavedStateHandle(mapOf("id" to p.id, "yyyymm" to ym)), db.repository, RecordingAnalytics(), { today },
+            SavedStateHandle(mapOf("id" to p.id, "yyyymm" to ym)), db.repository, analytics, { today },
         )
         backgroundScope.launch(UnconfinedTestDispatcher()) { vm.state.collect { } }
         return vm
@@ -113,6 +118,41 @@ class ResetMonthViewModelTest {
         assertEquals(setOf(a, b, c), db.marks.all.value.toSet())
         assertEquals(before, vm.state.value.bill!!.totalPaise)
         assertNull(vm.resetUndo.value)
+    }
+
+    @Test fun confirmedReset_logsOneEventWithDayCount_cancelAndNothingToResetLogNothing() = runTest {
+        val p = milk()
+        db.marks.upsert(DayMarkEntity(p.id, day(11, 3), DayStatus.ABSENT, null, "away", 1L))
+        db.marks.upsert(DayMarkEntity(p.id, day(11, 4), DayStatus.PRESENT, 3.0, null, 2L))
+        val vm = vm(p, 202611)
+        // Cancelled dialog: the screen never calls resetMonthToUsual.
+        assertTrue(analytics.events.isEmpty())
+
+        vm.resetMonthToUsual()
+
+        assertEquals(listOf(AnalyticsEvents.MONTH_RESET_TO_USUAL), analytics.events.toList())
+        assertEquals(mapOf<String, Any>(AnalyticsParams.ITEM_COUNT to 2), analytics.params.single().second)
+        AnalyticsPrivacy.assertAllPrivate(analytics.params)
+
+        // Nothing left to reset: no second event.
+        assertEquals(0, vm.resetMonthToUsual())
+        assertEquals(1, analytics.events.size)
+    }
+
+    @Test fun undo_logsUndoEventOnce_noUndoNoEvent() = runTest {
+        val p = milk()
+        db.marks.upsert(DayMarkEntity(p.id, day(11, 3), DayStatus.ABSENT, null, null, 1L))
+        val vm = vm(p, 202611)
+        vm.undoResetMonth() // nothing to undo yet
+        assertTrue(analytics.events.isEmpty())
+
+        vm.resetMonthToUsual()
+        vm.undoResetMonth()
+        vm.undoResetMonth() // second call is a no-op
+
+        assertEquals(listOf(AnalyticsEvents.MONTH_RESET_TO_USUAL, AnalyticsEvents.MONTH_RESET_UNDONE), analytics.events.toList())
+        assertEquals(emptyMap<String, Any>(), analytics.params.last().second)
+        AnalyticsPrivacy.assertAllPrivate(analytics.params)
     }
 
     @Test fun otherProviders_areUnaffected() = runTest {
