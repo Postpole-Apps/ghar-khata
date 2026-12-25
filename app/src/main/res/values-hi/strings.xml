@@ -56,6 +56,16 @@
     <string name="backup_undo_done">आपका पिछला डेटा वापस आ गया।</string>
     <string name="backup_undo_unavailable">अब वापस लेने के लिए कुछ नहीं है।</string>
     <string name="backup_undo_failed">डेटा वापस नहीं लाया जा सका। कुछ भी नहीं बदला गया।</string>
+    <plurals name="backup_import_summary_providers">
+        <item quantity="one">%1$d सेवा</item>
+        <item quantity="other">%1$d सेवाएँ</item>
+    </plurals>
+    <plurals name="backup_import_summary_days">
+        <item quantity="one">%1$d दर्ज किया हुआ दिन</item>
+        <item quantity="other">%1$d दर्ज किए हुए दिन</item>
+    </plurals>
+    <string name="backup_import_summary">चुनी हुई फ़ाइल में %1$s और %2$s हैं।</string>
+    <string name="backup_import_summary_date">बैकअप की तारीख़: %1$s।</string>
     <string name="backup_imported_no_undo">बैकअप बहाल हो गया। पिछले डेटा की कॉपी नहीं रखी जा सकी, इसलिए इसे वापस नहीं लिया जा सकता।</string>
     <string name="backup_import_confirm_action">डेटा बदलें</string>
     <string name="backup_exported_generic">फ़ाइल सेव हो गई।</string>

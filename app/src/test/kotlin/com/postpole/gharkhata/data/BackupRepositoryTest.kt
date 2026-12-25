@@ -581,4 +581,74 @@ class BackupRepositoryTest {
         assertEquals(1, importText(json))
         assertEquals(json, export())
     }
+
+    private fun preview(text: String) = repo.preview(ByteArrayInputStream(text.toByteArray()))
+
+    private suspend fun twoProviderFixture(): String {
+        val a = db.providerDao().upsert(provider("A"))
+        val b = db.providerDao().upsert(provider("B"))
+        db.dayMarkDao().upsert(DayMarkEntity(a, 20_001, DayStatus.PRESENT, updatedAt = 9))
+        db.dayMarkDao().upsert(DayMarkEntity(a, 20_002, DayStatus.ABSENT, updatedAt = 9))
+        db.dayMarkDao().upsert(DayMarkEntity(b, 20_001, DayStatus.PRESENT, updatedAt = 9))
+        val json = export()
+        db.providerDao().deleteAll()
+        return json
+    }
+
+    @Test fun preview_countsProvidersAndMarkedDays_andDate() = runBlocking {
+        val summary = preview(twoProviderFixture())
+        assertEquals(BackupSummary(providers = 2, markedDays = 3, exportedAt = 1L), summary)
+    }
+
+    @Test fun preview_fileWithoutDate_hasNullExportedAt() = runBlocking {
+        val json = twoProviderFixture().replace("\"exportedAt\"", "\"somethingElse\"")
+        assertEquals(null, preview(json).exportedAt)
+        assertEquals(2, preview(json).providers)
+    }
+
+    @Test fun preview_andImport_acceptTheSameFile() = runBlocking {
+        val json = twoProviderFixture()
+        val summary = preview(json)
+        assertEquals(summary.providers, importText(json))
+    }
+
+    @Test fun preview_andImport_rejectBadFilesWithTheSameReason() {
+        val bad = mapOf(
+            "not json at all" to BackupRejectReason.INVALID_DATA,
+            file(format = "other") to BackupRejectReason.NOT_BACKUP,
+            """{"format":"postpole-backup","version":99,"providers":[]}""" to BackupRejectReason.NEWER_VERSION,
+            """{"format":"postpole-backup","version":6,"providers":[{"id":0}]}""" to BackupRejectReason.INVALID_DATA,
+        )
+        bad.forEach { (text, reason) ->
+            val fromPreview = assertThrows(InvalidBackupException::class.java) { preview(text) }
+            val fromImport = assertThrows(InvalidBackupException::class.java) { runBlocking { importText(text) } }
+            assertEquals(text.take(80), reason, fromPreview.reason)
+            assertEquals(text.take(80), fromImport.reason, fromPreview.reason)
+        }
+    }
+
+    @Test fun preview_tooLarge_rejectedLikeImport() {
+        val big = object : java.io.InputStream() {
+            private var left = BackupRepository.MAX_BYTES + 1L
+            override fun read(): Int = if (left-- > 0) 'a'.code else -1
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                if (left <= 0) return -1
+                val n = minOf(len.toLong(), left).toInt()
+                left -= n
+                return n
+            }
+        }
+        val e = assertThrows(InvalidBackupException::class.java) { repo.preview(big) }
+        assertEquals(BackupRejectReason.TOO_LARGE, e.reason)
+    }
+
+    @Test fun preview_writesNothing() = runBlocking {
+        val json = twoProviderFixture()
+        seed("current")
+        val before = export()
+        val countsBefore = counts()
+        preview(json)
+        assertEquals(before, export())
+        assertEquals(countsBefore, counts())
+    }
 }

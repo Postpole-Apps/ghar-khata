@@ -13,6 +13,7 @@ import com.postpole.gharkhata.billing.BillingRepository
 import com.postpole.gharkhata.billing.Product
 import com.postpole.gharkhata.data.BackupRejectReason
 import com.postpole.gharkhata.data.BackupRepository
+import com.postpole.gharkhata.data.BackupSummary
 import com.postpole.gharkhata.data.InvalidBackupException
 import com.postpole.gharkhata.data.RestoreUndo
 import com.postpole.gharkhata.data.RestoreUndoStore
@@ -33,6 +34,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
+
+/** A picked backup file that passed validation and awaits the user's confirmation. */
+data class PendingImport(val uri: String, val summary: BackupSummary)
 
 /** One-shot results shown as a snackbar. */
 sealed interface SettingsEvent {
@@ -225,6 +229,37 @@ class SettingsViewModel @Inject constructor(
             } catch (e: Exception) {
                 analytics.recordNonFatal(BackupException("Export ($format) failed", e))
                 _events.trySend(SettingsEvent.ExportFailed)
+            }
+        }
+    }
+
+    private val _pendingImport = MutableStateFlow<PendingImport?>(null)
+
+    /** Set only once the picked file has passed validation; the confirm dialog shows it. */
+    val pendingImport: StateFlow<PendingImport?> = _pendingImport
+
+    fun clearPendingImport() {
+        _pendingImport.value = null
+    }
+
+    /** Reads the picked file without writing anything; a rejected file becomes a snackbar, no dialog. */
+    fun previewImport(resolver: ContentResolver, uri: Uri) {
+        _pendingImport.value = null
+        viewModelScope.launch {
+            try {
+                val summary = withContext(Dispatchers.IO) {
+                    val input = resolver.openInputStream(uri) ?: error("Could not open $uri for reading")
+                    input.use { backup.preview(it) }
+                }
+                _pendingImport.value = PendingImport(uri.toString(), summary)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: InvalidBackupException) {
+                logImportRejected(analytics, e.reason)
+                _events.trySend(SettingsEvent.ImportRejected(e.reason))
+            } catch (e: Exception) {
+                analytics.recordNonFatal(BackupException("Import preview failed", e))
+                _events.trySend(SettingsEvent.ImportFailed)
             }
         }
     }

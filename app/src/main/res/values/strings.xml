@@ -53,6 +53,16 @@
     <string name="backup_undo_done">Your previous data is back.</string>
     <string name="backup_undo_unavailable">There\'s nothing to undo any more.</string>
     <string name="backup_undo_failed">Couldn\'t put the data back. Nothing was changed.</string>
+    <plurals name="backup_import_summary_providers">
+        <item quantity="one">%1$d provider</item>
+        <item quantity="other">%1$d providers</item>
+    </plurals>
+    <plurals name="backup_import_summary_days">
+        <item quantity="one">%1$d marked day</item>
+        <item quantity="other">%1$d marked days</item>
+    </plurals>
+    <string name="backup_import_summary">The selected file has %1$s and %2$s.</string>
+    <string name="backup_import_summary_date">Backup made on %1$s.</string>
     <string name="backup_imported_no_undo">Backup restored. Couldn\'t keep a copy of your previous data, so this can\'t be undone.</string>
     <string name="backup_import_confirm_action">Replace data</string>
     <string name="backup_exported_generic">File saved.</string>

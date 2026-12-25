@@ -34,10 +34,15 @@ internal data class BackupData(
     val settlements: List<MonthSettlementEntity>,
     val adjustments: List<MonthAdjustmentEntity> = emptyList(),
     val inactivePeriods: List<ProviderInactivePeriodEntity> = emptyList(),
+    /** The file's `exportedAt` (epoch ms) when it carries a usable one; never part of the format. */
+    val exportedAt: Long? = null,
 ) {
     val rowCount: Int
         get() = providers.size + rateChanges.size + dayMarks.size + settlements.size + adjustments.size + inactivePeriods.size
 }
+
+/** What a backup file contains, shown before it replaces the current data. */
+data class BackupSummary(val providers: Int, val markedDays: Int, val exportedAt: Long?)
 
 /**
  * Versioned JSON backup of all Room data. Works on plain streams; the UI supplies them from the
@@ -89,6 +94,15 @@ class BackupRepository @Inject constructor(
      * validated first, so an invalid file leaves existing data untouched. Returns the provider count.
      */
     suspend fun importJson(input: InputStream): Int = importJsonKeepingPrevious(input).count
+
+    /**
+     * Read-only: parses and validates [input] exactly as [importJson] does, writes nothing, and returns
+     * what the file holds. Throws [InvalidBackupException] for any file import would reject.
+     */
+    fun preview(input: InputStream): BackupSummary {
+        val data = parse(readBounded(input).toString(Charsets.UTF_8))
+        return BackupSummary(data.providers.size, data.dayMarks.size, data.exportedAt)
+    }
 
     /** Result of a restore: the provider [count] and, when there was data, an export of it from just before the replace. */
     class ImportOutcome(val count: Int, val previous: ByteArray?)
@@ -323,7 +337,12 @@ class BackupRepository @Inject constructor(
             } else {
                 periodArray.map { it.toPeriod().validated() }.also { validatePeriods(it, providerIds) }
             }
-            return BackupData(providers, rates, marks, settlements, adjustments, periods)
+            val exportedAt = if (root.has("exportedAt") && !root.isNull("exportedAt")) {
+                root.optLong("exportedAt", -1L).takeIf { it > 0 }
+            } else {
+                null
+            }
+            return BackupData(providers, rates, marks, settlements, adjustments, periods, exportedAt)
         } catch (e: JSONException) {
             throw InvalidBackupException("Malformed backup file", e)
         } catch (e: IllegalArgumentException) {
