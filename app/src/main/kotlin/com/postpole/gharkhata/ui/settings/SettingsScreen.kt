@@ -86,6 +86,7 @@ import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.TableChart
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.ViewWeek
@@ -266,6 +267,14 @@ fun SettingsScreen(
                 }
             },
             onShareApp = { context.shareApp(onShared = viewModel::onAppShared) },
+            onRateApp = {
+                viewModel.onRateAppTapped()
+                context.rateApp(
+                    onFailed = {
+                        scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.settings_rate_app_failed)) }
+                    },
+                )
+            },
             onFeedback = {
                 val email = context.getString(R.string.support_email)
                 context.openLink(
@@ -472,6 +481,7 @@ internal fun SettingsContent(
     onPrivacyOptions: () -> Unit = {},
     onFeedback: () -> Unit = {},
     onShareApp: () -> Unit = {},
+    onRateApp: () -> Unit = {},
     showWidgetPin: Boolean = false,
     onWidgetPin: () -> Unit = {},
 ) {
@@ -635,6 +645,10 @@ internal fun SettingsContent(
                 SettingsRow(
                     Icons.Outlined.Share, stringResource(R.string.settings_share_app),
                     stringResource(R.string.settings_share_app_sub), onClick = onShareApp,
+                )
+                SettingsRow(
+                    Icons.Outlined.Star, stringResource(R.string.settings_rate_app),
+                    stringResource(R.string.settings_rate_app_sub), onClick = onRateApp,
                 )
             }
             Spacer(Modifier.height(24.dp))
