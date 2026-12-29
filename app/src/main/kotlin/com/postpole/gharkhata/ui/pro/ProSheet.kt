@@ -47,6 +47,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.annotation.StringRes
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -240,23 +242,14 @@ internal fun ProSheetContent(
         }
 
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BenefitCard(
-                    Icons.Outlined.PersonAdd, gk.lime, gk.onLime,
-                    stringResource(R.string.pro_benefit_providers),
-                    stringResource(R.string.pro_benefit_providers_note, FREE_ACTIVE_PROVIDER_LIMIT),
-                    Modifier.weight(1f),
-                )
-                BenefitCard(Icons.Outlined.Image, gk.saffronContainer, gk.onSaffronContainer, stringResource(R.string.pro_benefit_image), null, Modifier.weight(1f))
-            }
-            Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BenefitCard(Icons.Outlined.TableChart, cs.tertiaryContainer, cs.onTertiaryContainer, stringResource(R.string.pro_benefit_csv), null, Modifier.weight(1f))
-                BenefitCard(Icons.Outlined.NotificationsActive, cs.primaryContainer, cs.onPrimaryContainer, stringResource(R.string.pro_benefit_reminder), null, Modifier.weight(1f))
-            }
-            BenefitCard(Icons.Outlined.CalendarViewMonth, gk.hero, gk.lime, stringResource(R.string.pro_benefit_year), null, Modifier.fillMaxWidth(), wide = true)
-            BenefitCard(Icons.Outlined.PictureAsPdf, gk.saffronContainer, gk.onSaffronContainer, stringResource(R.string.pro_feature_household_pack), null, Modifier.fillMaxWidth(), wide = true)
-            if (state.showNoAds) {
-                BenefitCard(Icons.Outlined.Block, cs.secondaryContainer, cs.onSecondaryContainer, stringResource(R.string.pro_benefit_no_ads), null, Modifier.fillMaxWidth(), wide = true)
+            proBenefitRows(proBenefits(showNoAds = state.showNoAds)).forEach { rowItems ->
+                if (rowItems.size == 1 && rowItems[0].wide) {
+                    BenefitCard(rowItems[0], Modifier.fillMaxWidth())
+                } else {
+                    Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        rowItems.forEach { BenefitCard(it, Modifier.weight(1f)) }
+                    }
+                }
             }
 
             Row(
@@ -303,6 +296,46 @@ internal fun ProSheetContent(
     }
 }
 
+internal enum class ProBenefitTone { LIME, SAFFRON, TERTIARY, PRIMARY, HERO, SECONDARY }
+
+/** One line of the Pro sheet's benefit list. Add a shipped Pro feature here and nowhere else. */
+internal data class ProBenefit(
+    val icon: ImageVector,
+    val tone: ProBenefitTone,
+    @StringRes val titleRes: Int,
+    @StringRes val noteRes: Int? = null,
+    val wide: Boolean = false,
+)
+
+/** Every feature gated behind Pro today, in display order. */
+internal fun proBenefits(showNoAds: Boolean): List<ProBenefit> = buildList {
+    add(ProBenefit(Icons.Outlined.PersonAdd, ProBenefitTone.LIME, R.string.pro_benefit_providers, R.string.pro_benefit_providers_note))
+    add(ProBenefit(Icons.Outlined.Image, ProBenefitTone.SAFFRON, R.string.pro_benefit_image))
+    add(ProBenefit(Icons.Outlined.TableChart, ProBenefitTone.TERTIARY, R.string.pro_benefit_csv))
+    add(ProBenefit(Icons.Outlined.NotificationsActive, ProBenefitTone.PRIMARY, R.string.pro_benefit_reminder))
+    add(ProBenefit(Icons.Outlined.CalendarViewMonth, ProBenefitTone.HERO, R.string.pro_benefit_year, wide = true))
+    add(ProBenefit(Icons.Outlined.PictureAsPdf, ProBenefitTone.SAFFRON, R.string.pro_feature_household_pack, wide = true))
+    add(ProBenefit(Icons.Outlined.Edit, ProBenefitTone.TERTIARY, R.string.pro_benefit_personal_bill, wide = true))
+    if (showNoAds) add(ProBenefit(Icons.Outlined.Block, ProBenefitTone.SECONDARY, R.string.pro_benefit_no_ads, wide = true))
+}
+
+/** Narrow items sit two per row; wide items take a row each. */
+private fun proBenefitRows(items: List<ProBenefit>): List<List<ProBenefit>> {
+    val rows = mutableListOf<List<ProBenefit>>()
+    val pending = mutableListOf<ProBenefit>()
+    for (item in items) {
+        if (item.wide) {
+            if (pending.isNotEmpty()) { rows += pending.toList(); pending.clear() }
+            rows += listOf(item)
+        } else {
+            pending += item
+            if (pending.size == 2) { rows += pending.toList(); pending.clear() }
+        }
+    }
+    if (pending.isNotEmpty()) rows += pending.toList()
+    return rows
+}
+
 @Composable
 private fun reasonText(reason: ProReason): String = when (reason) {
     ProReason.PROVIDER_LIMIT -> stringResource(R.string.pro_reason_provider_limit, FREE_ACTIVE_PROVIDER_LIMIT)
@@ -315,16 +348,21 @@ private fun reasonText(reason: ProReason): String = when (reason) {
 }
 
 @Composable
-private fun BenefitCard(
-    icon: ImageVector,
-    badge: Color,
-    onBadge: Color,
-    title: String,
-    note: String?,
-    modifier: Modifier,
-    wide: Boolean = false,
-) {
+private fun BenefitCard(item: ProBenefit, modifier: Modifier) {
     val cs = MaterialTheme.colorScheme
+    val gk = MaterialTheme.gharColors
+    val (badge, onBadge) = when (item.tone) {
+        ProBenefitTone.LIME -> gk.lime to gk.onLime
+        ProBenefitTone.SAFFRON -> gk.saffronContainer to gk.onSaffronContainer
+        ProBenefitTone.TERTIARY -> cs.tertiaryContainer to cs.onTertiaryContainer
+        ProBenefitTone.PRIMARY -> cs.primaryContainer to cs.onPrimaryContainer
+        ProBenefitTone.HERO -> gk.hero to gk.lime
+        ProBenefitTone.SECONDARY -> cs.secondaryContainer to cs.onSecondaryContainer
+    }
+    val icon = item.icon
+    val wide = item.wide
+    val title = stringResource(item.titleRes)
+    val note = item.noteRes?.let { stringResource(it, FREE_ACTIVE_PROVIDER_LIMIT) }
     val content: @Composable () -> Unit = {
         Box(Modifier.size(40.dp).clip(BadgeShape).background(badge), contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = null, tint = onBadge, modifier = Modifier.size(22.dp))
