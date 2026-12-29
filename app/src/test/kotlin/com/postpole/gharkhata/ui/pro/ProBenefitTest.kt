@@ -8,8 +8,8 @@ import org.junit.Test
 class ProBenefitTest {
     @Test fun listsHouseholdPackAndPersonalBill() {
         val list = ProBenefit.forSheet(showNoAds = false)
-        assertTrue(ProBenefit.HOUSEHOLD_PACK in list)
-        assertTrue(ProBenefit.PERSONAL_BILL in list)
+        assertEquals(1, list.count { it == ProBenefit.HOUSEHOLD_PACK })
+        assertEquals(1, list.count { it == ProBenefit.PERSONAL_BILL })
     }
 
     @Test fun noAdsOnlyWhenRequested() {
@@ -17,8 +17,13 @@ class ProBenefitTest {
         assertTrue(ProBenefit.NO_ADS in ProBenefit.forSheet(true))
     }
 
-    @Test fun eachBenefitListedOnce() {
-        val list = ProBenefit.forSheet(true)
-        assertEquals(list.size, list.toSet().size)
+    @Test fun everyBenefitHasItsOwnTitleString() {
+        val ids = ProBenefit.entries.map { it.titleRes }
+        assertEquals(ids.size, ids.toSet().size)
+    }
+
+    @Test fun withoutAdsTheListIsEveryBenefitButNoAds() {
+        assertEquals(ProBenefit.entries - ProBenefit.NO_ADS, ProBenefit.forSheet(false))
+        assertEquals(ProBenefit.entries, ProBenefit.forSheet(true))
     }
 }
