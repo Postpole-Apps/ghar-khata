@@ -3,6 +3,7 @@ package com.postpole.gharkhata.ui.pro
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.CalendarViewMonth
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.NotificationsActive
@@ -79,6 +81,26 @@ enum class ProReason(val autoTrigger: ProPromptTrigger? = null) {
     ;
 
     val isHardGate: Boolean get() = this != GENERAL && autoTrigger == null
+}
+
+/**
+ * Every Pro feature the sheet advertises, in display order. The sheet renders only from this list, so a new
+ * gated feature is added here (plus its strings) and nowhere else. [NO_ADS] shows only when ads ship.
+ */
+internal enum class ProBenefit(val icon: ImageVector, @StringRes val titleRes: Int) {
+    PROVIDERS(Icons.Outlined.PersonAdd, R.string.pro_benefit_providers),
+    BILL_IMAGE(Icons.Outlined.Image, R.string.pro_benefit_image),
+    CSV(Icons.Outlined.TableChart, R.string.pro_benefit_csv),
+    REMINDER(Icons.Outlined.NotificationsActive, R.string.pro_benefit_reminder),
+    YEAR_SUMMARY(Icons.Outlined.CalendarViewMonth, R.string.pro_benefit_year),
+    HOUSEHOLD_PACK(Icons.Outlined.PictureAsPdf, R.string.pro_feature_household_pack),
+    PERSONAL_BILL(Icons.Outlined.Edit, R.string.pro_benefit_personal_bill),
+    NO_ADS(Icons.Outlined.Block, R.string.pro_benefit_no_ads),
+    ;
+
+    companion object {
+        fun forSheet(showNoAds: Boolean): List<ProBenefit> = entries.filter { it != NO_ADS || showNoAds }
+    }
 }
 
 /** What was used to leave the sheet. */
@@ -240,23 +262,14 @@ internal fun ProSheetContent(
         }
 
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BenefitCard(
-                    Icons.Outlined.PersonAdd, gk.lime, gk.onLime,
-                    stringResource(R.string.pro_benefit_providers),
-                    stringResource(R.string.pro_benefit_providers_note, FREE_ACTIVE_PROVIDER_LIMIT),
-                    Modifier.weight(1f),
-                )
-                BenefitCard(Icons.Outlined.Image, gk.saffronContainer, gk.onSaffronContainer, stringResource(R.string.pro_benefit_image), null, Modifier.weight(1f))
-            }
-            Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BenefitCard(Icons.Outlined.TableChart, cs.tertiaryContainer, cs.onTertiaryContainer, stringResource(R.string.pro_benefit_csv), null, Modifier.weight(1f))
-                BenefitCard(Icons.Outlined.NotificationsActive, cs.primaryContainer, cs.onPrimaryContainer, stringResource(R.string.pro_benefit_reminder), null, Modifier.weight(1f))
-            }
-            BenefitCard(Icons.Outlined.CalendarViewMonth, gk.hero, gk.lime, stringResource(R.string.pro_benefit_year), null, Modifier.fillMaxWidth(), wide = true)
-            BenefitCard(Icons.Outlined.PictureAsPdf, gk.saffronContainer, gk.onSaffronContainer, stringResource(R.string.pro_feature_household_pack), null, Modifier.fillMaxWidth(), wide = true)
-            if (state.showNoAds) {
-                BenefitCard(Icons.Outlined.Block, cs.secondaryContainer, cs.onSecondaryContainer, stringResource(R.string.pro_benefit_no_ads), null, Modifier.fillMaxWidth(), wide = true)
+            ProBenefit.forSheet(state.showNoAds).chunked(2).forEach { pair ->
+                if (pair.size == 2) {
+                    Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        pair.forEach { BenefitCard(it, Modifier.weight(1f)) }
+                    }
+                } else {
+                    BenefitCard(pair.single(), Modifier.fillMaxWidth(), wide = true)
+                }
             }
 
             Row(
@@ -314,8 +327,29 @@ private fun reasonText(reason: ProReason): String = when (reason) {
     ProReason.AUTO_BILL_MILESTONE -> stringResource(R.string.pro_prompt_sheet_subtitle)
 }
 
+/** One line of the benefit list: a [ProBenefit] drawn with its own badge colours. */
 @Composable
-private fun BenefitCard(
+private fun BenefitCard(benefit: ProBenefit, modifier: Modifier, wide: Boolean = false) {
+    val gk = MaterialTheme.gharColors
+    val cs = MaterialTheme.colorScheme
+    val (badge, onBadge) = when (benefit) {
+        ProBenefit.PROVIDERS -> gk.lime to gk.onLime
+        ProBenefit.BILL_IMAGE, ProBenefit.HOUSEHOLD_PACK -> gk.saffronContainer to gk.onSaffronContainer
+        ProBenefit.CSV -> cs.tertiaryContainer to cs.onTertiaryContainer
+        ProBenefit.REMINDER, ProBenefit.PERSONAL_BILL -> cs.primaryContainer to cs.onPrimaryContainer
+        ProBenefit.YEAR_SUMMARY -> gk.hero to gk.lime
+        ProBenefit.NO_ADS -> cs.secondaryContainer to cs.onSecondaryContainer
+    }
+    val note = if (benefit == ProBenefit.PROVIDERS) {
+        stringResource(R.string.pro_benefit_providers_note, FREE_ACTIVE_PROVIDER_LIMIT)
+    } else {
+        null
+    }
+    BenefitCardLayout(benefit.icon, badge, onBadge, stringResource(benefit.titleRes), note, modifier, wide)
+}
+
+@Composable
+private fun BenefitCardLayout(
     icon: ImageVector,
     badge: Color,
     onBadge: Color,

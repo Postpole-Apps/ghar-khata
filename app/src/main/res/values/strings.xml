@@ -359,6 +359,7 @@
     <string name="pro_benefit_csv">CSV export of attendance and bills</string>
     <string name="pro_benefit_reminder">Daily \"mark today\" reminder</string>
     <string name="pro_benefit_year">Year summary for each provider</string>
+    <string name="pro_benefit_personal_bill">Your own greeting and footer on shared bills</string>
     <string name="pro_benefit_no_ads">No ads</string>
     <string name="remove_ads_buy">Remove ads — %1$s</string>
     <string name="remove_ads_note">Hides ads only. Pro features stay locked.</string>

@@ -375,6 +375,7 @@
     <string name="pro_benefit_csv">हाज़िरी और बिलों का CSV एक्सपोर्ट</string>
     <string name="pro_benefit_reminder">रोज़ \"आज दर्ज करें\" रिमाइंडर</string>
     <string name="pro_benefit_year">हर सेवा के लिए साल का सारांश</string>
+    <string name="pro_benefit_personal_bill">शेयर किए गए बिलों पर आपका अपना अभिवादन और अंतिम पंक्ति</string>
     <string name="pro_benefit_no_ads">कोई विज्ञापन नहीं</string>
     <string name="remove_ads_buy">विज्ञापन हटाएँ — %1$s</string>
     <string name="remove_ads_note">सिर्फ़ विज्ञापन हटते हैं। Pro सुविधाएँ बंद रहेंगी।</string>
