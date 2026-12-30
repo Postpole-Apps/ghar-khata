@@ -391,7 +391,7 @@
     <string name="remove_ads_note">सिर्फ़ विज्ञापन हटते हैं। Pro सुविधाएँ बंद रहेंगी।</string>
     <string name="remove_ads_pending">विज्ञापन हटाने का भुगतान लंबित है। भुगतान पूरा होते ही विज्ञापन हट जाएँगे।</string>
     <string name="remove_ads_unavailable">विज्ञापन हटाने का विकल्प अभी उपलब्ध नहीं है। कृपया बाद में कोशिश करें।</string>
-    <string name="settings_pro_hero_subtitle_no_ads">एक बार का भुगतान · Pro की सारी सुविधाएँ: असीमित प्रोवाइडर, बिल इमेज या PDF, CSV, और कोई विज्ञापन नहीं</string>
+    <string name="settings_pro_hero_subtitle_no_ads">एक बार का भुगतान · असीमित सेवाएँ, बिल इमेज या PDF, अपना अभिवादन और अंतिम पंक्ति, CSV, साल का सारांश, कोई विज्ञापन नहीं</string>
     <string name="pro_always_free">हमेशा मुफ़्त: हाज़िरी दर्ज करना, दरें, सवेतन छुट्टियाँ, बकाया और बैकअप।</string>
     <string name="pro_sheet_close">बंद करें</string>
     <string name="pro_badge">Pro</string>
@@ -444,7 +444,7 @@
 
     <!-- CSV -->
     <string name="backup_export_csv_hint">हाज़िरी और बिल, Excel या Sheets के लिए</string>
-    <string name="settings_pro_hero_subtitle">एक बार का भुगतान · असीमित प्रोवाइडर, बिल इमेज या PDF, CSV</string>
+    <string name="settings_pro_hero_subtitle">एक बार का भुगतान · असीमित सेवाएँ, बिल इमेज या PDF, अपना अभिवादन और अंतिम पंक्ति, CSV, साल का सारांश</string>
     <string name="settings_pro_active_subtitle">धन्यवाद! सब कुछ खुला है।</string>
     <string name="backup_export_csv_pro">हाज़िरी और बिल CSV में एक्सपोर्ट करें</string>
     <string name="settings_pro_badge">Pro</string>
