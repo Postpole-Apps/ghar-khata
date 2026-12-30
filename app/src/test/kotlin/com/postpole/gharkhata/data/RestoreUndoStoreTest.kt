@@ -90,6 +90,60 @@ class RestoreUndoStoreTest {
         assertNull(s.open())
     }
 
+    private fun writeRaw(content: ByteArray): File {
+        val dir = File(tmp.root, "restore-undo").also { it.mkdirs() }
+        return File(dir, "before-restore.json").also {
+            it.writeBytes(content)
+            it.setLastModified(now)
+        }
+    }
+
+    @Test fun garbageFile_stillReadsAvailable_doesNotThrow() {
+        writeRaw(byteArrayOf(0, -1, 42, 7, -128, 13))
+        val s = store()
+        assertNotNull(s.savedAtMillis())
+        assertNotNull(s.open()?.use { it.readBytes() })
+    }
+
+    @Test fun emptyFile_stillReadsAvailable_doesNotThrow() {
+        writeRaw(ByteArray(0))
+        val s = store()
+        assertNotNull(s.savedAtMillis())
+        assertEquals(0, s.open()!!.use { it.readBytes() }.size)
+    }
+
+    @Test fun truncatedFile_stillReadsAvailable_doesNotThrow() {
+        writeRaw("{\"version\":1,\"hous".toByteArray())
+        val s = store()
+        assertNotNull(s.savedAtMillis())
+        assertNotNull(s.open()?.use { it.readBytes() })
+    }
+
+    @Test fun lastModifiedZero_readsAsNone_andIsDeleted() {
+        val file = writeRaw(bytes)
+        assertTrue(file.setLastModified(0L))
+        val s = store()
+        assertNull(s.savedAtMillis())
+        assertFalse(file.exists())
+        writeRaw(bytes).setLastModified(0L)
+        assertNull(s.open())
+        assertFalse(file.exists())
+    }
+
+    @Test fun dirIsAFile_readsReturnNull_doNotThrow() {
+        val s = store(tmp.newFile("blocker2"))
+        assertNull(s.savedAtMillis())
+        assertNull(s.open())
+    }
+
+    @Test fun validFreshCopy_afterDamagedOne_roundTrips() {
+        writeRaw(ByteArray(0))
+        val s = store()
+        assertTrue(s.save(bytes))
+        assertArrayEquals(bytes, s.open()!!.use { it.readBytes() })
+        assertEquals(now, s.savedAtMillis())
+    }
+
     @Test fun leftoverTmpFile_isIgnored() {
         val dir = File(tmp.root, "restore-undo").also { it.mkdirs() }
         File(dir, "before-restore.json.tmp").writeBytes(bytes)
