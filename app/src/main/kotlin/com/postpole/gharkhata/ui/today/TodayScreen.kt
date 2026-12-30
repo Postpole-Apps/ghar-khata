@@ -270,7 +270,8 @@ internal fun TodayContent(
         }
     }
 
-    var qtyRow by remember { mutableStateOf<TodayRow?>(null) }
+    var qtyRowId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val qtyRow = state.rows.firstOrNull { it.provider.id == qtyRowId }
     var showPicker by remember { mutableStateOf(false) }
     var showExtra by remember { mutableStateOf(false) }
     var fixProviderId by remember { mutableStateOf<Long?>(null) }
@@ -296,7 +297,7 @@ internal fun TodayContent(
         } else {
             Hero(state, firstDay, onSelectDate, onPickDate = { showPicker = true }, onOpenBills = onOpenBills, onOpenProviderMonth = onOpenProviderMonth)
             Sheet(
-                state, onCycle, onEditQty = { qtyRow = it }, onAddProvider = onAddProvider, onOpenProvider = onOpenProvider,
+                state, onCycle, onEditQty = { qtyRowId = it.provider.id }, onAddProvider = onAddProvider, onOpenProvider = onOpenProvider,
                 onOpenSettings = onOpenSettings, onDismissBackupNudge = onDismissBackupNudge,
                 onFixCatchUp = { fixProviderId = state.catchUp.firstOrNull()?.id },
                 onDismissCatchUp = onDismissCatchUp,
@@ -356,9 +357,9 @@ internal fun TodayContent(
     qtyRow?.let { row ->
         QtyDialog(
             row = row,
-            onDismiss = { qtyRow = null },
-            onSave = { qty, note -> onSetQty(row, qty, note); qtyRow = null },
-            onReset = { onReset(row); qtyRow = null },
+            onDismiss = { qtyRowId = null },
+            onSave = { qty, note -> onSetQty(row, qty, note); qtyRowId = null },
+            onReset = { onReset(row); qtyRowId = null },
         )
     }
 
@@ -865,15 +866,20 @@ internal fun TodayRowCard(row: TodayRow, style: Int, onCycle: () -> Unit, onEdit
 }
 
 @Composable
-private fun QtyDialog(row: TodayRow, onDismiss: () -> Unit, onSave: (Double, String?) -> Unit, onReset: () -> Unit) {
+internal fun QtyDialog(
+    row: TodayRow,
+    onDismiss: () -> Unit,
+    onSave: (Double, String?) -> Unit,
+    onReset: () -> Unit,
+    /** Draw the dialog card in place instead of in a window (window dialogs never go idle under Robolectric). */
+    inline: Boolean = false,
+) {
     val unit = row.provider.unitLabel
-    var qty by remember { mutableStateOf(formatQty(row.qty)) }
-    var note by remember { mutableStateOf(row.note.orEmpty()) }
+    var qty by rememberSaveable(row.provider.id) { mutableStateOf(formatQty(row.qty)) }
+    var note by rememberSaveable(row.provider.id) { mutableStateOf(row.note.orEmpty()) }
     val value = com.postpole.gharkhata.domain.NumberInput.parseQty(qty)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(row.provider.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-        text = {
+    val title: @Composable () -> Unit = { Text(row.provider.name, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+    val body: @Composable () -> Unit = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Row(
                     Modifier.fillMaxWidth(),
@@ -896,19 +902,37 @@ private fun QtyDialog(row: TodayRow, onDismiss: () -> Unit, onSave: (Double, Str
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-        },
-        confirmButton = {
-            TextButton(enabled = value != null && value > 0.0, onClick = { onSave(value ?: return@TextButton, note) }) {
-                Text(stringResource(R.string.provider_save))
-            }
-        },
-        dismissButton = {
-            Row {
-                TextButton(onClick = onReset) { Text(stringResource(R.string.today_reset)) }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
-            }
-        },
-    )
+    }
+    val confirm: @Composable () -> Unit = {
+        TextButton(enabled = value != null && value > 0.0, onClick = { onSave(value ?: return@TextButton, note) }) {
+            Text(stringResource(R.string.provider_save))
+        }
+    }
+    val dismiss: @Composable () -> Unit = {
+        Row {
+            TextButton(onClick = onReset) { Text(stringResource(R.string.today_reset)) }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        }
+    }
+    if (inline) {
+        Column(
+            Modifier.fillMaxWidth().padding(24.dp).clip(GharShapesExtra.ExtraLargeIncreased)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            title()
+            body()
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { dismiss(); confirm() }
+        }
+    } else {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = title,
+            text = body,
+            confirmButton = confirm,
+            dismissButton = dismiss,
+        )
+    }
 }
 
 // ---- Empty state ----------------------------------------------------------------------------------

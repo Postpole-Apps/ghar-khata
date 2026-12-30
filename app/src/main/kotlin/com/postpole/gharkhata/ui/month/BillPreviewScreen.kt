@@ -59,6 +59,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -117,7 +118,7 @@ fun BillPreviewScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var showPaid by remember { mutableStateOf(false) }
+    var showPaid by rememberSaveable { mutableStateOf(false) }
     var showPro by remember { mutableStateOf(false) }
     val isPro = rememberIsPro()
     val scope = rememberCoroutineScope()
@@ -650,11 +651,11 @@ internal fun MarkPaidDialog(
 ) {
     val gk = MaterialTheme.gharColors
     val locale = Locale.getDefault()
-    var amount by remember { mutableStateOf(plainAmount(initialPaidPaise ?: duePaise.coerceAtLeast(0))) }
-    var paidOn by remember { mutableLongStateOf(initialPaidOn) }
-    var note by remember { mutableStateOf(initialNote.orEmpty()) }
-    var showPicker by remember { mutableStateOf(false) }
-    var showClearConfirm by remember { mutableStateOf(false) }
+    var amount by rememberSaveable { mutableStateOf(plainAmount(initialPaidPaise ?: duePaise.coerceAtLeast(0))) }
+    var paidOn by rememberSaveable { mutableLongStateOf(initialPaidOn) }
+    var note by rememberSaveable { mutableStateOf(initialNote.orEmpty()) }
+    var showPicker by rememberSaveable { mutableStateOf(false) }
+    var showClearConfirm by rememberSaveable { mutableStateOf(false) }
     val paise = com.postpole.gharkhata.domain.NumberInput.parseAmountPaiseOrZero(amount)
     val diff = if (paise == null) 0L else duePaise - paise
     val nextMonth = BillTextFormatter.monthName(yearMonth.plusMonths(1), locale)

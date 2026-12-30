@@ -39,6 +39,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -117,10 +118,13 @@ internal fun DayMarkSheetContent(
     val gk = MaterialTheme.gharColors
     val cs = MaterialTheme.colorScheme
     val perUnit = provider.billingMode == BillingMode.PER_UNIT
-    var status by remember { mutableStateOf(if (mark?.status == DayStatus.EXTRA || mark == null) DayStatus.PRESENT else mark.status) }
-    var qty by remember { mutableStateOf(formatQty(mark?.qty ?: Schedule.usualQty(provider, epochDay))) }
-    var note by remember { mutableStateOf(mark?.note.orEmpty()) }
-    var submitted by remember { mutableStateOf(false) }
+    var statusName by rememberSaveable(provider.id, epochDay) {
+        mutableStateOf((if (mark?.status == DayStatus.EXTRA || mark == null) DayStatus.PRESENT else mark.status).name)
+    }
+    val status = DayStatus.valueOf(statusName)
+    var qty by rememberSaveable(provider.id, epochDay) { mutableStateOf(formatQty(mark?.qty ?: Schedule.usualQty(provider, epochDay))) }
+    var note by rememberSaveable(provider.id, epochDay) { mutableStateOf(mark?.note.orEmpty()) }
+    var submitted by rememberSaveable(provider.id, epochDay) { mutableStateOf(false) }
     val value = NumberInput.parseQty(qty)
     val canSave = status == DayStatus.ABSENT || !perUnit || value != null
     val qtyError = submitted && !canSave
@@ -164,21 +168,21 @@ internal fun DayMarkSheetContent(
                     icon = Icons.Filled.Check,
                     label = stringResource(if (perUnit) R.string.status_delivered else R.string.status_present),
                     modifier = Modifier.weight(1f),
-                ) { status = DayStatus.PRESENT }
+                ) { statusName = DayStatus.PRESENT.name }
                 if (!perUnit) {
                     StatusOption(
                         selected = status == DayStatus.HALF,
                         icon = Icons.Filled.Contrast,
                         label = stringResource(R.string.status_half),
                         modifier = Modifier.weight(1f),
-                    ) { status = DayStatus.HALF }
+                    ) { statusName = DayStatus.HALF.name }
                 }
                 StatusOption(
                     selected = status == DayStatus.ABSENT,
                     icon = Icons.Filled.Close,
                     label = stringResource(if (perUnit) R.string.status_skipped else R.string.status_absent),
                     modifier = Modifier.weight(1f),
-                ) { status = DayStatus.ABSENT }
+                ) { statusName = DayStatus.ABSENT.name }
             }
 
             if (perUnit && status != DayStatus.ABSENT) {
