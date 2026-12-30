@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -52,6 +53,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.postpole.gharkhata.BuildConfig
 import com.postpole.gharkhata.R
 import com.postpole.gharkhata.data.BackupRejectReason
+import com.postpole.gharkhata.data.BackupSummary
 import com.postpole.gharkhata.data.ThemeMode
 import com.postpole.gharkhata.domain.WeekStart
 import androidx.compose.material.icons.outlined.Edit
@@ -151,7 +153,7 @@ fun SettingsScreen(
     var language by remember { mutableStateOf(AppLanguage.fromLocales(AppCompatDelegate.getApplicationLocales())) }
     var showReminderPicker by rememberSaveable { mutableStateOf(false) }
     var pendingReminder by rememberSaveable { mutableStateOf<Int?>(null) }
-    var pendingImport by rememberSaveable { mutableStateOf<String?>(null) }
+    val pendingImport by viewModel.pendingImport.collectAsStateWithLifecycle()
     var showUndoConfirm by rememberSaveable { mutableStateOf(false) }
     // Recomputed on resume, so it is never saved.
     var reminderBlocked by remember { mutableStateOf(false) }
@@ -171,7 +173,7 @@ fun SettingsScreen(
     ) { uri -> uri?.let { viewModel.exportCsv(resolver, it) } }
     val pickImport = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
-    ) { uri -> pendingImport = uri?.toString() }
+    ) { uri -> uri?.let { viewModel.previewImport(resolver, it) } }
 
     // Android 13+: ask for the notification permission when the user turns the reminder on. The
     // reminder is saved either way; without permission the worker simply posts nothing.
@@ -388,22 +390,14 @@ fun SettingsScreen(
         )
     }
 
-    pendingImport?.let { uriString ->
-        AlertDialog(
-            onDismissRequest = { pendingImport = null },
-            title = { Text(stringResource(R.string.backup_import_confirm_title)) },
-            text = { Text(stringResource(R.string.backup_import_confirm_message)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.importJson(resolver, Uri.parse(uriString))
-                        pendingImport = null
-                    },
-                ) { Text(stringResource(R.string.backup_import_confirm_action)) }
+    pendingImport?.let { pending ->
+        ImportConfirmDialog(
+            summary = pending.summary,
+            onConfirm = {
+                viewModel.importJson(resolver, Uri.parse(pending.uri))
+                viewModel.clearPendingImport()
             },
-            dismissButton = {
-                TextButton(onClick = { pendingImport = null }) { Text(stringResource(R.string.cancel)) }
-            },
+            onDismiss = viewModel::clearPendingImport,
         )
     }
 
@@ -949,6 +943,35 @@ private fun Context.openLink(intent: Intent) {
     } catch (_: ActivityNotFoundException) {
         // No browser / mail app installed: nothing sensible to do.
     }
+}
+
+/** Restore confirmation: what the chosen file holds, then the existing replace and 24-hour undo warning. */
+@Composable
+internal fun ImportConfirmDialog(summary: BackupSummary, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    val counts = stringResource(
+        R.string.backup_import_summary,
+        pluralStringResource(R.plurals.backup_import_summary_providers, summary.providers, summary.providers),
+        pluralStringResource(R.plurals.backup_import_summary_days, summary.markedDays, summary.markedDays),
+    )
+    val date = summary.exportedAt?.let {
+        stringResource(
+            R.string.backup_import_summary_date,
+            java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(it)),
+        )
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.backup_import_confirm_title)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(counts)
+                if (date != null) Text(date)
+                Text(stringResource(R.string.backup_import_confirm_message))
+            }
+        },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.backup_import_confirm_action)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 /** The snackbar text for each reason a restore can be rejected. */
