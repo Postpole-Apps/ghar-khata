@@ -6,6 +6,7 @@ commit this file was added in (`versionName 1.0.2`, `versionCode 3`, SDK version
 
 Compare this file with the Play Console Data safety form and the privacy policy page before each release.
 Line numbers drift; search the quoted symbol if a number is off.
+Every GA4 event, when it fires and its parameters: `docs/analytics-events.md` (kept in sync by a unit test).
 
 Legend: **Shared** = sent to a third party (Google SDKs count as the SDK provider acting as a service provider or
 as an independent party; the Play form wording decides, see section 3).
