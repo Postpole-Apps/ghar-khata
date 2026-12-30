@@ -160,6 +160,16 @@ class RestoreUndoTest {
         assertEquals(0, undoneEvents())
     }
 
+    @Test fun undo_emptyCopy_failed_dataUntouched_copyKept_noEvent() = runBlocking {
+        seed("Mine")
+        val before = export()
+        store.save(ByteArray(0))
+        assertTrue(undo.undo() === UndoResult.Failed)
+        assertEquals(before, export())
+        assertNotNull(store.savedAtMillis())
+        assertEquals(0, undoneEvents())
+    }
+
     @Test fun undo_twice_secondUnavailable() = runBlocking {
         val other = backupOf("Other")
         seed("Mine")
