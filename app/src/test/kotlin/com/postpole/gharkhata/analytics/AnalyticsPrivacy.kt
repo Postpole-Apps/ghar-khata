@@ -29,7 +29,7 @@ object AnalyticsPrivacy {
 
     /** Fixed allowlist of string values per param key. Keys not listed here must carry numbers or booleans. */
     val ALLOWED_STRINGS: Map<String, Set<String>> = mapOf(
-        AnalyticsParams.STATUS to DayStatus.entries.map { it.name }.toSet() + setOf("short", "full"),
+        AnalyticsParams.STATUS to DayStatus.entries.map { it.name }.toSet() + setOf("short", "full", "on", "off"),
         AnalyticsParams.PROVIDER_TYPE to ProviderType.entries.map { it.name }.toSet(),
         AnalyticsParams.FORMAT to setOf(
             "text", "text_all", "image", "image_all", "pdf", "pdf_all", "whatsapp", "year_text",

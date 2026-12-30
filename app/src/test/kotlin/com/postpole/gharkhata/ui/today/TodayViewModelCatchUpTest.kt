@@ -1,6 +1,8 @@
 package com.postpole.gharkhata.ui.today
 
 import androidx.lifecycle.viewModelScope
+import com.postpole.gharkhata.analytics.AnalyticsEvents
+import com.postpole.gharkhata.analytics.AnalyticsParams
 import com.postpole.gharkhata.data.BillingMode
 import com.postpole.gharkhata.data.DayMarkEntity
 import com.postpole.gharkhata.data.DayStatus
@@ -136,5 +138,28 @@ class TodayViewModelCatchUpTest {
         assertEquals(a.id, stored.providerId)
         assertEquals(yesterday, stored.epochDay)
         assertEquals(DayStatus.PRESENT, stored.status)
+    }
+
+    @Test
+    fun saveYesterday_logsCatchUpMarkedWithCount() = runTest {
+        val a = add("A")
+        val vm = vm()
+        catchUp(vm, 1)
+        vm.saveYesterday(a, DayStatus.PRESENT, null, null)
+        withTimeout(10_000) { vm.state.first { it.catchUp.isEmpty() } }
+        assertEquals(1, analytics.events.count { it == AnalyticsEvents.CATCH_UP_MARKED })
+        val params = analytics.params.single { it.first == AnalyticsEvents.CATCH_UP_MARKED }.second
+        assertEquals(mapOf<String, Any>(AnalyticsParams.ITEM_COUNT to 1), params)
+    }
+
+    @Test
+    fun dismiss_logsOnce() = runTest {
+        add("A")
+        val vm = vm()
+        catchUp(vm, 1)
+        vm.dismissCatchUp()
+        vm.dismissCatchUp()
+        assertEquals(1, analytics.events.count { it == AnalyticsEvents.CATCH_UP_DISMISSED })
+        assertTrue(analytics.events.none { it == AnalyticsEvents.CATCH_UP_MARKED })
     }
 }

@@ -234,7 +234,9 @@ class TodayViewModel internal constructor(
 
     /** Dismiss on the catch-up chip: hidden until the next calendar day. Not persisted. */
     fun dismissCatchUp() {
+        if (catchUpDismissedOn.value == todayEpochDay) return
         catchUpDismissedOn.value = todayEpochDay
+        analytics.logEvent(AnalyticsEvents.CATCH_UP_DISMISSED)
     }
 
     /**
@@ -249,6 +251,7 @@ class TodayViewModel internal constructor(
         viewModelScope.launch {
             repository.setMark(DayMarkEntity(provider.id, day, stored, storedQty, cleanNote, clock()))
             analytics.logEvent(AnalyticsEvents.DAY_MARKED, mapOf(AnalyticsParams.STATUS to stored.name))
+            analytics.logEvent(AnalyticsEvents.CATCH_UP_MARKED, mapOf(AnalyticsParams.ITEM_COUNT to 1))
         }
     }
 

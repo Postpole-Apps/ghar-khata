@@ -187,12 +187,20 @@ class SettingsViewModel @Inject constructor(
 
     /** Pro only; a non-Pro call changes nothing (the screen routes those users to the Pro sheet). */
     fun setReminder(minutesOfDay: Int) {
-        viewModelScope.launch { reminders.enable(minutesOfDay) }
+        viewModelScope.launch {
+            if (reminders.enable(minutesOfDay)) logReminderToggled("on")
+        }
     }
 
     fun clearReminder() {
-        viewModelScope.launch { reminders.disable() }
+        viewModelScope.launch {
+            reminders.disable()
+            logReminderToggled("off")
+        }
     }
+
+    private fun logReminderToggled(status: String) =
+        analytics.logEvent(AnalyticsEvents.REMINDER_TOGGLED, mapOf(AnalyticsParams.STATUS to status))
 
     fun restore() {
         viewModelScope.launch {

@@ -83,6 +83,17 @@ class AnalyticsPrivacyTest {
         assertFails { AnalyticsPrivacy.assertPrivate("e", mapOf(AnalyticsParams.FORMAT to listOf("a"))) }
     }
 
+    @Test
+    fun retentionEvents_callSitesArePrivate() {
+        AnalyticsPrivacy.assertPrivate(AnalyticsEvents.CATCH_UP_MARKED, mapOf(AnalyticsParams.ITEM_COUNT to 1))
+        AnalyticsPrivacy.assertPrivate(AnalyticsEvents.CATCH_UP_DISMISSED, emptyMap())
+        AnalyticsPrivacy.assertPrivate(AnalyticsEvents.REMINDER_TOGGLED, mapOf(AnalyticsParams.STATUS to "on"))
+        AnalyticsPrivacy.assertPrivate(AnalyticsEvents.REMINDER_TOGGLED, mapOf(AnalyticsParams.STATUS to "off"))
+        assertFails {
+            AnalyticsPrivacy.assertPrivate(AnalyticsEvents.REMINDER_TOGGLED, mapOf(AnalyticsParams.STATUS to "07:30"))
+        }
+    }
+
     private fun assertFails(block: () -> Unit) {
         try {
             block()
