@@ -196,6 +196,7 @@ class SettingsViewModelTest {
         vm.setReminder(8 * 60)
         assertNull(vm.reminderMinutes.value)
         assertTrue(scheduler.scheduled.isEmpty())
+        assertTrue(analytics.events.none { it == AnalyticsEvents.REMINDER_TOGGLED })
     }
 
     @Test
@@ -211,6 +212,11 @@ class SettingsViewModelTest {
         vm.clearReminder()
         assertNull(vm.reminderMinutes.value)
         assertEquals(1, scheduler.cancelled)
+        assertEquals(listOf(AnalyticsEvents.REMINDER_TOGGLED, AnalyticsEvents.REMINDER_TOGGLED), analytics.events)
+        assertEquals(
+            listOf<Map<String, Any>>(mapOf(AnalyticsParams.STATUS to "on"), mapOf(AnalyticsParams.STATUS to "off")),
+            analytics.params.map { it.second },
+        )
     }
 
     @Test

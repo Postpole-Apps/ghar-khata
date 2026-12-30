@@ -77,6 +77,15 @@ object AnalyticsEvents {
 
     /** No params. One per tap on the "Notifications are off" row. */
     const val REMINDER_NOTIFICATION_SETTINGS_OPENED = "reminder_notification_settings_opened"
+
+    /** Param: item_count (providers marked). One per successful save of yesterday's mark from the catch-up chip. */
+    const val CATCH_UP_MARKED = "catch_up_marked"
+
+    /** No params. One per dismissal of the catch-up chip for the day. */
+    const val CATCH_UP_DISMISSED = "catch_up_dismissed"
+
+    /** Param: status (`on` or `off`). One per successful switch of the Pro reminder; never the time. */
+    const val REMINDER_TOGGLED = "reminder_toggled"
 }
 
 object AnalyticsParams {
