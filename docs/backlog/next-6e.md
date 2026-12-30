@@ -9,11 +9,11 @@ Follows `docs/backlog/next-6.md` (built: #167, #169, #171, #172, #173, #174), `n
   - Analytics for the Today catch-up chip and the daily reminder: `AnalyticsEvents` has no catch-up or reminder-toggle event (the only reminder events are `reminder_blocked_hint_shown` and `reminder_notification_settings_opened`).
   - Stale Pro summary lines in Settings: `settings_pro_hero_subtitle` ("unlimited providers, bill image or PDF, CSV") and `settings_pro_hero_subtitle_no_ads` do not mention the household image/PDF, the greeting/footer, the year summary or the reminder, which the Pro sheet (#219) now lists.
   - Dialog text fields surviving process death: #220 covers only the Provider edit form. Other dialogs with typed input (rate change, settlement, already given, days off, away) were not part of it; the implementer audits them (see spec 3).
-  - A corrupt-file test for `RestoreUndoStore` (cache file, not DataStore). #215 only covered the settings DataStore; no `RestoreUndoStore` test for garbage bytes was found.
+  - Tests for damaged `RestoreUndoStore` cache files (cache file, not DataStore). #215 only covered the settings DataStore. `RestoreUndoStoreTest` and `RestoreUndoTest` cover round trip, TTL, directory-is-a-file, tmp leftovers and a corrupt copy at undo, but not garbage, empty or truncated files at the store level or a zero `lastModified()`. The store already never throws, so this is tests only (spec 4).
   - A test that keeps the Play listing copy inside the Play limits: the limits are written as headings in `docs/play-listing-en-US.md` but no test reads them.
   - A catalogue of analytics events for the owner, kept in sync by a test: `docs/` has none; `AnalyticsPrivacyTest` checks names and call sites only.
 - Already shipped, so excluded: corrupt settings DataStore (#215), Rate row (#216), analytics for reset/duplicate/last-month-paid (#217), restore preview (#218), full Pro sheet list (#219), provider form process death (#220), mark last month paid (#187), reset month (#197), duplicate provider (#199), household total (#201), analytics privacy test (#203), accessibility pass (#205), release checklist and R8 audit (#206), policy checklist (#189), Play listing refresh (#188), start-up/worker/widget/share crash safety (#173, #181, #183), in-app update, feedback and share rows, backup nudge and undo restore, week start, app language, share language, Pro greeting/footer. A reminder that is already quiet when the user opened Today that day is also shipped (`ReminderCopy` uses `lastTodayOpenEpochDay`), so it is not proposed again.
-- Open and closed GitHub issues: **not queried.** `gh issue list` needs approval in the job that wrote this doc, so this check covers merged history and the code only. Every implementer must, before starting, search open and closed issues for the item's keywords and, if it is already covered, comment on the issue and stop.
+- Open and closed GitHub issues: **not queried, and not re-checked on review either.** `gh issue list` needs approval in the jobs that wrote and revised this doc, so this check covers merged history and the code only. Every implementer must, before starting, search open and closed issues for the item's keywords and, if it is already covered, comment on the issue and stop.
 
 Common rules for every item (from CLAUDE.md):
 - Every new user-facing string goes into both `app/src/main/res/values/strings.xml` and `values-hi/strings.xml`. `StringResourcesParityTest` must stay green.
@@ -91,26 +91,31 @@ Common rules for every item (from CLAUDE.md):
 
 ---
 
-## 4. Crash safety: a corrupt restore-undo cache never crashes Settings (crash safety)
+## 4. Crash safety: tests that pin how the restore-undo cache behaves on damaged files (crash safety)
 
-**Problem.** `RestoreUndoStore` keeps the pre-restore copy in a file under `cacheDir`. Android or a cleaner app can truncate or damage cache files. Settings reads the store to decide whether to show "Undo last restore"; a read that throws would crash Settings on open.
+**Problem.** `RestoreUndoStore` keeps the pre-restore copy in `cacheDir/restore-undo/before-restore.json`. Android or a cleaner app can truncate or damage cache files. This is a **tests-only** spec: the code is already safe, and the gap is that the damaged-file cases are not pinned by tests.
 
-**Exact behaviour.**
-- Read `RestoreUndoStore` and the Settings code that calls it. If a corrupt, empty or unreadable file already reads as "nothing to undo" without throwing, add only the tests below and say so in the PR.
-- Otherwise make every read path catch the failure, delete the bad file, treat it as no undo available, and report once via `reportNonFatal` (throwable only, no new event, no personal data).
-- An expired entry (older than 24 hours) still reads as unavailable.
-- Undo semantics, the 24-hour window and the file format do not change. No user-visible strings.
+**What the code does today (verified, do not change).**
+- `savedAtMillis()`, `open()`, `save()` and `clear()` all catch `Exception` and never throw. Settings only calls `savedAtMillis()`, which looks at `lastModified()` and never parses the content, so a damaged file cannot crash Settings.
+- The store never inspects or validates file content and has no reporter (its internal constructor is `(dir, clock)`). A garbage, empty or truncated `before-restore.json` therefore still reads as available: `savedAtMillis()` and `open()` are non-null. Corruption only shows when `RestoreUndo.undo()` parses the bytes through `BackupRepository.importJson`: an `InvalidBackupException` or `IOException` returns `UndoResult.Failed`, leaves the data untouched and keeps the copy.
+- An expired file (24 hours or more, or `lastModified() <= 0`) is deleted and reads as none.
+
+**Existing coverage (do not duplicate).** `RestoreUndoStoreTest`: round trip, TTL boundaries, save null, idempotent clear, none when absent, overwrite, directory that is a file on save, failed save clears the older copy, leftover tmp file ignored. `RestoreUndoTest`: `undo_corruptCopy_failed_dataUntouched_copyKept_noEvent`, `undo_afterExpiry_unavailable_dataUntouched_noEvent` and the other restore/undo flows.
+
+**Exact behaviour.** Production code does not change: no reporter, no constructor change, no content check, no deleting of damaged files. Only add the missing tests below. If a test shows a read that throws, stop and comment on the issue instead of widening scope.
 
 **Acceptance criteria.**
-- Garbage bytes, an empty file, a truncated file and an unreadable directory each read as "no undo" and do not throw.
-- A valid fresh copy still undoes as before.
+- With garbage bytes, an empty file and a truncated file written as `before-restore.json`, `savedAtMillis()` and `open()` do not throw and return non-null (the store does not validate content).
+- A file whose `lastModified()` is 0 reads as none and is deleted.
+- When the store directory path is a regular file, `savedAtMillis()` and `open()` return null and do not throw.
+- A valid fresh copy still round-trips.
 - `./gradlew assembleDebug testDebugUnitTest lint` is green.
 
-**Tests.** `RestoreUndoStoreTest` with a temp directory and the internal constructor: each corrupt shape reads as none, the bad file is removed, the reporter is called once, a valid copy round-trips.
+**Tests.** Add to `RestoreUndoStoreTest` (temp directory, internal constructor, fake clock) one test per case above. Optionally add one `RestoreUndoTest` case that an empty `before-restore.json` makes `undo()` return `Failed` with the copy kept, if `undo_corruptCopy_...` does not already cover empty content.
 
-**Files touched.** `data/RestoreUndoStore.kt` (only if a gap is found), `data/RestoreUndoStoreTest.kt`.
+**Files touched.** `RestoreUndoStoreTest.kt`, optionally `RestoreUndoTest.kt` (both under `app/src/test/kotlin/com/postpole/gharkhata/data/`). No production file.
 
-**Do-not-touch.** Backup JSON format and version, restore and undo semantics, Room schema, billing, permissions, versionCode/versionName, workflows, secrets.
+**Do-not-touch.** `RestoreUndoStore.kt` and `RestoreUndo.kt`, backup JSON format and version, restore and undo semantics, Room schema, billing, permissions, versionCode/versionName, workflows, secrets.
 
 ---
 
