@@ -1,5 +1,6 @@
 package com.postpole.gharkhata.ui.month
 
+import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -58,6 +59,7 @@ class DialogStateRestorationTest {
             )
         } else {
             Text("closed")
+            Button(onClick = { open = true }) { Text("Reopen") }
         }
     }
 
@@ -71,6 +73,7 @@ class DialogStateRestorationTest {
             )
         } else {
             Text("closed")
+            Button(onClick = { open = true }) { Text("Reopen") }
         }
     }
 
@@ -91,10 +94,15 @@ class DialogStateRestorationTest {
         val restorer = StateRestorationTester(compose)
         restorer.setContent { GharKhataTheme(dynamicColor = false) { PaidHost() } }
         compose.onNodeWithText("Note (optional)").performTextInput("part payment")
+        compose.onNodeWithText("Amount paid").performTextClearance()
+        compose.onNodeWithText("Amount paid").performTextInput("750")
         compose.onNodeWithText("Cancel").performClick()
         compose.onNodeWithText("closed").assertIsDisplayed()
         restorer.emulateSavedInstanceStateRestore()
         compose.onNodeWithText("closed").assertIsDisplayed()
+        compose.onNodeWithText("Reopen").performClick()
+        compose.onNodeWithText("part payment").assertDoesNotExist()
+        compose.onNodeWithText("750").assertDoesNotExist()
     }
 
     @Test fun dayMarkSheet_typedNoteSurvivesRecreation() {
@@ -106,7 +114,7 @@ class DialogStateRestorationTest {
         compose.onNodeWithText("extra packet").assertIsDisplayed()
     }
 
-    @Test fun dayMarkSheet_resetClearsNote() {
+    @Test fun dayMarkSheet_saveClearsNote() {
         Locale.setDefault(Locale.ENGLISH)
         val restorer = StateRestorationTester(compose)
         restorer.setContent { GharKhataTheme(dynamicColor = false) { SheetHost() } }
@@ -115,5 +123,7 @@ class DialogStateRestorationTest {
         compose.onNodeWithText("closed").assertIsDisplayed()
         restorer.emulateSavedInstanceStateRestore()
         compose.onNodeWithText("closed").assertIsDisplayed()
+        compose.onNodeWithText("Reopen").performClick()
+        compose.onNodeWithText("extra packet").assertDoesNotExist()
     }
 }
