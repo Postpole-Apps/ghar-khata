@@ -123,8 +123,8 @@ fun ProviderMonthScreen(
             onAutoProSheetConsumed()
         }
     }
-    var editDay by remember { mutableStateOf<Long?>(null) }
-    var showPaid by remember { mutableStateOf(false) }
+    var editDay by rememberSaveable { mutableStateOf<Long?>(null) }
+    var showPaid by rememberSaveable { mutableStateOf(false) }
     var showGiven by rememberSaveable { mutableStateOf(false) }
     var showPro by remember { mutableStateOf(false) }
     var showDuplicateLimit by remember { mutableStateOf(false) }

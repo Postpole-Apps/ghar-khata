@@ -270,7 +270,8 @@ internal fun TodayContent(
         }
     }
 
-    var qtyRow by remember { mutableStateOf<TodayRow?>(null) }
+    var qtyRowId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val qtyRow = state.rows.firstOrNull { it.provider.id == qtyRowId }
     var showPicker by remember { mutableStateOf(false) }
     var showExtra by remember { mutableStateOf(false) }
     var fixProviderId by remember { mutableStateOf<Long?>(null) }
@@ -296,7 +297,7 @@ internal fun TodayContent(
         } else {
             Hero(state, firstDay, onSelectDate, onPickDate = { showPicker = true }, onOpenBills = onOpenBills, onOpenProviderMonth = onOpenProviderMonth)
             Sheet(
-                state, onCycle, onEditQty = { qtyRow = it }, onAddProvider = onAddProvider, onOpenProvider = onOpenProvider,
+                state, onCycle, onEditQty = { qtyRowId = it.provider.id }, onAddProvider = onAddProvider, onOpenProvider = onOpenProvider,
                 onOpenSettings = onOpenSettings, onDismissBackupNudge = onDismissBackupNudge,
                 onFixCatchUp = { fixProviderId = state.catchUp.firstOrNull()?.id },
                 onDismissCatchUp = onDismissCatchUp,
@@ -356,9 +357,9 @@ internal fun TodayContent(
     qtyRow?.let { row ->
         QtyDialog(
             row = row,
-            onDismiss = { qtyRow = null },
-            onSave = { qty, note -> onSetQty(row, qty, note); qtyRow = null },
-            onReset = { onReset(row); qtyRow = null },
+            onDismiss = { qtyRowId = null },
+            onSave = { qty, note -> onSetQty(row, qty, note); qtyRowId = null },
+            onReset = { onReset(row); qtyRowId = null },
         )
     }
 
@@ -867,8 +868,8 @@ internal fun TodayRowCard(row: TodayRow, style: Int, onCycle: () -> Unit, onEdit
 @Composable
 private fun QtyDialog(row: TodayRow, onDismiss: () -> Unit, onSave: (Double, String?) -> Unit, onReset: () -> Unit) {
     val unit = row.provider.unitLabel
-    var qty by remember { mutableStateOf(formatQty(row.qty)) }
-    var note by remember { mutableStateOf(row.note.orEmpty()) }
+    var qty by rememberSaveable(row.provider.id) { mutableStateOf(formatQty(row.qty)) }
+    var note by rememberSaveable(row.provider.id) { mutableStateOf(row.note.orEmpty()) }
     val value = com.postpole.gharkhata.domain.NumberInput.parseQty(qty)
     AlertDialog(
         onDismissRequest = onDismiss,
